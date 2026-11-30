@@ -1,7 +1,7 @@
 """Resumable benchmark runner for Dream-7B / LLaDA-8B / AR baselines across frozen datasets.
 
 Saves:
-  - <out_dir>/run_meta.json         (args, model, hardware, timing, peak VRAM)
+  - <out_dir>/run_meta.json         (args, model, hardware precision, timing, peak VRAM)
   - <out_dir>/predictions.jsonl     (one JSON record per completed question, flushed atomically)
   - <out_dir>/trajectories/<id>.npz (compressed gen_ids, unmask_steps, unmask_probs, step_mask_entropy for dLLMs)
 """
@@ -21,12 +21,21 @@ import torch
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from src.data_utils import format_prompt, load_frozen_dataset, load_protocol, strip_generation_text
+from src.data_utils import (
+    format_prompt,
+    get_hardware_profile,
+    load_frozen_dataset,
+    load_protocol,
+    resolve_model_spec,
+    strip_generation_text,
+)
+from src.llada_sampler import generate_llada_batch
 from src.metrics.knowledge import match_popqa
 from src.metrics.trajectory import compute_eblr, compute_leave_entity_masked_prob, mask_tau_active_pre_eos
 from src.model_loader import (
     generate_ar_batch,
     generate_dream_batch,
+    generate_dream_semi_ar_batch,
     load_model_and_tokenizer,
     unload_model,
 )
@@ -74,25 +83,45 @@ def load_completed_ids(pred_path: Path) -> set[str]:
     return done
 
 
-def main() -> None:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser()
+    parser.add_argument("--protocol", default="configs/r6_protocol.yaml")
     parser.add_argument("--model", required=True)
-    parser.add_argument("--arch", choices=["dream", "ar"], required=True)
+    parser.add_argument("--arch", choices=["dream", "llada", "ar"], required=True)
     parser.add_argument("--datasets", default="coverageqa,popqa_stratified,infinity_chat100")
     parser.add_argument("--split", choices=["smoke10", "fm4_30", "pilot", "full"], default="pilot")
     parser.add_argument("--k", type=int, default=8)
     parser.add_argument("--steps", type=int, default=0, help="Denoising steps; 0 = auto match dataset max_new_tokens")
+    parser.add_argument("--max-new-tokens", type=int, default=None, help="Override dataset max_new_tokens (e.g. L sensitivity probe)")
     parser.add_argument("--alg", default="entropy")
+    parser.add_argument("--block-length", type=int, default=None, help="Block length for Semi-AR decoding (default 32)")
+    parser.add_argument("--temperature", type=float, default=None, help="Override decoding temperature")
+    parser.add_argument("--alg-temp", type=float, default=None, help="Override position-selection Gumbel temperature")
+    parser.add_argument("--eos-suppress-frac", type=float, default=0.0, help="Fraction of early steps [0..1] suppressing EOS logits")
+    parser.add_argument("--precision", choices=["nf4", "bf16"], default=None, help="Quantization/dtype profile")
     parser.add_argument("--prompt-mode", choices=["unified_fewshot", "chat_template"], default="unified_fewshot")
     parser.add_argument("--open-prompt-mode", choices=["unified_fewshot", "chat_template"], default=None)
-    parser.add_argument("--batch-size-qa", type=int, default=8)
-    parser.add_argument("--batch-size-open", type=int, default=4)
-    parser.add_argument("--run-lem", action="store_true", help="Run leave-entity-masked pass on PopQA outputs (Dream only)")
-    parser.add_argument("--max-items", type=int, default=None, help="Optional cap on newly processed items (for resume tests)")
+    parser.add_argument("--batch-size-qa", type=int, default=None)
+    parser.add_argument("--batch-size-open", type=int, default=None)
+    parser.add_argument("--run-lem", action="store_true", help="Run leave-entity-masked pass on PopQA outputs (dLLM only)")
+    parser.add_argument("--max-items", type=int, default=None, help="Optional cap on newly processed items (for smoke/resume tests)")
     parser.add_argument("--out-dir", required=True)
+    return parser
+
+
+def main() -> None:
+    parser = build_parser()
     args = parser.parse_args()
 
-    proto = load_protocol()
+    proto = load_protocol(args.protocol)
+    hw = get_hardware_profile(proto, precision=args.precision)
+    model_spec = resolve_model_spec(args.model, proto)
+
+    batch_size_qa = args.batch_size_qa if args.batch_size_qa is not None else int(hw.get("batch_size_qa", 8))
+    batch_size_open = args.batch_size_open if args.batch_size_open is not None else int(hw.get("batch_size_open", 4))
+    temp = float(args.temperature) if args.temperature is not None else float(proto["decoding"]["temperature"])
+    precision_used = str(hw.get("precision", args.precision or "nf4"))
+
     datasets = [d.strip() for d in args.datasets.split(",") if d.strip()]
     all_items = select_items(datasets, args.split)
 
@@ -108,27 +137,41 @@ def main() -> None:
         pending = pending[: args.max_items]
 
     print(
-        f"[run_benchmark] model={args.model} arch={args.arch} alg={args.alg} steps={args.steps} "
-        f"K={args.k} total={len(all_items)} already_done={len(completed_ids)} pending={len(pending)}"
+        f"[run_benchmark] model={args.model} arch={args.arch} prec={precision_used} alg={args.alg} "
+        f"steps={args.steps} temp={temp} K={args.k} total={len(all_items)} "
+        f"already_done={len(completed_ids)} pending={len(pending)}"
     )
 
     if not pending:
         print("Nothing pending — already complete.")
         return
 
-    is_diff = args.arch == "dream"
-    temp = float(proto["decoding"]["temperature"])
+    is_diff = args.arch in ("dream", "llada")
     top_p = float(proto["decoding"]["top_p"])
     eps = float(proto["decoding"]["eps"])
-    alg_temp = float(proto["decoding"]["alg_temp"])
+    alg_temp = float(args.alg_temp) if args.alg_temp is not None else float(proto["decoding"]["alg_temp"])
+    eos_suppress_frac = float(args.eos_suppress_frac)
+    semi_ar_blk = args.block_length or int(proto["decoding"].get("semi_ar_block_length", 32))
+    semi_ar_inner = str(proto["decoding"].get("semi_ar_inner_alg", "maskgit_plus"))
+
     bp_tokens = proto["metrics"]["eblr_boilerplate_tokens"]
     early_frac = float(proto["metrics"]["early_phase_frac"])
     base_seed = int(proto["seed"])
+    stop_ids = tuple(int(x) for x in model_spec.get("stop_token_ids", (151643, 151645)))
+    shift_logits = bool(model_spec.get("shift_logits", args.arch == "dream"))
+    lem_attn = str(model_spec.get("lem_attention_mask", "full" if args.arch == "dream" else "none"))
 
-    torch.cuda.reset_peak_memory_stats()
+    if torch.cuda.is_available():
+        torch.cuda.reset_peak_memory_stats()
     t_load0 = time.perf_counter()
-    model, tok = load_model_and_tokenizer(args.model, proto, is_diffusion=is_diff)
+    model, tok = load_model_and_tokenizer(args.model, proto, is_diffusion=is_diff, precision=args.precision)
     load_sec = time.perf_counter() - t_load0
+
+    mask_tok_id = int(
+        getattr(model.config, "mask_token_id", None)
+        or model_spec.get("mask_token_id")
+        or 126336
+    )
 
     t_run0 = time.perf_counter()
     processed_now = 0
@@ -136,9 +179,9 @@ def main() -> None:
     with open(pred_path, "a", encoding="utf-8") as fout:
         for idx, item in enumerate(pending):
             ds_name = item["dataset"]
-            max_new = int(proto["datasets"][ds_name]["max_new_tokens"])
+            max_new = int(args.max_new_tokens) if args.max_new_tokens is not None else int(proto["datasets"][ds_name]["max_new_tokens"])
             cur_steps = max_new if args.steps <= 0 else args.steps
-            bsz = args.batch_size_open if ds_name == "infinity_chat100" else args.batch_size_qa
+            bsz = batch_size_open if ds_name == "infinity_chat100" else batch_size_qa
             pmode = (args.open_prompt_mode or args.prompt_mode) if ds_name == "infinity_chat100" else args.prompt_mode
             prompt = format_prompt(item, proto, mode=pmode, tokenizer=tok)
 
@@ -156,8 +199,42 @@ def main() -> None:
                 cur_n = min(bsz, rem)
                 seed = base_seed + idx * 100 + chunk_idx
                 prompts_batch = [prompt] * cur_n
-                if is_diff:
-                    out = generate_dream_batch(
+                if args.arch == "dream":
+                    if args.alg == "semi_ar_b32":
+                        out = generate_dream_semi_ar_batch(
+                            model,
+                            tok,
+                            prompts_batch,
+                            max_new_tokens=max_new,
+                            steps=cur_steps,
+                            block_length=semi_ar_blk,
+                            inner_alg=semi_ar_inner,
+                            temperature=temp,
+                            top_p=top_p,
+                            alg_temp=alg_temp,
+                            eps=eps,
+                            seed=seed,
+                            stop_token_ids=stop_ids,
+                            eos_suppress_frac=eos_suppress_frac,
+                        )
+                    else:
+                        out = generate_dream_batch(
+                            model,
+                            tok,
+                            prompts_batch,
+                            max_new_tokens=max_new,
+                            steps=cur_steps,
+                            alg=args.alg,
+                            temperature=temp,
+                            top_p=top_p,
+                            alg_temp=alg_temp,
+                            eps=eps,
+                            seed=seed,
+                            stop_token_ids=stop_ids,
+                            eos_suppress_frac=eos_suppress_frac,
+                        )
+                elif args.arch == "llada":
+                    out = generate_llada_batch(
                         model,
                         tok,
                         prompts_batch,
@@ -166,10 +243,25 @@ def main() -> None:
                         alg=args.alg,
                         temperature=temp,
                         top_p=top_p,
+                        block_length=args.block_length or (semi_ar_blk if args.alg == "semi_ar_b32" else None),
                         alg_temp=alg_temp,
-                        eps=eps,
+                        seed=seed,
+                        mask_token_id=mask_tok_id,
+                        stop_token_ids=stop_ids,
+                        eos_suppress_frac=eos_suppress_frac,
+                    )
+                else:
+                    out = generate_ar_batch(
+                        model,
+                        tok,
+                        prompts_batch,
+                        max_new_tokens=max_new,
+                        temperature=temp,
+                        top_p=top_p,
                         seed=seed,
                     )
+
+                if is_diff:
                     gen_np = out["gen_ids"].numpy()
                     ustep_np = out["unmask_steps"].numpy()
                     uprob_np = out["unmask_probs"].numpy()
@@ -181,7 +273,7 @@ def main() -> None:
 
                     if args.run_lem and ds_name == "popqa_stratified":
                         p_len = out["prompt_len"]
-                        _, act_lens = mask_tau_active_pre_eos(gen_np, ustep_np)
+                        _, act_lens = mask_tau_active_pre_eos(gen_np, ustep_np, stop_token_ids=stop_ids)
                         for s_i in range(cur_n):
                             alen = int(act_lens[s_i])
                             c_txt = strip_generation_text(out["texts"][s_i], ds_name)
@@ -193,8 +285,9 @@ def main() -> None:
                                     model,
                                     out["sequences"][s_i : s_i + 1].to(model.device),
                                     entity_span=(p_len, p_len + span_len),
-                                    mask_token_id=model.config.mask_token_id,
-                                    shift_logits=True,
+                                    mask_token_id=mask_tok_id,
+                                    shift_logits=shift_logits,
+                                    attention_mask_mode=lem_attn,
                                 )
                                 min_tau = int(ustep_np[s_i, :span_len].min())
                                 lem_records.append({
@@ -204,16 +297,6 @@ def main() -> None:
                                     "p_lem_final": p_lem,
                                     "delta_c": p_lem - p_unmask,
                                 })
-                else:
-                    out = generate_ar_batch(
-                        model,
-                        tok,
-                        prompts_batch,
-                        max_new_tokens=max_new,
-                        temperature=temp,
-                        top_p=top_p,
-                        seed=seed,
-                    )
 
                 for raw_t in out["texts"]:
                     raw_texts.append(raw_t)
@@ -237,6 +320,7 @@ def main() -> None:
                             bp_tokens,
                             total_steps=cur_steps,
                             early_frac=early_frac,
+                            eos_ids=stop_ids,
                         )
                     )
                 np.savez_compressed(
@@ -261,7 +345,7 @@ def main() -> None:
                 elapsed = time.perf_counter() - t_run0
                 print(f"  [{processed_now}/{len(pending)}] {item['id']} ({elapsed:.1f}s elapsed)")
 
-    peak_vram_gb = torch.cuda.max_memory_allocated() / (1024**3)
+    peak_vram_gb = torch.cuda.max_memory_allocated() / (1024**3) if torch.cuda.is_available() else 0.0
     total_wall = time.perf_counter() - t_run0
     unload_model(model)
 
@@ -269,9 +353,18 @@ def main() -> None:
     meta = {
         "model": args.model,
         "arch": args.arch,
+        "precision": precision_used,
         "alg": args.alg if is_diff else "ar",
         "steps": args.steps if is_diff else None,
+        "max_new_tokens": args.max_new_tokens,
+        "temperature": temp,
+        "alg_temp": alg_temp if is_diff else None,
+        "eos_suppress_frac": eos_suppress_frac if is_diff else None,
+        "block_length": semi_ar_blk if args.alg == "semi_ar_b32" else args.block_length,
         "prompt_mode": args.prompt_mode,
+        "open_prompt_mode": args.open_prompt_mode or args.prompt_mode,
+        "stop_token_ids": list(stop_ids),
+        "shift_logits": shift_logits if is_diff else False,
         "split": args.split,
         "k": args.k,
         "processed_in_last_invocation": processed_now,

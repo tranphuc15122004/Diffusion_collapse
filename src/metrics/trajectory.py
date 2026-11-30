@@ -120,6 +120,46 @@ def compute_unmask_order_metrics(
     }
 
 
+def compute_early_eos_flood_metrics(
+    gen_ids: np.ndarray,
+    unmask_steps: np.ndarray,
+    total_steps: int,
+    stop_token_ids: Sequence[int] = DEFAULT_STOP_TOKEN_IDS,
+    early_frac: float = 0.20,
+    trunc_threshold: int = 16,
+) -> dict[str, float]:
+    """Quantify Early EOS Backward Flood and premature sequence truncation."""
+    gen = np.asarray(gen_ids)
+    tau = np.asarray(unmask_steps, dtype=np.int64)
+    if gen.shape != tau.shape or gen.ndim != 2 or gen.shape[0] == 0:
+        raise ValueError(f"Expected non-empty matching 2D arrays, got {gen.shape} vs {tau.shape}")
+
+    stop_set = {int(x) for x in stop_token_ids}
+    early_cutoff = max(1, int(math.floor(early_frac * max(1, total_steps))))
+    half_len = max(1, gen.shape[1] // 2)
+    _, active_lens = mask_tau_active_pre_eos(gen, tau, stop_token_ids=stop_token_ids)
+
+    early_total = 0
+    early_eos = 0
+    early_prefix_flood = 0
+    for r in range(gen.shape[0]):
+        early_mask = (tau[r] > 0) & (tau[r] <= early_cutoff)
+        early_total += int(early_mask.sum())
+        row_ids = gen[r]
+        is_stop = np.isin(row_ids, list(stop_set))
+        early_eos += int((early_mask & is_stop).sum())
+        first_eos = int(active_lens[r])
+        if first_eos < half_len and tau[r, first_eos] > 0 and tau[r, first_eos] <= early_cutoff:
+            early_prefix_flood += 1
+
+    return {
+        "early_eos_token_frac": float(early_eos / early_total) if early_total > 0 else 0.0,
+        "early_prefix_eos_rate": float(early_prefix_flood / gen.shape[0]),
+        "trunc_rate": float(np.mean(active_lens < trunc_threshold)),
+        "mean_active_tokens": float(np.mean(active_lens)),
+    }
+
+
 @torch.no_grad()
 def compute_leave_entity_masked_prob(
     model: Any,
@@ -127,12 +167,13 @@ def compute_leave_entity_masked_prob(
     entity_span: tuple[int, int],
     mask_token_id: int,
     shift_logits: bool = True,
+    attention_mask_mode: str = "full",
 ) -> float:
-    """Evaluate Dream's final-step probability on a generated entity span with ONLY that span masked.
+    """Evaluate final-step probability on a generated entity span with ONLY that span masked.
 
     Masks positions [start, end) in `full_sequence_ids` (shape [1, L_total]) while keeping
-    bidirectional context intact, runs 1 forward pass, applies Dream's 1-position right logit
-    shift when `shift_logits=True`, and returns the mean token probability across the span.
+    bidirectional context intact, runs 1 forward pass, and optionally applies Dream's 1-position
+    right logit shift (`shift_logits=True`). Set `attention_mask_mode="none"` for LLaDA.
     """
     start, end = entity_span
     if full_sequence_ids.ndim != 2 or full_sequence_ids.shape[0] != 1:
@@ -144,7 +185,12 @@ def compute_leave_entity_masked_prob(
     masked_ids[:, start:end] = mask_token_id
     target_ids = full_sequence_ids[0, start:end]
 
-    outputs = model(masked_ids, attention_mask="full")
+    if attention_mask_mode == "full":
+        outputs = model(masked_ids, attention_mask="full")
+    elif attention_mask_mode == "none":
+        outputs = model(masked_ids, attention_mask=None)
+    else:
+        raise ValueError(f"Unknown attention_mask_mode: {attention_mask_mode}")
     logits = outputs.logits
     if shift_logits:
         logits = torch.cat([logits[:, :1], logits[:, :-1]], dim=1)

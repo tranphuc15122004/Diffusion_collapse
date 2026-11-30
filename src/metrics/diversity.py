@@ -192,3 +192,19 @@ def compute_mtld(text: str, threshold: float = 0.72) -> float:
     bwd = _mtld_one_direction(list(reversed(tokens)), threshold=threshold)
     val = 0.5 * (fwd + bwd)
     return float(val) if math.isfinite(val) else 0.0
+
+
+def compute_distinct_n(texts: Sequence[str], n: int = 2) -> float:
+    """Corpus-level Distinct-n (unique n-grams / total n-grams) across a group of texts."""
+    if n < 1:
+        raise ValueError(f"n must be >= 1, got {n}")
+    total = 0
+    unique_ngrams: set[tuple[str, ...]] = set()
+    for txt in texts:
+        toks = re.findall(r"[A-Za-z0-9']+", txt.lower())
+        if len(toks) < n:
+            continue
+        for i in range(len(toks) - n + 1):
+            total += 1
+            unique_ngrams.add(tuple(toks[i : i + n]))
+    return float(len(unique_ngrams) / total) if total > 0 else 0.0

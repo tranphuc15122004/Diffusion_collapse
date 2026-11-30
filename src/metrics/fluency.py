@@ -1,4 +1,4 @@
-"""External Perplexity (PPL) fluency guardrail using Qwen2.5-7B-Instruct."""
+"""External Perplexity (PPL) fluency guardrail supporting neutral judges & dual precision."""
 
 from __future__ import annotations
 
@@ -6,36 +6,72 @@ import gc
 import math
 from typing import Any, Sequence
 
+import numpy as np
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
+from src.data_utils import get_hardware_profile
 from src.model_loader import build_bnb_config
 
 
-class ExternalPPLScorer:
-    """Computes response-level Perplexity using an independent AR reference model."""
+def summarize_ppl_from_nlls(nlls: Sequence[float]) -> dict[str, float]:
+    """Compute outlier-robust PPL summaries (GeoMean PPL, Median PPL, Mean NLL, Mean PPL)."""
+    valid = np.asarray([float(x) for x in nlls if np.isfinite(x)], dtype=np.float64)
+    if valid.size == 0:
+        return {
+            "mean_nll": float("nan"),
+            "geomean_ppl": float("nan"),
+            "median_ppl": float("nan"),
+            "mean_ppl": float("nan"),
+            "n_valid": 0,
+        }
+    mean_nll = float(np.mean(valid))
+    med_nll = float(np.median(valid))
+    ppls = np.exp(np.minimum(valid, 20.0))
+    return {
+        "mean_nll": mean_nll,
+        "geomean_ppl": float(math.exp(min(mean_nll, 20.0))),
+        "median_ppl": float(math.exp(min(med_nll, 20.0))),
+        "mean_ppl": float(np.mean(ppls)),
+        "n_valid": int(valid.size),
+    }
 
-    def __init__(self, model_id: str, protocol: dict[str, Any], device_index: int = 0) -> None:
+
+class ExternalPPLScorer:
+    """Computes response-level NLL and Perplexity using an independent AR reference model."""
+
+    def __init__(
+        self,
+        model_id: str,
+        protocol: dict[str, Any],
+        device_index: int = 0,
+        precision: str | None = None,
+    ) -> None:
         self.model_id = model_id
-        bnb_cfg = build_bnb_config(protocol)
-        torch_dtype = getattr(torch, protocol["hardware"]["torch_dtype"])
-        attn_impl = protocol["hardware"]["attn_implementation"]
+        hw = get_hardware_profile(protocol, precision=precision)
+        qcfg = hw.get("quantization", {})
+        use_4bit = bool(qcfg.get("load_in_4bit", False))
+        torch_dtype = getattr(torch, hw["torch_dtype"])
+        attn_impl = hw.get("attn_implementation", "sdpa")
 
         self.tokenizer = AutoTokenizer.from_pretrained(model_id)
         if self.tokenizer.pad_token_id is None:
             self.tokenizer.pad_token_id = self.tokenizer.eos_token_id
-        self.model = AutoModelForCausalLM.from_pretrained(
-            model_id,
-            quantization_config=bnb_cfg,
-            torch_dtype=torch_dtype,
-            attn_implementation=attn_impl,
-            device_map={"": device_index},
-        )
+
+        kwargs: dict[str, Any] = {
+            "torch_dtype": torch_dtype,
+            "attn_implementation": attn_impl,
+            "device_map": {"": device_index},
+        }
+        if use_4bit:
+            kwargs["quantization_config"] = build_bnb_config(protocol, precision=precision)
+
+        self.model = AutoModelForCausalLM.from_pretrained(model_id, **kwargs)
         self.model.eval()
 
     @torch.no_grad()
-    def score_texts(self, texts: Sequence[str], max_length: int = 256) -> list[float]:
-        """Return per-response perplexity (NaN for texts shorter than 2 tokens)."""
+    def score_nlls(self, texts: Sequence[str], max_length: int = 256) -> list[float]:
+        """Return per-response mean cross-entropy NLL (NaN for texts shorter than 2 tokens)."""
         scores: list[float] = []
         for txt in texts:
             if not txt or not txt.strip():
@@ -52,10 +88,14 @@ class ExternalPPLScorer:
                 scores.append(float("nan"))
                 continue
             out = self.model(input_ids=input_ids, labels=input_ids)
-            loss_val = float(out.loss.detach().cpu().item())
-            ppl = math.exp(min(loss_val, 20.0))
-            scores.append(ppl)
+            scores.append(float(out.loss.detach().cpu().item()))
         return scores
+
+    @torch.no_grad()
+    def score_texts(self, texts: Sequence[str], max_length: int = 256) -> list[float]:
+        """Return per-response perplexity (NaN for texts shorter than 2 tokens)."""
+        nlls = self.score_nlls(texts, max_length=max_length)
+        return [math.exp(min(v, 20.0)) if np.isfinite(v) else float("nan") for v in nlls]
 
     def unload(self) -> None:
         del self.model

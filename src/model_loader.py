@@ -1,4 +1,4 @@
-"""Model loading and batched generation wrappers under locked R0 hardware constraints."""
+"""Model loading and batched generation wrappers under NF4 (T4) or native BF16 (RTX 3090)."""
 
 from __future__ import annotations
 
@@ -8,11 +8,13 @@ from typing import Any
 import torch
 from transformers import AutoModel, AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 
+from src.data_utils import get_hardware_profile
 from src.trajectory_logger import DreamTrajectoryLogger
 
 
-def build_bnb_config(protocol: dict[str, Any]) -> BitsAndBytesConfig:
-    qcfg = protocol["hardware"]["quantization"]
+def build_bnb_config(protocol: dict[str, Any], precision: str | None = None) -> BitsAndBytesConfig:
+    hw = get_hardware_profile(protocol, precision=precision)
+    qcfg = hw["quantization"]
     compute_dtype = getattr(torch, qcfg["bnb_4bit_compute_dtype"])
     return BitsAndBytesConfig(
         load_in_4bit=bool(qcfg["load_in_4bit"]),
@@ -27,11 +29,13 @@ def load_model_and_tokenizer(
     protocol: dict[str, Any],
     is_diffusion: bool,
     device_index: int = 0,
+    precision: str | None = None,
 ) -> tuple[Any, Any]:
-    """Load 4-bit NF4 + fp16 + sdpa model and left-padded tokenizer."""
-    torch_dtype = getattr(torch, protocol["hardware"]["torch_dtype"])
-    attn_impl = protocol["hardware"]["attn_implementation"]
-    bnb_cfg = build_bnb_config(protocol)
+    """Load Dream/LLaDA (AutoModel) or AR (AutoModelForCausalLM) in 4-bit NF4 or native BF16."""
+    hw = get_hardware_profile(protocol, precision=precision)
+    torch_dtype = getattr(torch, hw["torch_dtype"])
+    attn_impl = hw.get("attn_implementation", "sdpa")
+    use_4bit = bool(hw.get("quantization", {}).get("load_in_4bit", False))
 
     tokenizer = AutoTokenizer.from_pretrained(model_id, trust_remote_code=is_diffusion)
     tokenizer.padding_side = "left"
@@ -40,11 +44,12 @@ def load_model_and_tokenizer(
 
     auto_cls = AutoModel if is_diffusion else AutoModelForCausalLM
     kwargs: dict[str, Any] = {
-        "quantization_config": bnb_cfg,
         "torch_dtype": torch_dtype,
         "device_map": {"": device_index},
         "trust_remote_code": is_diffusion,
     }
+    if use_4bit:
+        kwargs["quantization_config"] = build_bnb_config(protocol, precision=precision)
     if not is_diffusion:
         kwargs["attn_implementation"] = attn_impl
 
@@ -74,6 +79,8 @@ def generate_dream_batch(
     alg_temp: float = 0.0,
     eps: float = 1e-3,
     seed: int = 42,
+    stop_token_ids: tuple[int, ...] = (151643, 151645),
+    eos_suppress_frac: float = 0.0,
 ) -> dict[str, Any]:
     """Run Dream diffusion_generate on a left-padded batch with online trajectory logging."""
     torch.manual_seed(seed)
@@ -90,6 +97,8 @@ def generate_dream_batch(
         prompt_len=prompt_len,
         total_steps=steps,
         mask_token_id=mask_token_id,
+        stop_token_ids=stop_token_ids,
+        eos_suppress_frac=eos_suppress_frac,
     )
 
     out = model.diffusion_generate(
@@ -124,6 +133,100 @@ def generate_dream_batch(
 
 
 @torch.no_grad()
+def generate_dream_semi_ar_batch(
+    model: Any,
+    tokenizer: Any,
+    prompts: list[str],
+    max_new_tokens: int,
+    steps: int,
+    block_length: int = 32,
+    inner_alg: str = "maskgit_plus",
+    temperature: float = 0.6,
+    top_p: float = 0.95,
+    alg_temp: float = 0.0,
+    eps: float = 1e-3,
+    seed: int = 42,
+    stop_token_ids: tuple[int, ...] = (151643, 151645),
+    eos_suppress_frac: float = 0.0,
+) -> dict[str, Any]:
+    """Run iso-NFE Semi-Autoregressive Block Decoding on Dream-7B and stitch block trajectories."""
+    if max_new_tokens % block_length != 0:
+        raise ValueError(f"max_new_tokens={max_new_tokens} must be divisible by block_length={block_length}")
+    num_blocks = max_new_tokens // block_length
+    if steps % num_blocks != 0:
+        raise ValueError(f"steps={steps} must be divisible by num_blocks={num_blocks}")
+    steps_per_block = steps // num_blocks
+
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+
+    enc = tokenizer(prompts, return_tensors="pt", padding=True)
+    cur_ids = enc["input_ids"].to(model.device)
+    cur_mask = enc["attention_mask"].to(model.device)
+    orig_prompt_len = cur_ids.shape[1]
+    mask_token_id = model.config.mask_token_id
+
+    gen_chunks: list[torch.Tensor] = []
+    ustep_chunks: list[torch.Tensor] = []
+    uprob_chunks: list[torch.Tensor] = []
+    ent_chunks: list[torch.Tensor] = []
+
+    suppress_global_steps = int(eos_suppress_frac * steps) if eos_suppress_frac > 0.0 else 0
+
+    for b_idx in range(num_blocks):
+        cur_plen = cur_ids.shape[1]
+        rem_sup = max(0, suppress_global_steps - b_idx * steps_per_block)
+        blk_sup_frac = min(1.0, rem_sup / steps_per_block) if rem_sup > 0 else 0.0
+        logger = DreamTrajectoryLogger(
+            prompt_len=cur_plen,
+            total_steps=steps_per_block,
+            mask_token_id=mask_token_id,
+            stop_token_ids=stop_token_ids,
+            eos_suppress_frac=blk_sup_frac,
+        )
+        out = model.diffusion_generate(
+            cur_ids,
+            attention_mask=cur_mask,
+            max_new_tokens=block_length,
+            steps=steps_per_block,
+            temperature=temperature,
+            top_p=top_p,
+            alg=inner_alg,
+            alg_temp=alg_temp,
+            eps=eps,
+            return_dict_in_generate=True,
+            output_history=False,
+            generation_logits_hook_func=logger.logits_hook,
+            generation_tokens_hook_func=logger.tokens_hook,
+        )
+        traj = logger.summary()
+        block_ids = out.sequences[:, cur_plen:]
+        gen_chunks.append(block_ids.detach().cpu())
+        ustep_chunks.append(traj["unmask_steps"] + b_idx * steps_per_block)
+        uprob_chunks.append(traj["unmask_probs"])
+        ent_chunks.append(traj["step_mask_entropy"])
+
+        cur_ids = out.sequences
+        cur_mask = torch.cat(
+            [cur_mask, torch.ones((cur_mask.shape[0], block_length), dtype=cur_mask.dtype, device=cur_mask.device)],
+            dim=1,
+        )
+
+    gen_ids = torch.cat(gen_chunks, dim=1)
+    texts = [tokenizer.decode(row.tolist(), skip_special_tokens=False) for row in gen_ids]
+    return {
+        "sequences": cur_ids.detach().cpu(),
+        "gen_ids": gen_ids,
+        "texts": texts,
+        "prompt_len": orig_prompt_len,
+        "step_mask_entropy": torch.cat(ent_chunks, dim=1),
+        "unmask_steps": torch.cat(ustep_chunks, dim=1),
+        "unmask_probs": torch.cat(uprob_chunks, dim=1),
+    }
+
+
+@torch.no_grad()
 def generate_ar_batch(
     model: Any,
     tokenizer: Any,
@@ -133,7 +236,7 @@ def generate_ar_batch(
     top_p: float,
     seed: int = 42,
 ) -> dict[str, Any]:
-    """Run autoregressive batch generation matching Dream's stochastic decoding settings."""
+    """Run autoregressive batch generation matching diffusion stochastic decoding settings."""
     torch.manual_seed(seed)
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(seed)

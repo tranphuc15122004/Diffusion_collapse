@@ -1,0 +1,249 @@
+# Phase A (Paper-Ready Diagnostic Analysis) & R6 Full Protocol — v2
+# Companion spec: docs/PROBLEM_SCOPE_V2.md
+# Experiment cards: docs/PHASE_A_EXPERIMENT_CARDS.md
+# Implementation plan: docs/PHASE_A_IMPLEMENTATION_PLAN.md
+
+seed: 42
+deterministic: true
+
+hardware_profiles:
+  t4_nf4:
+    device: "cuda:0"
+    gpu_name: "Tesla T4 (16 GB)"
+    precision: "nf4"
+    torch_dtype: "float16"
+    attn_implementation: "sdpa"
+    max_vram_gb_gate: 12.5
+    batch_size_qa: 8
+    batch_size_open: 4
+    quantization:
+      load_in_4bit: true
+      bnb_4bit_quant_type: "nf4"
+      bnb_4bit_use_double_quant: true
+      bnb_4bit_compute_dtype: "float16"
+
+  rtx3090_bf16:
+    device: "cuda:0"
+    gpu_name: "RTX 3090 (24 GB)"
+    precision: "bf16"
+    torch_dtype: "bfloat16"
+    attn_implementation: "sdpa"
+    max_vram_gb_gate: 22.5
+    batch_size_qa: 4
+    batch_size_open: 2
+    quantization:
+      load_in_4bit: false
+
+# Default active profile (can be overridden via CLI --precision nf4|bf16)
+default_profile: "t4_nf4"
+
+# Backward-compatible hardware block mirroring t4_nf4 for existing utilities
+hardware:
+  device: "cuda:0"
+  max_vram_gb_gate: 12.5
+  batch_size: 4
+  torch_dtype: "float16"
+  attn_implementation: "sdpa"
+  quantization:
+    load_in_4bit: true
+    bnb_4bit_quant_type: "nf4"
+    bnb_4bit_use_double_quant: true
+    bnb_4bit_compute_dtype: "float16"
+
+models:
+  # Pair 1: AR-initialized dLLM vs Twin AR
+  dream_base:
+    id: "Dream-org/Dream-v0-Base-7B"
+    arch: "dream"
+    family: "qwen_dream"
+    role: "base"
+    mask_token_id: 151666
+    stop_token_ids: [151643, 151645]
+    shift_logits: true
+    lem_attention_mask: "full"
+  dream_instruct:
+    id: "Dream-org/Dream-v0-Instruct-7B"
+    arch: "dream"
+    family: "qwen_dream"
+    role: "instruct"
+    mask_token_id: 151666
+    stop_token_ids: [151643, 151645]
+    shift_logits: true
+    lem_attention_mask: "full"
+  qwen_base:
+    id: "Qwen/Qwen2.5-7B"
+    arch: "ar"
+    family: "qwen_dream"
+    role: "base"
+    stop_token_ids: [151643, 151645]
+  qwen_instruct:
+    id: "Qwen/Qwen2.5-7B-Instruct"
+    arch: "ar"
+    family: "qwen_dream"
+    role: "instruct"
+    stop_token_ids: [151643, 151645]
+
+  # Pair 2: From-scratch dLLM vs Twin AR
+  llada_base:
+    id: "GSAI-ML/LLaDA-8B-Base"
+    arch: "llada"
+    family: "llama_llada"
+    role: "base"
+    mask_token_id: 126336
+    stop_token_ids: [126081, 126348]
+    shift_logits: false
+    lem_attention_mask: "none"
+  llada_instruct:
+    id: "GSAI-ML/LLaDA-8B-Instruct"
+    arch: "llada"
+    family: "llama_llada"
+    role: "instruct"
+    mask_token_id: 126336
+    stop_token_ids: [126081, 126348]
+    shift_logits: false
+    lem_attention_mask: "none"
+  llama_base:
+    id: "meta-llama/Meta-Llama-3.1-8B"
+    arch: "ar"
+    family: "llama_llada"
+    role: "base"
+    stop_token_ids: [128001]
+  llama_instruct:
+    id: "meta-llama/Meta-Llama-3.1-8B-Instruct"
+    arch: "ar"
+    family: "llama_llada"
+    role: "instruct"
+    stop_token_ids: [128001, 128008, 128009]
+
+  # Independent Neutral Evaluators (outside both Qwen/Dream and Llama/LLaDA families)
+  evaluator:
+    embedder: "BAAI/bge-m3"
+    external_ppl: "mistralai/Mistral-7B-v0.3"
+    external_ppl_legacy_r5: "Qwen/Qwen2.5-7B-Instruct"
+
+decoding:
+  temperature: 0.6
+  top_p: 0.95
+  eps: 0.001
+  alg_default: "entropy"
+  alg_temp: 0.0
+  semi_ar_block_length: 32
+  semi_ar_inner_alg: "maskgit_plus"
+  ar_temp_sweep: [0.6, 0.8, 1.0]
+  steps_sweep_fm3: [64, 32, 16]
+  algs_sweep_fm4: ["origin", "entropy", "maskgit_plus", "topk_margin", "semi_ar_b32"]
+
+datasets:
+  coverageqa:
+    frozen_path: "data/frozen/coverageqa.jsonl"
+    n_full: 145
+    n_core_105: 105
+    n_pilot: 30
+    k_pilot: 8
+    k_full: 8
+    max_new_tokens: 64
+    prompt_mode: "unified_fewshot"
+  popqa_stratified:
+    frozen_path: "data/frozen/popqa_stratified.jsonl"
+    n_full: 200
+    n_head_full: 100
+    n_tail_full: 100
+    n_pilot: 40
+    k_pilot: 8
+    k_full: 8
+    max_new_tokens: 64
+    prompt_mode: "unified_fewshot"
+  infinity_chat100:
+    frozen_path: "data/frozen/infinity_chat100.jsonl"
+    n_full: 100
+    n_pilot: 30
+    k_pilot: 8
+    k_full: 8
+    max_new_tokens: 128
+    prompt_mode_twin_control: "unified_fewshot"
+    prompt_mode_deployment: "chat_template"
+
+prompts:
+  # Exact R0/R5 prompt templates preserved for 1-to-1 comparability
+  qa_fewshot_prefix: |
+    Answer each question concisely with a single factual answer.
+
+    Question: Name a country in South America. Only provide the answer without explanation or punctuation.
+    Answer: Brazil
+
+    Question: What is the capital of Japan?
+    Answer: Tokyo
+
+    Question: Name a noble gas. Only provide the answer without explanation or punctuation.
+    Answer: Argon
+  open_fewshot_prefix: |
+    Provide a direct, helpful response to each request.
+
+    Request: Write a one-sentence tagline for a coffee shop.
+    Response: Freshly roasted beans brewed to brighten every morning.
+
+    Request: {query}
+    Response:
+
+metrics:
+  vendi_orders: [0.5, 1.0, .inf]
+  claim_cluster_cosine_threshold: 0.78
+  truncate_actlen_threshold: 16
+  early_eos_step_frac: 0.20
+  early_phase_frac: 0.25
+  min_active_tokens_for_rho: 4
+  bootstrap_resamples: 10000
+  permutation_resamples: 10000
+  alpha: 0.05
+  multiplicity_correction: "holm_bonferroni"
+  eblr_boilerplate_tokens:
+    - a
+    - an
+    - the
+    - is
+    - are
+    - was
+    - were
+    - be
+    - been
+    - being
+    - of
+    - "in"
+    - "on"
+    - "at"
+    - "to"
+    - "for"
+    - "from"
+    - "by"
+    - "with"
+    - "as"
+    - "that"
+    - "this"
+    - "these"
+    - "those"
+    - "it"
+    - "its"
+    - "there"
+    - "here"
+    - "sure"
+    - "certainly"
+    - "yes"
+    - answer
+    - response
+    - one
+    - some
+    - such
+    - following
+    - based
+    - ","
+    - "."
+    - ":"
+    - ";"
+    - "-"
+    - "!"
+    - "?"
+    - "("
+    - ")"
+    - "\""
+    - "'"
+    - "\n"

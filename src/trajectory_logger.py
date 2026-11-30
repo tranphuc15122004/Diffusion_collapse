@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import math
+from typing import Sequence
+
 import torch
 import torch.nn.functional as F
 
@@ -12,12 +15,27 @@ class DreamTrajectoryLogger:
     Designed for `DreamGenerationMixin.diffusion_generate(..., generation_logits_hook_func=...,
     generation_tokens_hook_func=...)`. Note that Dream shifts logits BEFORE calling
     `generation_logits_hook_func(step, x, logits)`, so `logits[:, j]` aligns with `x[:, j]`.
+    Supports optional `eos_suppress_frac` diagnostic intervention on early denoising steps.
     """
 
-    def __init__(self, prompt_len: int, total_steps: int, mask_token_id: int) -> None:
+    def __init__(
+        self,
+        prompt_len: int,
+        total_steps: int,
+        mask_token_id: int,
+        stop_token_ids: Sequence[int] = (151643, 151645),
+        eos_suppress_frac: float = 0.0,
+    ) -> None:
         self.prompt_len = prompt_len
         self.total_steps = total_steps
         self.mask_token_id = mask_token_id
+        self.stop_token_ids = tuple(int(s) for s in stop_token_ids)
+        self.eos_suppress_frac = float(eos_suppress_frac)
+        self.eos_suppress_steps = (
+            int(math.floor(self.eos_suppress_frac * self.total_steps))
+            if self.eos_suppress_frac > 0.0
+            else 0
+        )
 
         self.step_mask_entropy: list[torch.Tensor] = []  # each [B]
         self.unmask_steps: torch.Tensor | None = None    # [B, L_gen] int32 (1..T)
@@ -27,6 +45,12 @@ class DreamTrajectoryLogger:
         self._step_probs_cache: torch.Tensor | None = None
 
     def logits_hook(self, step: int, x: torch.Tensor, logits: torch.Tensor) -> torch.Tensor:
+        if step < self.eos_suppress_steps and self.stop_token_ids:
+            vocab_n = logits.shape[-1]
+            for sid in self.stop_token_ids:
+                if 0 <= sid < vocab_n:
+                    logits[:, self.prompt_len :, sid] = -1e4
+
         gen_x = x[:, self.prompt_len :]
         gen_logits = logits[:, self.prompt_len :, :]
         gen_mask = gen_x == self.mask_token_id  # [B, L_gen]

@@ -17,6 +17,66 @@ def load_protocol(path: Path | str | None = None) -> dict[str, Any]:
         return yaml.safe_load(f)
 
 
+def get_hardware_profile(protocol: dict[str, Any], precision: str | None = None) -> dict[str, Any]:
+    """Resolve hardware/quantization settings for 'nf4' (T4) or 'bf16' (RTX 3090)."""
+    profiles = protocol.get("hardware_profiles")
+    if profiles:
+        if precision == "bf16":
+            return dict(profiles["rtx3090_bf16"])
+        if precision == "nf4":
+            return dict(profiles["t4_nf4"])
+        default_name = protocol.get("default_profile", "t4_nf4")
+        return dict(profiles[default_name])
+
+    hw = dict(protocol["hardware"])
+    if precision == "bf16":
+        hw["precision"] = "bf16"
+        hw["torch_dtype"] = "bfloat16"
+        hw["quantization"] = {"load_in_4bit": False}
+    else:
+        hw.setdefault("precision", "nf4")
+    return hw
+
+
+def resolve_model_spec(model_id: str, protocol: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Return architecture metadata (arch, mask_token_id, stop_token_ids, shift_logits, lem_attention_mask)."""
+    if protocol and isinstance(protocol.get("models"), dict):
+        for entry in protocol["models"].values():
+            if isinstance(entry, dict) and entry.get("id") == model_id:
+                return dict(entry)
+
+    low = model_id.lower()
+    if "llada" in low:
+        return {
+            "id": model_id,
+            "arch": "llada",
+            "mask_token_id": 126336,
+            "stop_token_ids": [126081, 126348],
+            "shift_logits": False,
+            "lem_attention_mask": "none",
+        }
+    if "dream" in low:
+        return {
+            "id": model_id,
+            "arch": "dream",
+            "mask_token_id": 151666,
+            "stop_token_ids": [151643, 151645],
+            "shift_logits": True,
+            "lem_attention_mask": "full",
+        }
+    if "llama" in low:
+        return {
+            "id": model_id,
+            "arch": "ar",
+            "stop_token_ids": [128001, 128008, 128009],
+        }
+    return {
+        "id": model_id,
+        "arch": "ar",
+        "stop_token_ids": [151643, 151645],
+    }
+
+
 def load_frozen_dataset(name: str, pilot_only: bool = False, core_105_only: bool = False) -> list[dict]:
     path_map = {
         "coverageqa": ROOT / "data" / "frozen" / "coverageqa.jsonl",

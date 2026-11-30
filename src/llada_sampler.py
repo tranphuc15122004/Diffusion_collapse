@@ -1,0 +1,210 @@
+"""White-box reverse diffusion sampler for LLaDA-8B matching DreamTrajectoryLogger outputs."""
+
+from __future__ import annotations
+
+import math
+from typing import Any, Sequence
+
+import torch
+import torch.distributions as dists
+import torch.nn.functional as F
+
+
+def get_num_transfer_tokens(mask_index: torch.Tensor, steps: int) -> torch.Tensor:
+    """Compute exact per-step token unmask budgets matching LLaDA's uniform transfer schedule."""
+    if steps < 1:
+        raise ValueError(f"steps must be >= 1, got {steps}")
+    mask_num = mask_index.sum(dim=1, keepdim=True)
+    base = mask_num // steps
+    remainder = mask_num % steps
+    num_transfer_tokens = torch.zeros(mask_num.size(0), steps, device=mask_index.device, dtype=torch.int64) + base
+    for i in range(mask_num.size(0)):
+        num_transfer_tokens[i, : int(remainder[i].item())] += 1
+    return num_transfer_tokens
+
+
+def _top_p_logits(logits: torch.Tensor, top_p: float) -> torch.Tensor:
+    sorted_logits, sorted_indices = torch.sort(logits, descending=True)
+    cumulative_probs = torch.cumsum(F.softmax(sorted_logits, dim=-1), dim=-1)
+    sorted_indices_to_remove = cumulative_probs > top_p
+    sorted_indices_to_remove[..., 1:] = sorted_indices_to_remove[..., :-1].clone()
+    sorted_indices_to_remove[..., 0] = False
+    mask = torch.zeros_like(logits, dtype=torch.bool, device=logits.device)
+    mask = mask.scatter_(-1, sorted_indices, sorted_indices_to_remove)
+    return logits.masked_fill(mask, torch.finfo(logits.dtype).min)
+
+
+def _sample_block_predictions(
+    logits_3d: torch.Tensor,
+    temperature: float,
+    top_p: float,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Sample candidate tokens and compute float32 probs, chosen-prob, margin, and neg-entropy.
+
+    Args:
+        logits_3d: Shape [B, L_block, V].
+    Returns:
+        x0, chosen_probs, margin_conf, neg_entropy_conf, raw_probs (all float32 except x0 int64).
+    """
+    logits_f = logits_3d.float()
+    if temperature > 0.0:
+        scaled = logits_f / temperature
+        if top_p is not None and top_p < 1.0:
+            scaled = _top_p_logits(scaled, top_p)
+        probs = F.softmax(scaled, dim=-1)
+        x0 = dists.Categorical(probs=probs).sample()
+    else:
+        probs = F.softmax(logits_f, dim=-1)
+        x0 = torch.argmax(probs, dim=-1)
+
+    chosen_probs = torch.gather(probs, -1, x0.unsqueeze(-1)).squeeze(-1)
+    top2_probs, _ = torch.topk(probs, k=min(2, probs.shape[-1]), dim=-1)
+    margin = top2_probs[..., 0] - top2_probs[..., 1] if top2_probs.shape[-1] > 1 else top2_probs[..., 0]
+
+    # Match Dream's neg_entropy formula: sum(p * log(p)) so higher = lower entropy
+    log_probs = torch.log(probs.clamp_min(1e-12))
+    neg_entropy = (probs * log_probs).sum(dim=-1)
+    tok_entropy_bits = -(probs * torch.log2(probs.clamp_min(1e-12))).sum(dim=-1)
+    return x0, chosen_probs, margin, neg_entropy, tok_entropy_bits
+
+
+@torch.no_grad()
+def generate_llada_batch(
+    model: Any,
+    tokenizer: Any,
+    prompts: list[str],
+    max_new_tokens: int,
+    steps: int,
+    alg: str = "entropy",
+    temperature: float = 0.6,
+    top_p: float = 0.95,
+    block_length: int | None = None,
+    alg_temp: float = 0.0,
+    seed: int = 42,
+    mask_token_id: int = 126336,
+    stop_token_ids: Sequence[int] = (126081, 126348),
+    eos_suppress_frac: float = 0.0,
+) -> dict[str, Any]:
+    """Run LLaDA discrete diffusion sampling with online white-box trajectory logging.
+
+    Supports global regimes ('origin', 'entropy', 'maskgit_plus'/'low_confidence', 'topk_margin')
+    and semi-autoregressive block decoding ('semi_ar_b32') at strict iso-NFE (`total forwards == steps`).
+    """
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+
+    enc = tokenizer(prompts, return_tensors="pt", padding=True)
+    input_ids = enc["input_ids"].to(model.device)
+    prompt_mask = enc["attention_mask"].to(model.device)
+    bsz, prompt_len = input_ids.shape
+
+    x = torch.full((bsz, prompt_len + max_new_tokens), mask_token_id, dtype=torch.long, device=model.device)
+    x[:, :prompt_len] = input_ids
+    full_attn_mask = torch.cat(
+        [prompt_mask, torch.ones((bsz, max_new_tokens), dtype=prompt_mask.dtype, device=model.device)],
+        dim=1,
+    )
+    use_attn_mask = full_attn_mask if bool(torch.any(prompt_mask == 0)) else None
+
+    if alg == "semi_ar_b32":
+        blk_len = block_length or 32
+        remasking = "maskgit_plus"
+    else:
+        blk_len = block_length or max_new_tokens
+        remasking = "maskgit_plus" if alg == "low_confidence" else alg
+
+    if max_new_tokens % blk_len != 0:
+        raise ValueError(f"max_new_tokens={max_new_tokens} must be divisible by block_length={blk_len}")
+    num_blocks = max_new_tokens // blk_len
+    if steps % num_blocks != 0:
+        raise ValueError(f"steps={steps} must be divisible by num_blocks={num_blocks}")
+    steps_per_block = steps // num_blocks
+
+    step_mask_entropy_list: list[torch.Tensor] = []
+    unmask_steps = torch.zeros((bsz, max_new_tokens), dtype=torch.int32, device="cpu")
+    unmask_probs = torch.zeros((bsz, max_new_tokens), dtype=torch.float32, device="cpu")
+    stop_ids_tuple = tuple(int(s) for s in stop_token_ids)
+    eos_suppress_steps = int(math.floor(float(eos_suppress_frac) * steps)) if eos_suppress_frac > 0.0 else 0
+
+    global_step = 0
+    for b_idx in range(num_blocks):
+        b_start = prompt_len + b_idx * blk_len
+        b_end = b_start + blk_len
+        block_mask_init = x[:, b_start:b_end] == mask_token_id
+        num_transfer = get_num_transfer_tokens(block_mask_init, steps_per_block)
+
+        for local_step in range(steps_per_block):
+            global_step += 1
+            mask_index_full = x == mask_token_id
+            block_mask = mask_index_full[:, b_start:b_end]
+
+            outputs = model(x, attention_mask=use_attn_mask, use_cache=False)
+            # LLaDA predicts logits aligned directly with position j (NO 1-token shift)
+            gen_logits = outputs.logits[:, prompt_len:, :].float()
+            if global_step <= eos_suppress_steps and stop_ids_tuple:
+                vocab_n = gen_logits.shape[-1]
+                for sid in stop_ids_tuple:
+                    if 0 <= sid < vocab_n:
+                        gen_logits[:, :, sid] = -1e4
+            x0_gen, chosen_p_gen, margin_gen, neg_ent_gen, tok_ent_gen = _sample_block_predictions(
+                gen_logits, temperature=temperature, top_p=top_p
+            )
+
+            # Record Shannon entropy over ALL currently masked generated positions (matching DreamTrajectoryLogger)
+            gen_mask_f = mask_index_full[:, prompt_len:].float()
+            mean_ent = (tok_ent_gen * gen_mask_f).sum(dim=-1) / gen_mask_f.sum(dim=-1).clamp_min(1.0)
+            step_mask_entropy_list.append(mean_ent.detach().cpu())
+
+            loc_s = b_idx * blk_len
+            loc_e = loc_s + blk_len
+            block_chosen = chosen_p_gen[:, loc_s:loc_e]
+
+            if remasking == "origin":
+                conf_block = torch.rand((bsz, blk_len), device=model.device, dtype=torch.float32)
+            elif remasking == "maskgit_plus":
+                conf_block = block_chosen
+            elif remasking == "topk_margin":
+                conf_block = margin_gen[:, loc_s:loc_e]
+            elif remasking == "entropy":
+                conf_block = neg_ent_gen[:, loc_s:loc_e]
+            else:
+                raise ValueError(f"Unknown LLaDA remasking alg: {remasking}")
+
+            conf_block = conf_block.masked_fill(~block_mask, float("-inf"))
+            transfer_block = torch.zeros_like(block_mask, dtype=torch.bool)
+            for r in range(bsz):
+                k_tok = min(int(num_transfer[r, local_step].item()), int(block_mask[r].sum().item()))
+                if k_tok > 0:
+                    if alg_temp > 0.0 and remasking != "origin":
+                        noisy = conf_block[r] / alg_temp
+                        probs_pos = F.softmax(noisy, dim=-1)
+                        select_idx = torch.multinomial(probs_pos, num_samples=k_tok)
+                    else:
+                        _, select_idx = torch.topk(conf_block[r], k=k_tok)
+                    transfer_block[r, select_idx] = True
+
+            if torch.any(transfer_block):
+                x[:, b_start:b_end][transfer_block] = x0_gen[:, loc_s:loc_e][transfer_block]
+                tb_cpu = transfer_block.detach().cpu()
+                unmask_steps[:, loc_s:loc_e][tb_cpu] = global_step
+                unmask_probs[:, loc_s:loc_e][tb_cpu] = block_chosen.detach().cpu()[tb_cpu]
+
+            del outputs, gen_logits, x0_gen, chosen_p_gen, margin_gen, neg_ent_gen, tok_ent_gen
+
+    gen_ids = x[:, prompt_len:].detach().cpu()
+    texts = [tokenizer.decode(row.tolist(), skip_special_tokens=False) for row in gen_ids]
+    ent_tensor = (
+        torch.stack(step_mask_entropy_list, dim=1)
+        if step_mask_entropy_list
+        else torch.empty((bsz, 0), dtype=torch.float32)
+    )
+    return {
+        "sequences": x.detach().cpu(),
+        "gen_ids": gen_ids,
+        "texts": texts,
+        "prompt_len": prompt_len,
+        "step_mask_entropy": ent_tensor,
+        "unmask_steps": unmask_steps,
+        "unmask_probs": unmask_probs,
+    }

@@ -11,9 +11,20 @@ REFUSAL_PATTERNS = (
     "i do not know",
     "i am not sure",
     "i'm not sure",
+    "i'm sorry",
+    "i am sorry",
     "cannot answer",
     "can't answer",
+    "cannot fulfill",
+    "can't fulfill",
+    "cannot assist",
+    "can't assist",
+    "cannot help",
+    "can't help",
     "unable to answer",
+    "unable to fulfill",
+    "unable to assist",
+    "unable to provide",
     "no information",
     "not enough information",
     "as an ai",
@@ -34,6 +45,19 @@ def is_refusal(text: str) -> bool:
     if not norm:
         return True
     return any(pat in norm for pat in REFUSAL_PATTERNS)
+
+
+def classify_open_outcome(text: str, act_len: int | None = None, trunc_thresh: int = 16) -> str:
+    """Classify an open-ended generation into 4 diagnostic failure/success outcomes."""
+    cleaned = text.replace("\u200b", "").strip()
+    words = cleaned.split()
+    if len(words) < 3:
+        return "tiny_junk"
+    if is_refusal(cleaned):
+        return "spurious_refusal"
+    if act_len is not None and int(act_len) < int(trunc_thresh):
+        return "truncated_stub"
+    return "substantive"
 
 
 def clean_qa_prediction(raw_text: str) -> str:
@@ -105,7 +129,10 @@ def compute_coverageqa_metrics(
 
     n_valid = len(matched_groups)
     n_unique_pred = n_valid + len(unique_invalid)
-    recall = n_valid / len(answer_groups)
+    n_groups = len(answer_groups)
+    recall = n_valid / n_groups
+    oracle_cap = min(len(predictions), n_groups) if predictions else 0
+    normalized_recall = (n_valid / oracle_cap) if oracle_cap > 0 else 0.0
     precision = (n_valid / n_unique_pred) if n_unique_pred > 0 else 0.0
     refusal_rate = refusals / len(predictions) if predictions else 0.0
     non_refusal_hallucination = (
@@ -113,6 +140,7 @@ def compute_coverageqa_metrics(
     )
     return {
         "recall": float(recall),
+        "normalized_recall": float(normalized_recall),
         "precision": float(precision),
         "unique_valid": float(n_valid),
         "unique_total": float(n_unique_pred),
