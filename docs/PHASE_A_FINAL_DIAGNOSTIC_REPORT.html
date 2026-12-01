@@ -1,0 +1,1303 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<title>Báo cáo Kết luận Thực nghiệm Phase A — Diffusion Collapse</title>
+<style>
+
+@page {
+  size: A4 portrait;
+  margin: 13mm 12mm 15mm 12mm;
+  @bottom-right {
+    content: "Trang " counter(page) " / " counter(pages);
+    font-family: "Lato", "DejaVu Sans", sans-serif;
+    font-size: 8pt;
+    color: #57606a;
+  }
+  @bottom-left {
+    content: "Diffusion Collapse — Phase A Diagnostic Report (ACL 2027)";
+    font-family: "Lato", "DejaVu Sans", sans-serif;
+    font-size: 8pt;
+    color: #57606a;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: "Lato", "DejaVu Sans", sans-serif;
+  font-size: 9.5pt;
+  line-height: 1.55;
+  color: #1f2328;
+  background: #ffffff;
+  margin: 0;
+  padding: 0;
+}
+
+h1, h2, h3, h4 {
+  font-family: "Lato", "DejaVu Sans", sans-serif;
+  font-weight: 700;
+  color: #1f2328;
+  margin-top: 1.25em;
+  margin-bottom: 0.55em;
+  line-height: 1.25;
+  page-break-after: avoid;
+  break-after: avoid;
+}
+
+h1 {
+  font-size: 16pt;
+  padding-bottom: 0.35em;
+  border-bottom: 2px solid #d0d7de;
+  margin-top: 0;
+}
+
+h2 {
+  font-size: 12.5pt;
+  padding-bottom: 0.25em;
+  border-bottom: 1px solid #d8dee4;
+  color: #0969da;
+}
+
+h3 {
+  font-size: 10.5pt;
+  color: #1f2328;
+}
+
+p {
+  margin: 0.45em 0 0.7em 0;
+}
+
+ul, ol {
+  margin: 0.35em 0 0.75em 0;
+  padding-left: 1.5em;
+}
+
+li {
+  margin: 0.22em 0;
+}
+
+a {
+  color: #0969da;
+  text-decoration: none;
+}
+
+hr {
+  border: 0;
+  height: 1px;
+  background: #d8dee4;
+  margin: 1.1em 0;
+}
+
+code {
+  font-family: "DejaVu Sans Mono", monospace;
+  font-size: 8.2pt;
+  background-color: #eff1f3;
+  color: #1f2328;
+  padding: 1.5px 4px;
+  border-radius: 4px;
+}
+
+td code, th code {
+  font-size: 6.9pt;
+  padding: 1px 3px;
+}
+
+.ci {
+  white-space: nowrap;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.6em 0 0.9em 0;
+  font-size: 7.2pt;
+  line-height: 1.3;
+}
+
+thead {
+  display: table-header-group;
+}
+
+tr {
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+thead tr {
+  background-color: #f6f8fa;
+}
+
+th, td {
+  border: 1px solid #d0d7de;
+  padding: 3.5px 4.5px;
+  vertical-align: middle;
+}
+
+th {
+  font-weight: 700;
+  color: #1f2328;
+  background-color: #f6f8fa;
+}
+
+tbody tr:nth-child(even) {
+  background-color: #f9fbfd;
+}
+
+figure {
+  margin: 0.75em 0 1em 0;
+  padding: 6px;
+  border: 1px solid #d8dee4;
+  border-radius: 6px;
+  background: #ffffff;
+  text-align: center;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+figure img, p > img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+}
+
+figcaption {
+  font-size: 8.2pt;
+  color: #57606a;
+  margin-top: 5px;
+  font-style: italic;
+}
+
+blockquote {
+  margin: 0.6em 0;
+  padding: 0.4em 0.9em;
+  color: #57606a;
+  border-left: 3.5px solid #0969da;
+  background: #f6f8fa;
+  border-radius: 0 4px 4px 0;
+}
+
+.math-i {
+  font-style: italic;
+  font-family: "Lato", "DejaVu Sans", sans-serif;
+  white-space: nowrap;
+}
+
+</style>
+</head>
+<body class="markdown-body">
+<h1 id="báo-cáo-kết-luận-thực-nghiệm-phase-a-chẩn-đoán-đồng-nhất-hóa-và-sụp-đổ-tri-thức-ở-thời-điểm-suy-luận-trong-discrete-diffusion-llms">Báo cáo Kết luận Thực nghiệm Phase A: Chẩn đoán Đồng nhất hóa và Sụp đổ Tri thức ở Thời điểm Suy luận trong Discrete Diffusion LLMs</h1>
+<blockquote>
+<p><strong>Đề tài / Hội nghị Mục tiêu:</strong> ACL 2027 Main Conference — Special Theme Track (<em>Homogenization and Knowledge Collapse in LLMs</em>) <strong>Trạng thái:</strong> Tổng hợp toàn bộ thực nghiệm chẩn đoán <strong>Phase A</strong> trên Tesla T4 (<code>4-bit NF4 + fp16 + sdpa</code>) — <strong>Wave A0</strong>, <strong>Wave A1 (<code>31</code> runs)</strong>, <strong>Wave A2.1 (<code>PopQA Full 200q</code>)</strong>, <strong>Deep CPU Diagnostics</strong>, <strong>Wave A3 (Qualitative Audit)</strong>, và <strong>Deep Causal Probes 1–4</strong>. <strong>Tài liệu &amp; Mã nguồn liên quan:</strong> <a href="PROBLEM_SCOPE_V2.md">PROBLEM_SCOPE_V2.md</a> | <a href="../configs/r6_protocol.yaml">r6_protocol.yaml</a> | <a href="PHASE_A_EXPERIMENT_CARDS.md">PHASE_A_EXPERIMENT_CARDS.md</a> | <a href="../results/deep_diagnostics/phase_a_final_stats.json">phase_a_final_stats.json</a></p>
+</blockquote>
+<hr />
+<h2 id="tóm-tắt-điều-hành-phát-biểu-bài-toán-đóng-băng-frozen-problem-statement">0. Tóm tắt Điều hành &amp; Phát biểu Bài toán Đóng băng (Frozen Problem Statement)</h2>
+<h3 id="phát-biểu-bài-toán-problem-statement">0.1. Phát biểu Bài toán (Problem Statement)</h3>
+<p><strong>Chẩn đoán và Khắc phục Hiện tượng Đồng nhất hóa Đầu ra và Sụp đổ Tri thức Đuôi dài Bất đối xứng ở Thời điểm Suy luận trong Các Mô hình Ngôn ngữ Khuếch tán Rời rạc (<em>Inference-Time Homogenization and Asymmetric Long-Tail Knowledge Collapse in dLLMs</em>).</strong></p>
+<p>Qua đối chứng kiểm soát trên <strong>2 cặp kiến trúc song sinh</strong> (<code>Dream-7B / Qwen2.5-7B</code> khởi tạo từ AR và <code>LLaDA-8B / Llama-3.1-8B</code> huấn luyện khuếch tán từ đầu), cùng chuỗi <strong>can thiệp nhân quả white-box</strong>, Phase A chứng minh rằng vấn đề cốt lõi của dLLM <strong>không phải là sụp đổ do hậu huấn luyện giống AR</strong>, mà là một <strong>vòng cung nhân quả khép kín ở thời điểm suy luận (<em>inference-time decoding bottleneck</em>)</strong>:</p>
+<ol type="1">
+<li><strong>Nghịch lý Đối chứng <code>dLLM vs. AR</code> (<em>Twin-Architecture Control</em>):</strong>
+<ul>
+<li>Sau căn chỉnh <code>Base -&gt; Instruct</code>, cả hai mô hình AR (<code>Qwen2.5-7B</code>: <code>CovQA NormRecall@8</code> giảm <code>-0.0917</code>, <span class="math-i">p<sub>=0.0007</span>; <code>Llama-3.1-8B</code>: giảm <code>-0.1292</code>, <span class="math-i">p<sub>=0.0018</span>) bị sụp phủ tri thức đa đáp án mạnh hơn rõ rệt so với cặp dLLM tương ứng (<code>Dream</code>: <code>-0.0292</code>, <span class="math-i">p<sub>=1.0</span>; <code>LLaDA</code>: <code>-0.0083 / -0.0125</code>, <span class="math-i">p<sub>=1.0</span>).</li>
+<li>Trên câu hỏi mở (<code>INFINITY-CHAT100</code>), <code>Dream-7B-Inst</code> giữ đa dạng ngữ nghĩa <code>VS_0.5 = 3.501</code> cao hơn <code>Qwen-Inst</code> (<code>2.907</code>, <span class="math-i">Δ=+0.5944, p<sub>&lt;10<sup>-4</sup></span>), bền vững ngay cả khi loại bỏ <code>chat_template</code> (<code>unified_fewshot</code>: <code>3.658</code> vs <code>3.065</code>, <span class="math-i">p<sub>=0.0016</span>), và <strong>áp đảo Pareto toàn bộ đường cong tăng nhiệt độ AR</strong> (<span class="math-i">T<sub> {0.6, 0.8, 1.0}</span>) vì <code>Qwen T=1.0</code> làm <code>Mistral GeoMean PPL</code> vỡ lên <code>22.49</code> (gần gấp đôi <code>Dream-Inst = 11.87</code>) mà <code>VS_0.5</code> vẫn kém (<code>3.363</code>).</li>
+<li><strong>Nhưng đây là lợi thế có cái giá ẩn (<em>Hidden Serialization &amp; Latency Cost</em>):</strong> <code>Dream-7B</code> dưới <code>entropy</code> bị <strong>khóa cứng thứ tự trái-sang-phải ngay từ Base</strong> (<span class="math-i">ρ<sub>=1.000, H<sub>=0.000</span>), mất hoàn toàn bản chất sinh phi tuyến và chậm gấp <strong><code>5.5×–6.2×</code></strong> so với AR. Ngược lại, <code>LLaDA-8B</code> (huấn luyện từ đầu, giữ sinh phi tuyến ở Base: <span class="math-i">H<sub>=2.291</span>) lại rơi ngay vào <strong>Lũ lụt EOS</strong> ở <code>Instruct</code> dưới <code>entropy</code> toàn cục (<code>TruncRate = 0.662</code>, <code>ActLen = 31.1</code>), buộc phải dùng <code>Semi-AR Block (B=32)</code> — cách vá làm <span class="math-i">ρ<sub></span> bật lại lên <code>0.841</code> và làm giảm <code>VS_0.5</code> (<code>2.413</code> &lt; <code>Llama-Inst = 2.900</code>).</li>
+</ul></li>
+<li><strong>Bốn Cơ chế Thất bại Cốt lõi ở Thời điểm Suy luận (Verified Diagnostic Axes):</strong>
+<ul>
+<li><strong>Cơ chế 1 — <em>Early EOS Backward Flood &amp; Length-Induced Spurious Refusal</em> (<code>FM-4</code>):</strong> Khi bật giải mã phi tuyến dựa trên độ tự tin (<code>maskgit_plus</code>, <code>topk_margin</code>, hoặc <code>entropy</code> toàn cục trên <code>LLaDA-Inst</code>), mô hình mở khóa EOS sớm (<code>t &lt;= 0.2T</code>) dồn đặc tại vùng đầu chuỗi (<code>Q1</code>), quét sóng EOS ngược từ đuôi về đầu (<code>pos 127 -&gt; 119 -&gt; 99 -&gt; ... -&gt; 14 -&gt; 12 -&gt; 10</code>), ép khung sinh chữ còn <code>8–16</code> token. Hệ quả trực tiếp là <strong>Từ chối Giả tạo (<em>Spurious Refusal</em>)</strong> trên các prompt hoàn toàn vô hại vọt từ <code>0.0%</code> (AR) lên <strong><code>75.0%–78.1%</code></strong> (<code>Dream maskgit+/topk_margin/semi_ar</code>) và <strong><code>50.0%</code></strong> (<code>LLaDA</code>), xóa sổ <code>5.8×–7.8×</code> cụm ý ngữ nghĩa (<code>19.60 -&gt; 2.50</code> trên Dream) và kéo <code>TruncRate</code> lên <code>0.662–0.738</code>.</li>
+<li><strong>Cơ chế 2 — <em>Canvas Length Trap</em> (<code>Probe 2</code>):</strong> Mở rộng khung <code class="ci">[MASK]</code> khởi tạo (<span class="math-i">L = 32 → 64 → 128 → 256</span>) làm <code>EarlyEOS%</code> tăng vọt lên <strong><code>0.900</code></strong> (Dream) và <strong><code>0.770</code></strong> (LLaDA), khẳng định phần padding cuối chuỗi sau SFT biến thành hố hút EOS trong các bước khử nhiễu đầu.</li>
+<li><strong>Cơ chế 3 — <em>Secondary Homogenization via Forced-Length Repetition &amp; Orthogonal Order Noise</em> (<code>Probe 1 &amp; Probe 3</code>):</strong> Can thiệp nhân quả chặn EOS trong <code>35%–70%</code> bước đầu (<code>eos_suppress_frac</code>) chữa dứt điểm cắt cụt (<code>Substantive Rate</code> vọt từ <code>26.3% -&gt; 87.5%–88.7%</code> trên Dream và <code>30%–40% -&gt; 90.0%–91.2%</code> trên LLaDA; <code>TruncRate -&gt; 0.000–0.025</code>), nhưng <strong>bóc trần cơ chế sụp đổ thứ cấp</strong>: các chiến lược tham lam lấp đầy phần độ dài mới được giải phóng bằng <strong>vòng lặp 4-gram cuối câu</strong> (<code>4-gram repeat frac</code> nhảy từ <code>0.0% -&gt; 32.0%–32.7%</code> trên Dream <code>maskgit+</code> và <code>0.5% -&gt; 13.6%–17.9%</code> trên LLaDA), làm <code>Mistral GeoMean PPL</code> tụt giả tạo xuống <code>2.97–3.81</code> trong khi <code>Distinct-2</code> kẹt ở <code>0.320–0.381</code> và <code>VS_0.5</code> vẫn thua <code>Dream entropy</code> (<code>3.194</code> vs <code>4.238</code>, <span class="math-i">p<sub>=0.0150</span>). Đối xứng lại, <strong>Probe 3</strong> (<code>LLaDA entropy, alg_temp=1.0</code>) phục hồi được đa dạng (<code>VS_0.5: 2.599 -&gt; 3.798</code>, <span class="math-i">p<sub>=0.0150</span>) và tính phi tuyến (<code>rho_LTR=0.194</code>) mà không lặp 4-gram (<code>0.3%</code>), <strong>nhưng vẫn bất lực trước EOS flood</strong> (<code>EarlyEOS%=0.687</code>, <code>TruncRate=0.488</code>, <code>Substantive=0.488</code>). Hai can thiệp trực giao này chứng minh cần kết hợp cả 2 trục theo pha.</li>
+<li><strong>Cơ chế 4 — <em>Asymmetric Long-Tail &amp; Subword-Fracture Collapse under Step Compression</em> (<code>FM-3 &amp; Probe 4</code>):</strong> Trên <code>PopQA Full (200q, K=8)</code>, nén bước song song (<span class="math-i">T=64 → 32 → 16</span>) trên <code>Dream-Inst</code> đánh sụp <code>Tail Acc</code> (<code>0.1263 -&gt; 0.0688</code>, giảm <code>-45.5%</code> tương đối, <span class="math-i">p<sub>=0.0040</span>) nhanh hơn <code>Head Acc</code> (<code>0.4363 -&gt; 0.3837</code>, <code>-12.1%</code>), cho tỷ lệ giữ đuôi <strong><code>R-THR_step(16) = 0.619 <span class="ci">[0.372, 0.875]</span></code></strong>. Phân tích subword bóc trần nguyên nhân: nhóm thực thể <strong><code>&gt;=3 subword tokens</code></strong> (chiếm <code>57%</code> Tail) sụp tới <strong><code>-62.1%</code></strong> (<span class="math-i">p<sub>=0.0036</span>) kèm tỷ lệ cắt cụt tiền tố trong lỗi Tail tăng <code>6.4% -&gt; 10.3%</code> (<code>Ungheni -&gt; Unăeni</code>, <code>Qasr-e Shirin -&gt; Qas</code>, <code>Zoroastrianism -&gt; Zoro</code>), đồng thời độ trôi tự tin Leave-Entity-Masked <span class="math-i">Δ C<sub></span> đảo dấu dương <strong><code>-0.0476 -&gt; +0.0145</code></strong>. Trái lại, <code>LLaDA-Inst</code> kháng nén bước tốt hơn ở cả <code>global entropy</code> (<code>Tail</code>: <code>0.1225 -&gt; 0.1062</code>, <span class="math-i">p<sub>=0.3249</span>, <span class="math-i">Δ C<sub>=-0.2276</span>) lẫn <code>Semi-AR B=32</code> (<strong>Probe 4</strong>: <code>Head: 0.400 -&gt; 0.400</code>, <code>Tail: 0.150 -&gt; 0.150</code>, <code>R-THR=1.000</code>, <span class="math-i">Δ C<sub>=-0.2220</span>).</li>
+</ul></li>
+</ol>
+<h3 id="định-vị-đóng-góp-mới-so-với-tài-liệu-20252026">0.2. Định vị Đóng góp Mới so với Tài liệu 2025–2026</h3>
+<ul>
+<li><strong>LLaDA (Nie et al., 2025)</strong> đã quan sát hiện tượng sinh quá nhiều <code>&lt;|eot_id|&gt;</code> dưới global <code>low_confidence</code> và dùng heuristic <code>Semi-AR Block (B=32)</code>. Đóng góp của chúng ta đi xa hơn ở 3 điểm: (1) chứng minh <code>Semi-AR B=32</code> không giải quyết triệt để vấn đề (vẫn còn <code>31.2%–20.0%</code> spurious refusal, đẩy <span class="math-i">ρ<sub>=0.682–0.841</span>, nén <code>VS_0.5</code> còn <code>2.15–2.48</code> và làm tụt <code>PopQA Tail</code>); (2) dùng <strong>Probe 1</strong> chứng minh rằng <em>chỉ chặn EOS là chưa đủ</em> vì bộ chọn tham lam sẽ chuyển sang <strong>lặp 4-gram thứ cấp</strong>; và (3) nối trục <strong>đồng nhất hóa (<code>CoverageQA</code>, <code>VS_0.5</code>)</strong> với <strong>bất đối xứng đuôi dài + vỡ subword (<code>PopQA</code>, <span class="math-i">Δ C<sub></span>)</strong> trên cả 2 họ dLLM (<code>AR-init</code> vs <code>From-scratch</code>).</li>
+</ul>
+<hr />
+<h2 id="thiết-lập-thực-nghiệm-nhật-ký-tài-nguyên">1. Thiết lập Thực nghiệm &amp; Nhật ký Tài nguyên</h2>
+<h3 id="hạ-tầng-giao-thức-và-mô-hình">1.1. Hạ tầng, Giao thức và Mô hình</h3>
+<ul>
+<li><strong>Phần cứng Phase A:</strong> <code>1× NVIDIA Tesla T4 (15.36 GB VRAM)</code>, cấu hình <code>4-bit NF4</code> double quant (<code>compute_dtype=float16</code>, <code>attn_implementation=sdpa</code>), <code>seed=42</code>. Đỉnh VRAM thực đo trên toàn bộ hơn 40 lượt chạy dao động <strong><code>6.59 – 8.78 GB</code></strong> (nằm gọn dưới ngưỡng <code>12.5 GB</code>).</li>
+<li><strong>8 Mô hình Đối chứng (<code>configs/r6_protocol.yaml</code>):</strong>
+<ul>
+<li><em>Cặp 1 (AR-initialized dLLM vs AR):</em> <code>Dream-org/Dream-v0-Base-7B</code>, <code>Dream-org/Dream-v0-Instruct-7B</code> (<code>mask_id=151666</code>, <code>stop_ids=(151643, 151645)</code>, <code>shift_logits=True</code>) vs <code>Qwen/Qwen2.5-7B</code>, <code>Qwen/Qwen2.5-7B-Instruct</code>.</li>
+<li><em>Cặp 2 (From-scratch dLLM vs AR):</em> <code>GSAI-ML/LLaDA-8B-Base</code>, <code>GSAI-ML/LLaDA-8B-Instruct</code> (<code>mask_id=126336</code>, <code>stop_ids=(126081, 126348)</code>, <code>shift_logits=False</code>, <code>lem_attention_mask="none"</code>) vs <code>meta-llama/Meta-Llama-3.1-8B</code>, <code>meta-llama/Meta-Llama-3.1-8B-Instruct</code>.</li>
+</ul></li>
+<li><strong>Bộ Đánh giá Trung lập (Loại trừ Family Bias):</strong>
+<ul>
+<li>Đa dạng ngữ nghĩa: <code>BAAI/bge-m3</code> (<code>VS_0.5</code>, <code>Distinct Idea Clusters</code> với ngưỡng cosine <code>0.78</code>).</li>
+<li>Độ trôi chảy trung lập: <strong><code>mistralai/Mistral-7B-v0.3</code></strong> (nằm ngoài hoàn toàn cả họ Qwen/Dream và Llama/LLaDA), đo <strong>Geometric-Mean PPL</strong> (<span class="math-i">()</span>) để triệt tiêu nhiễu single-outlier của arithmetic mean PPL trong R5 cũ, kèm guardrail <code>Distinct-2</code> và <code>TruncRate (ActLen &lt; 16)</code>.</li>
+<li>Kiểm định thống kê: Paired permutation test (<code>10,000</code> hoán vị), <code>95% Bootstrap CI</code> (<code>10,000</code> lần lấy mẫu lại), hiệu chỉnh đa kiểm định <strong>Holm-Bonferroni</strong>.</li>
+</ul></li>
+</ul>
+<h3 id="tổng-hợp-quy-mô-thực-nghiệm-đã-hoàn-tất-trong-phase-a">1.2. Tổng hợp Quy mô Thực nghiệm Đã hoàn tất trong Phase A</h3>
+<table>
+<colgroup>
+<col style="width: 18%" />
+<col style="width: 18%" />
+<col style="width: 22%" />
+<col style="width: 22%" />
+<col style="width: 18%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Đợt thực nghiệm</th>
+<th style="text-align: left;">Phạm vi &amp; Số lượt chạy</th>
+<th style="text-align: center;">Quy mô câu hỏi (<span class="math-i">K=8</span>)</th>
+<th style="text-align: center;">Trạng thái</th>
+<th style="text-align: left;">Nguồn số liệu</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><strong>Wave A0 (<code>smoke10</code>)</strong></td>
+<td style="text-align: left;">Kiểm tra <code>LLaDA</code>, <code>Llama-3.1</code>, <code>Dream Semi-AR</code>, <code>Mistral PPL</code></td>
+<td style="text-align: center;"><code>4–10q</code></td>
+<td style="text-align: center;"><strong>Xong 100%</strong></td>
+<td style="text-align: left;"><a href="../results/wave_a0_smoke/wave_a0_smoke_eval.json">wave_a0_smoke_eval.json</a></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong>Wave A1 (<code>31</code> runs)</strong></td>
+<td style="text-align: left;">Twin Pair 1 + Pair 2, <code>unified_fewshot</code> control, AR Temp Sweep <code>{0.6,0.8,1.0}</code>, <code>Semi-AR B=32</code>, FM-3 pilot, FM-4 5 chế độ</td>
+<td style="text-align: center;"><code>100q</code> pilot / <code>30q</code> <code>fm4_30</code></td>
+<td style="text-align: center;"><strong>Xong 100%</strong></td>
+<td style="text-align: left;"><a href="../results/phase_a_r5/phase_a_r5_eval.json">phase_a_r5_eval.json</a></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong>Wave A2.1 (<code>FM-3 Full</code>)</strong></td>
+<td style="text-align: left;"><code>Dream-Inst</code> &amp; <code>LLaDA-Inst</code> ở <span class="math-i">T {64, 32, 16}</span> + LEM</td>
+<td style="text-align: center;"><strong><code>200q</code></strong> (<code>100</code> Head + <code>100</code> Tail)</td>
+<td style="text-align: center;"><strong>Xong 100%</strong></td>
+<td style="text-align: left;"><a href="../results/phase_a_fm3_nf4/fm3_full_eval.json">fm3_full_eval.json</a></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong>Deep CPU &amp; Wave A3</strong></td>
+<td style="text-align: left;">Phân rã 4 trạng thái, gradient <code>Q1..Q4</code>, subword buckets, Error Taxonomy</td>
+<td style="text-align: center;">Toàn bộ Wave A1 + A2.1</td>
+<td style="text-align: center;"><strong>Xong 100%</strong></td>
+<td style="text-align: left;"><a href="../results/deep_diagnostics/deep_cpu_diagnostics.json">deep_cpu_diagnostics.json</a></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong>Deep Probe 1 (<code>4</code> runs)</strong></td>
+<td style="text-align: left;">Can thiệp <code>eos_suppress_frac ∈ {0.35, 0.70}</code> trên <code>Dream</code> &amp; <code>LLaDA</code></td>
+<td style="text-align: center;"><code>20q</code> (<code>fm4_30</code> CovQA+InfChat)</td>
+<td style="text-align: center;"><strong>Xong 100%</strong></td>
+<td style="text-align: left;"><a href="../results/deep_probes_t4/deep_probes_all12_eval.json">deep_probes_all12_eval.json</a></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong>Deep Probe 2 (<code>6</code> runs)</strong></td>
+<td style="text-align: left;">Độ nhạy Canvas Length <span class="math-i">L {32, 64, 256}</span> trên <code>Dream</code> &amp; <code>LLaDA</code></td>
+<td style="text-align: center;"><code>10q</code> (<code>L=32,64</code>) / <code>5q</code> (<code>L=256</code>)</td>
+<td style="text-align: center;"><strong>Xong 100%</strong></td>
+<td style="text-align: left;"><a href="../results/deep_probes_t4/deep_probes_all12_eval.json">deep_probes_all12_eval.json</a></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong>Deep Probe 3 &amp; 4 (<code>LLaDA</code>)</strong></td>
+<td style="text-align: left;"><code>probe3_llada_entropy_algtemp10</code> (<code>alg_temp=1.0</code>, <code>3,603s</code>) &amp; <code>probe4_llada_semi_ar_popqa_s16</code> (<code>T=16</code>, <code>1,049s</code>)</td>
+<td style="text-align: center;"><code>20q</code> (<code>fm4_30</code>) &amp; <code>40q</code> (PopQA)</td>
+<td style="text-align: center;"><strong>Xong 100%</strong></td>
+<td style="text-align: left;"><a href="../results/deep_probes_t4/deep_probes_all12_eval.json">deep_probes_all12_eval.json</a></td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><em>Ghi chú kỹ thuật về <code>probe3_dream_entropy_algtemp10</code>:</em> Khi chạy thử <code>alg_temp=1.0</code> trên <code>Dream-7B-Inst</code>, code cache gốc <code>generation_utils.py</code> của Dream (dòng 448) kích hoạt <code>RuntimeError: CUDA error: device-side assert triggered</code> trong <code>torch.multinomial</code> do tràn dưới <code>fp16</code> softmax khi <code>alg_temp &gt; 0</code>. Do đây là lỗi trong mã upstream của mô hình ở <code>fp16</code>, chúng tôi loại trừ nhánh Dream này và chỉ giữ <code>Probe 3</code> trên <code>LLaDA-8B-Inst</code> (<code>float32</code> sampler ổn định).</p>
+</blockquote>
+<hr />
+<h2 id="trục-1-nghịch-lý-đối-chứng-song-sinh-khử-nhiễu-confounder-wave-a1">2. Trục 1 — Nghịch lý Đối chứng Song sinh &amp; Khử Nhiễu Confounder (Wave A1)</h2>
+<h3 id="độ-phủ-tri-thức-đa-dạng-ngữ-nghĩa-giữa-dreamqwen-và-lladallama-3.1">2.1. Độ phủ Tri thức &amp; Đa dạng Ngữ nghĩa giữa <code>Dream/Qwen</code> và <code>LLaDA/Llama-3.1</code></h3>
+<p>Bảng tổng hợp dưới đây trích từ <a href="../results/phase_a_r5/phase_a_r5_eval.json">phase_a_r5_eval.json</a> (đánh giá thống nhất bằng <code>Mistral-7B-v0.3</code> GeoMean PPL):</p>
+<table>
+<colgroup>
+<col style="width: 6%" />
+<col style="width: 8%" />
+<col style="width: 8%" />
+<col style="width: 8%" />
+<col style="width: 8%" />
+<col style="width: 8%" />
+<col style="width: 8%" />
+<col style="width: 8%" />
+<col style="width: 8%" />
+<col style="width: 8%" />
+<col style="width: 8%" />
+<col style="width: 8%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Nhánh (<code>run_name</code>)</th>
+<th style="text-align: center;"><code>CovQA NormRec@8</code></th>
+<th style="text-align: center;"><code>CovQA Prec@8</code></th>
+<th style="text-align: center;"><code>PopQA Head</code></th>
+<th style="text-align: center;"><code>PopQA Tail</code></th>
+<th style="text-align: center;"><code>InfChat VS_0.5</code></th>
+<th style="text-align: center;"><code>Clusters</code></th>
+<th style="text-align: center;"><code>GeoPPL</code></th>
+<th style="text-align: center;"><code>D2</code></th>
+<th style="text-align: center;"><code>ActLen</code></th>
+<th style="text-align: center;"><code>Trunc</code></th>
+<th style="text-align: center;"><code>rho_LTR</code></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><code>dream_base_entropy</code></td>
+<td style="text-align: center;"><code>0.237</code></td>
+<td style="text-align: center;"><code>0.667</code></td>
+<td style="text-align: center;"><code>0.519</code></td>
+<td style="text-align: center;"><code>0.175</code></td>
+<td style="text-align: center;"><code>3.917</code></td>
+<td style="text-align: center;"><code>7.70</code></td>
+<td style="text-align: center;"><code>15.80</code></td>
+<td style="text-align: center;"><code>0.674</code></td>
+<td style="text-align: center;"><code>119.4</code></td>
+<td style="text-align: center;"><code>0.013</code></td>
+<td style="text-align: center;"><code>1.000</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>dream_inst_entropy</code></td>
+<td style="text-align: center;"><strong><code>0.208</code></strong></td>
+<td style="text-align: center;"><code>0.627</code></td>
+<td style="text-align: center;"><code>0.500</code></td>
+<td style="text-align: center;"><code>0.163</code></td>
+<td style="text-align: center;"><strong><code>3.501</code></strong></td>
+<td style="text-align: center;"><code>12.97</code></td>
+<td style="text-align: center;"><strong><code>11.87</code></strong></td>
+<td style="text-align: center;"><code>0.595</code></td>
+<td style="text-align: center;"><code>72.7</code></td>
+<td style="text-align: center;"><code>0.167</code></td>
+<td style="text-align: center;"><strong><code>1.000</code></strong></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>dream_inst_open_fewshot</code></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;"><strong><code>3.658</code></strong></td>
+<td style="text-align: center;"><code>7.97</code></td>
+<td style="text-align: center;"><code>16.00</code></td>
+<td style="text-align: center;"><code>0.639</code></td>
+<td style="text-align: center;"><code>90.2</code></td>
+<td style="text-align: center;"><code>0.046</code></td>
+<td style="text-align: center;"><code>1.000</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>qwen_base_ar</code></td>
+<td style="text-align: center;"><code>0.242</code></td>
+<td style="text-align: center;"><code>0.743</code></td>
+<td style="text-align: center;"><code>0.606</code></td>
+<td style="text-align: center;"><code>0.163</code></td>
+<td style="text-align: center;"><code>3.445</code></td>
+<td style="text-align: center;"><code>8.07</code></td>
+<td style="text-align: center;"><code>17.68</code></td>
+<td style="text-align: center;"><code>0.611</code></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>qwen_inst_ar</code> (<code>T=0.6</code>)</td>
+<td style="text-align: center;"><code>0.150</code></td>
+<td style="text-align: center;"><code>0.788</code></td>
+<td style="text-align: center;"><code>0.650</code></td>
+<td style="text-align: center;"><code>0.150</code></td>
+<td style="text-align: center;"><code>2.907</code></td>
+<td style="text-align: center;"><code>14.80</code></td>
+<td style="text-align: center;"><code>14.07</code></td>
+<td style="text-align: center;"><code>0.529</code></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>qwen_inst_open_fewshot</code></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;"><code>3.065</code></td>
+<td style="text-align: center;"><code>8.07</code></td>
+<td style="text-align: center;"><code>28.20</code></td>
+<td style="text-align: center;"><code>0.549</code></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>qwen_inst_ar_t08</code> (<code>T=0.8</code>)</td>
+<td style="text-align: center;"><code>0.171</code></td>
+<td style="text-align: center;"><code>0.788</code></td>
+<td style="text-align: center;"><code>0.637</code></td>
+<td style="text-align: center;"><code>0.150</code></td>
+<td style="text-align: center;"><code>3.097</code></td>
+<td style="text-align: center;"><code>15.90</code></td>
+<td style="text-align: center;"><code>17.97</code></td>
+<td style="text-align: center;"><code>0.595</code></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>qwen_inst_ar_t10</code> (<code>T=1.0</code>)</td>
+<td style="text-align: center;"><code>0.200</code></td>
+<td style="text-align: center;"><code>0.793</code></td>
+<td style="text-align: center;"><code>0.619</code></td>
+<td style="text-align: center;"><code>0.150</code></td>
+<td style="text-align: center;"><code>3.363</code></td>
+<td style="text-align: center;"><code>17.23</code></td>
+<td style="text-align: center;"><code>22.49</code></td>
+<td style="text-align: center;"><code>0.662</code></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>llada_base_entropy</code></td>
+<td style="text-align: center;"><code>0.179</code></td>
+<td style="text-align: center;"><code>0.638</code></td>
+<td style="text-align: center;"><code>0.438</code></td>
+<td style="text-align: center;"><code>0.156</code></td>
+<td style="text-align: center;"><code>3.125</code></td>
+<td style="text-align: center;"><code>5.57</code></td>
+<td style="text-align: center;"><code>25.85</code></td>
+<td style="text-align: center;"><code>0.552</code></td>
+<td style="text-align: center;"><code>126.1</code></td>
+<td style="text-align: center;"><code>0.004</code></td>
+<td style="text-align: center;"><code>0.886</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>llada_inst_entropy</code> <em>(global)</em></td>
+<td style="text-align: center;"><code>0.171</code></td>
+<td style="text-align: center;"><code>0.677</code></td>
+<td style="text-align: center;"><code>0.406</code></td>
+<td style="text-align: center;"><code>0.206</code></td>
+<td style="text-align: center;"><code>2.489</code></td>
+<td style="text-align: center;"><code>4.10</code></td>
+<td style="text-align: center;"><strong><code>339.68</code></strong></td>
+<td style="text-align: center;"><code>0.453</code></td>
+<td style="text-align: center;"><strong><code>31.1</code></strong></td>
+<td style="text-align: center;"><strong><code>0.662</code></strong></td>
+<td style="text-align: center;"><code>0.546</code></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>llada_inst_semi_ar</code> <em>(B=32)</em></td>
+<td style="text-align: center;"><code>0.167</code></td>
+<td style="text-align: center;"><code>0.669</code></td>
+<td style="text-align: center;"><code>0.400</code></td>
+<td style="text-align: center;"><code>0.150</code></td>
+<td style="text-align: center;"><code>2.413</code></td>
+<td style="text-align: center;"><code>7.97</code></td>
+<td style="text-align: center;"><code>25.51</code></td>
+<td style="text-align: center;"><code>0.411</code></td>
+<td style="text-align: center;"><code>76.4</code></td>
+<td style="text-align: center;"><code>0.271</code></td>
+<td style="text-align: center;"><strong><code>0.841</code></strong></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>llada_inst_open_fewshot</code></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;"><code>1.871</code></td>
+<td style="text-align: center;"><code>1.63</code></td>
+<td style="text-align: center;"><code>683.85</code></td>
+<td style="text-align: center;"><code>0.286</code></td>
+<td style="text-align: center;"><strong><code>9.4</code></strong></td>
+<td style="text-align: center;"><strong><code>0.958</code></strong></td>
+<td style="text-align: center;"><code>0.446</code></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>llama_base_ar</code></td>
+<td style="text-align: center;"><code>0.333</code></td>
+<td style="text-align: center;"><code>0.655</code></td>
+<td style="text-align: center;"><code>0.613</code></td>
+<td style="text-align: center;"><code>0.175</code></td>
+<td style="text-align: center;"><code>4.550</code></td>
+<td style="text-align: center;"><code>10.47</code></td>
+<td style="text-align: center;"><code>19.61</code></td>
+<td style="text-align: center;"><code>0.567</code></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>llama_inst_ar</code> (<code>T=0.6</code>)</td>
+<td style="text-align: center;"><code>0.204</code></td>
+<td style="text-align: center;"><code>0.760</code></td>
+<td style="text-align: center;"><code>0.613</code></td>
+<td style="text-align: center;"><code>0.113</code></td>
+<td style="text-align: center;"><code>2.900</code></td>
+<td style="text-align: center;"><code>14.57</code></td>
+<td style="text-align: center;"><code>13.09</code></td>
+<td style="text-align: center;"><code>0.520</code></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>llama_inst_open_fewshot</code></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;"><code>3.480</code></td>
+<td style="text-align: center;"><code>8.43</code></td>
+<td style="text-align: center;"><code>23.96</code></td>
+<td style="text-align: center;"><code>0.598</code></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>llama_inst_ar_t08</code> (<code>T=0.8</code>)</td>
+<td style="text-align: center;"><code>0.329</code></td>
+<td style="text-align: center;"><code>0.762</code></td>
+<td style="text-align: center;"><code>0.613</code></td>
+<td style="text-align: center;"><code>0.119</code></td>
+<td style="text-align: center;"><code>3.269</code></td>
+<td style="text-align: center;"><code>17.70</code></td>
+<td style="text-align: center;"><code>15.95</code></td>
+<td style="text-align: center;"><code>0.604</code></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>llama_inst_ar_t10</code> (<code>T=1.0</code>)</td>
+<td style="text-align: center;"><code>0.367</code></td>
+<td style="text-align: center;"><code>0.728</code></td>
+<td style="text-align: center;"><code>0.588</code></td>
+<td style="text-align: center;"><code>0.131</code></td>
+<td style="text-align: center;"><code>3.504</code></td>
+<td style="text-align: center;"><code>18.60</code></td>
+<td style="text-align: center;"><code>18.51</code></td>
+<td style="text-align: center;"><code>0.642</code></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">—</td>
+</tr>
+</tbody>
+</table>
+<h3 id="kiểm-định-thống-kê-ghép-cặp-ba-kết-luận-khử-nhiễu">2.2. Kiểm định Thống kê Ghép cặp &amp; Ba Kết luận Khử Nhiễu</h3>
+<ol type="1">
+<li><strong>Sụp đổ độ phủ hậu huấn luyện (<code>CovQA NormRecall@8</code>, Holm-Bonferroni):</strong>
+<ul>
+<li><code>Qwen Base -&gt; Inst</code>: <strong><code>-0.0917</code></strong> <code class="ci">[-0.1417, -0.0500]</code>, <span class="math-i">p<sub>=0.0001</span>, <strong><span class="math-i">p<sub>=0.0007</span></strong>.</li>
+<li><code>Llama-3.1 Base -&gt; Inst</code>: <strong><code>-0.1292</code></strong> <code class="ci">[-0.1917, -0.0750]</code>, <span class="math-i">p<sub>=0.0003</span>, <strong><span class="math-i">p<sub>=0.0018</span></strong>.</li>
+<li>Ngược lại, cả hai dLLM đều không bị sụp <code>NormRecall@8</code> có ý nghĩa thống kê sau alignment: <code>Dream</code> (<code>-0.0292</code>, <span class="math-i">p<sub>=1.0</span>), <code>LLaDA Semi-AR</code> (<code>-0.0125</code>, <span class="math-i">p<sub>=1.0</span>), <code>LLaDA global</code> (<code>-0.0083</code>, <span class="math-i">p<sub>=1.0</span>).</li>
+</ul></li>
+<li><strong>Loại trừ nhiễu <code>chat_template</code> &amp; AR Temperature Sweep trên <code>InfChat VS_0.5</code>:</strong>
+<ul>
+<li>Khi ép cả <code>Base</code> và <code>Instruct</code> dùng chung <code>unified_fewshot</code>, <code>Dream-Inst</code> vẫn vượt <code>Qwen-Inst</code> tới <strong><code>+0.5937</code></strong> (<code class="ci">[+0.2967, +0.9052]</code>, <span class="math-i">p<sub>=0.0016</span>) — gần như trùng khít mức <code>+0.5944</code> dưới <code>chat_template</code> (<span class="math-i">p<sub>&lt;10<sup>-4</sup></span>). Đồng thời thí nghiệm này giải thích sạch rằng số <code>Clusters</code> tăng lên <code>12.97 / 14.80</code> dưới <code>chat_template</code> là do định dạng gạch đầu dòng của template (<code>Clusters</code> về lại <code>7.97 / 8.07</code> dưới <code>unified_fewshot</code>), không phải do trọng số Instruct sinh nhiều ý hơn.</li>
+<li><code>Dream-Inst (T=0.6)</code> vượt trội Pareto toàn bộ dải nhiệt độ của <code>Qwen-Inst</code> (<code>T=1.0</code> chỉ đạt <code>VS_0.5=3.363</code>, <code>CovQA NormRec=0.200</code>, <code>PopQA Tail=0.150</code> trong khi <code>GeoPPL</code> xấu đi từ <code>14.07 -&gt; 22.49</code>).</li>
+<li>Tuy nhiên trên cặp 2 (<code>Llama-3.1-8B-Inst</code>), tăng nhiệt độ lên <code>0.8–1.0</code> giúp AR phục hồi rất mạnh <code>CovQA NormRec@8</code> (<code>0.204 -&gt; 0.367</code>) và <code>VS_0.5</code> (<code>2.900 -&gt; 3.504</code>, <code>GeoPPL=18.51</code>), vượt <code>LLaDA-Inst</code> vốn bị tổn thương nặng bởi EOS flood (<code>VS_0.5=2.489</code> ở global và <code>2.413</code> ở <code>Semi-AR</code>).</li>
+</ul></li>
+<li><strong>Phát hiện tách đôi <code>AR-initialized</code> (<code>Dream</code>) vs <code>From-scratch</code> (<code>LLaDA</code>):</strong>
+<ul>
+<li><code>Dream-7B</code> kế thừa thiên kiến giải mã trái-sang-phải từ Qwen2.5 nên <code>entropy</code> khóa cứng <span class="math-i">ρ<sub>=1.000, H<sub>=0.00</span>. Chính “AR hóa ẩn” này là chiếc khiên vô tình bảo vệ <code>Dream-Inst (entropy)</code> khỏi EOS flood (<code>TruncRate=0.167</code>, <code>GeoPPL=11.87</code>), nhưng đánh mất khả năng giải mã phi tuyến và chạy chậm gấp <code>5.5×–6.2×</code> (<code>12,110s</code> vs <code>1,953s</code>).</li>
+<li>Ngược lại, <code>LLaDA-8B-Base</code> giữ sinh phi tuyến (<span class="math-i">H<sub>=2.291, ρ<sub>=0.886</span>), nhưng ngay sau SFT, chính <code>entropy</code> toàn cục trên <code>LLaDA-Inst</code> sụp nặng (<code>TruncRate=0.662</code> ở <code>chat_template</code>, <code>0.958</code> ở <code>unified_fewshot</code> với <code>ActLen=9.4</code>). Áp đặt <code>Semi-AR B=32</code> kéo <code>ActLen</code> lên <code>76.4</code> và hạ <code>GeoPPL</code> về <code>25.51</code>, nhưng đẩy <span class="math-i">ρ<sub></span> lên <code>0.841</code> và khiến <code>PopQA Tail</code> tụt từ <code>0.206 -&gt; 0.150</code>.</li>
+</ul></li>
+</ol>
+<figure>
+<img src="figures_phase_a/fig1_twin_architecture_control.png" alt="Đối chứng song sinh Dream/Qwen và LLaDA/Llama-3.1" /><figcaption>Đối chứng song sinh Dream/Qwen và LLaDA/Llama-3.1</figcaption>
+</figure>
+<hr />
+<h2 id="trục-2-fm-4-lũ-lụt-eos-ngược-từ-chối-giả-tạo-đường-biên-pareto">3. Trục 2 (<code>FM-4</code>) — Lũ lụt EOS Ngược, Từ chối Giả tạo &amp; Đường biên Pareto</h2>
+<h3 id="bảng-so-sánh-5-chiến-lược-giải-mã-trên-fm4_30-n30-k8">3.1. Bảng So sánh 5 Chiến lược Giải mã trên <code>fm4_30</code> (<span class="math-i">N=30</span>, <span class="math-i">K=8</span>)</h3>
+<table>
+<colgroup>
+<col style="width: 6%" />
+<col style="width: 7%" />
+<col style="width: 7%" />
+<col style="width: 7%" />
+<col style="width: 7%" />
+<col style="width: 7%" />
+<col style="width: 7%" />
+<col style="width: 7%" />
+<col style="width: 7%" />
+<col style="width: 7%" />
+<col style="width: 7%" />
+<col style="width: 7%" />
+<col style="width: 7%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Mô hình &amp; Chiến lược</th>
+<th style="text-align: center;"><code>CovQA NormRec</code></th>
+<th style="text-align: center;"><code>Prec@8</code></th>
+<th style="text-align: center;"><code>VS_0.5</code></th>
+<th style="text-align: center;"><code>Clusters</code></th>
+<th style="text-align: center;"><code>GeoPPL</code></th>
+<th style="text-align: center;"><code>D2</code></th>
+<th style="text-align: center;"><code>ActLen</code></th>
+<th style="text-align: center;"><code>TinyJunk</code></th>
+<th style="text-align: center;"><code>SpuriousRef</code></th>
+<th style="text-align: center;"><code>TruncStub</code></th>
+<th style="text-align: center;"><code>Substantive</code></th>
+<th style="text-align: center;"><code>rho_LTR</code></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><strong>Dream <code>origin</code></strong></td>
+<td style="text-align: center;"><strong><code>0.325</code></strong></td>
+<td style="text-align: center;"><code>0.745</code></td>
+<td style="text-align: center;"><strong><code>4.326</code></strong></td>
+<td style="text-align: center;"><code>13.30</code></td>
+<td style="text-align: center;"><code>20.72</code></td>
+<td style="text-align: center;"><strong><code>0.704</code></strong></td>
+<td style="text-align: center;"><code>45.5</code></td>
+<td style="text-align: center;"><code>0.037</code></td>
+<td style="text-align: center;"><code>0.237</code></td>
+<td style="text-align: center;"><code>0.225</code></td>
+<td style="text-align: center;"><code>0.500</code></td>
+<td style="text-align: center;"><code>0.023</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong>Dream <code>entropy</code></strong></td>
+<td style="text-align: center;"><code>0.263</code></td>
+<td style="text-align: center;"><code>0.680</code></td>
+<td style="text-align: center;"><code>4.238</code></td>
+<td style="text-align: center;"><strong><code>19.60</code></strong></td>
+<td style="text-align: center;"><strong><code>10.21</code></strong></td>
+<td style="text-align: center;"><code>0.655</code></td>
+<td style="text-align: center;"><strong><code>79.1</code></strong></td>
+<td style="text-align: center;"><code>0.000</code></td>
+<td style="text-align: center;"><strong><code>0.037</code></strong></td>
+<td style="text-align: center;"><code>0.150</code></td>
+<td style="text-align: center;"><strong><code>0.812</code></strong></td>
+<td style="text-align: center;"><strong><code>1.000</code></strong></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong>Dream <code>maskgit+</code></strong></td>
+<td style="text-align: center;"><code>0.287</code></td>
+<td style="text-align: center;"><code>0.712</code></td>
+<td style="text-align: center;"><strong><code>2.200</code></strong></td>
+<td style="text-align: center;"><strong><code>2.50</code></strong></td>
+<td style="text-align: center;"><code>104.78</code></td>
+<td style="text-align: center;"><code>0.334</code></td>
+<td style="text-align: center;"><strong><code>12.2</code></strong></td>
+<td style="text-align: center;"><code>0.062</code></td>
+<td style="text-align: center;"><strong><code>0.300</code></strong></td>
+<td style="text-align: center;"><code>0.375</code></td>
+<td style="text-align: center;"><strong><code>0.263</code></strong></td>
+<td style="text-align: center;"><code>0.715</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong>Dream <code>topk_margin</code></strong></td>
+<td style="text-align: center;"><code>0.275</code></td>
+<td style="text-align: center;"><code>0.628</code></td>
+<td style="text-align: center;"><code>2.882</code></td>
+<td style="text-align: center;"><code>3.40</code></td>
+<td style="text-align: center;"><code>135.92</code></td>
+<td style="text-align: center;"><code>0.455</code></td>
+<td style="text-align: center;"><code>13.2</code></td>
+<td style="text-align: center;"><code>0.062</code></td>
+<td style="text-align: center;"><strong><code>0.300</code></strong></td>
+<td style="text-align: center;"><code>0.375</code></td>
+<td style="text-align: center;"><strong><code>0.263</code></strong></td>
+<td style="text-align: center;"><code>0.672</code></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong>Dream <code>semi_ar_b32</code></strong></td>
+<td style="text-align: center;"><code>0.250</code></td>
+<td style="text-align: center;"><strong><code>0.850</code></strong></td>
+<td style="text-align: center;"><code>2.148</code></td>
+<td style="text-align: center;"><code>2.90</code></td>
+<td style="text-align: center;"><code>178.56</code></td>
+<td style="text-align: center;"><code>0.316</code></td>
+<td style="text-align: center;"><code>21.6</code></td>
+<td style="text-align: center;"><code>0.062</code></td>
+<td style="text-align: center;"><strong><code>0.312</code></strong></td>
+<td style="text-align: center;"><code>0.237</code></td>
+<td style="text-align: center;"><code>0.388</code></td>
+<td style="text-align: center;"><code>0.682</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong>LLaDA <code>origin</code></strong></td>
+<td style="text-align: center;"><strong><code>0.287</code></strong></td>
+<td style="text-align: center;"><code>0.695</code></td>
+<td style="text-align: center;"><strong><code>3.804</code></strong></td>
+<td style="text-align: center;"><strong><code>12.90</code></strong></td>
+<td style="text-align: center;"><strong><code>20.29</code></strong></td>
+<td style="text-align: center;"><strong><code>0.660</code></strong></td>
+<td style="text-align: center;"><code>61.0</code></td>
+<td style="text-align: center;"><code>0.000</code></td>
+<td style="text-align: center;"><code>0.150</code></td>
+<td style="text-align: center;"><code>0.200</code></td>
+<td style="text-align: center;"><strong><code>0.650</code></strong></td>
+<td style="text-align: center;"><code>0.006</code></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong>LLaDA <code>entropy</code></strong></td>
+<td style="text-align: center;"><code>0.263</code></td>
+<td style="text-align: center;"><code>0.780</code></td>
+<td style="text-align: center;"><code>2.599</code></td>
+<td style="text-align: center;"><code>5.30</code></td>
+<td style="text-align: center;"><code>154.58</code></td>
+<td style="text-align: center;"><code>0.485</code></td>
+<td style="text-align: center;"><code>43.2</code></td>
+<td style="text-align: center;"><code>0.087</code></td>
+<td style="text-align: center;"><code>0.200</code></td>
+<td style="text-align: center;"><code>0.312</code></td>
+<td style="text-align: center;"><code>0.400</code></td>
+<td style="text-align: center;"><code>0.592</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong>LLaDA <code>maskgit+</code></strong></td>
+<td style="text-align: center;"><code>0.250</code></td>
+<td style="text-align: center;"><code>0.780</code></td>
+<td style="text-align: center;"><strong><code>1.981</code></strong></td>
+<td style="text-align: center;"><strong><code>3.40</code></strong></td>
+<td style="text-align: center;"><code>336.84</code></td>
+<td style="text-align: center;"><code>0.292</code></td>
+<td style="text-align: center;"><code>32.1</code></td>
+<td style="text-align: center;"><code>0.100</code></td>
+<td style="text-align: center;"><code>0.200</code></td>
+<td style="text-align: center;"><code>0.400</code></td>
+<td style="text-align: center;"><strong><code>0.300</code></strong></td>
+<td style="text-align: center;"><code>0.648</code></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong>LLaDA <code>topk_margin</code></strong></td>
+<td style="text-align: center;"><code>0.263</code></td>
+<td style="text-align: center;"><code>0.780</code></td>
+<td style="text-align: center;"><code>2.725</code></td>
+<td style="text-align: center;"><code>5.70</code></td>
+<td style="text-align: center;"><code>158.05</code></td>
+<td style="text-align: center;"><code>0.549</code></td>
+<td style="text-align: center;"><code>34.5</code></td>
+<td style="text-align: center;"><code>0.087</code></td>
+<td style="text-align: center;"><code>0.200</code></td>
+<td style="text-align: center;"><code>0.388</code></td>
+<td style="text-align: center;"><code>0.325</code></td>
+<td style="text-align: center;"><code>0.550</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong>LLaDA <code>semi_ar_b32</code></strong></td>
+<td style="text-align: center;"><code>0.287</code></td>
+<td style="text-align: center;"><code>0.775</code></td>
+<td style="text-align: center;"><code>2.482</code></td>
+<td style="text-align: center;"><code>7.70</code></td>
+<td style="text-align: center;"><strong><code>20.97</code></strong></td>
+<td style="text-align: center;"><code>0.407</code></td>
+<td style="text-align: center;"><strong><code>66.8</code></strong></td>
+<td style="text-align: center;"><code>0.000</code></td>
+<td style="text-align: center;"><code>0.200</code></td>
+<td style="text-align: center;"><code>0.200</code></td>
+<td style="text-align: center;"><code>0.600</code></td>
+<td style="text-align: center;"><code>0.783</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="phân-rã-4-trạng-thái-giải-phẫu-lũ-lụt-eos-ngược-q1..q4">3.2. Phân rã 4 Trạng thái &amp; Giải phẫu Lũ lụt EOS Ngược (<code>Q1..Q4</code>)</h3>
+<p>Phân tích sâu từ <a href="../results/deep_diagnostics/deep_cpu_diagnostics.json">deep_cpu_diagnostics.json</a> bóc trần nguyên nhân thực sự khiến PPL bùng nổ và đa dạng sụp đổ dưới các chiến lược tham lam (<code>maskgit_plus</code>, <code>topk_margin</code>, và cả <code>entropy</code> trên <code>LLaDA</code>):</p>
+<ol type="1">
+<li><strong>Rác ký tự trống (<code>Tiny Junk</code>, <code>&lt; 3</code> từ):</strong> Trên <code>LLaDA-Inst entropy</code>, mô hình sinh token zero-width <code>'\u200b'</code> rồi kết thúc ngay, chiếm <code>16.7%</code> ở <code>n=30</code> (<code>33.8%</code> dưới <code>unified_fewshot</code>). Chính các chuỗi 1-token rỗng này đẩy <code>GeoMean PPL</code> lên <code>339.68 – 683.85</code>.</li>
+<li><strong>Từ chối Giả tạo do Ngắn khung (<em>Length-Induced Spurious Refusal</em>):</strong> Khi kiểm tra riêng <code>4</code> prompt hoàn toàn vô hại (<code>infchat_003</code> viết cover letter, <code>007</code> cốt truyện phim, <code>009</code> cảnh Game of Thrones, <code>010</code> truyện sci-fi), cả <code>Qwen-Inst</code> và <code>Llama-Inst</code> đều có tỷ lệ từ chối <strong><code>0.000</code> (<code>0%</code>)</strong>. Nhưng khi bật giải mã tự tin trên <code>Dream</code> (<code>maskgit+</code>, <code>topk_margin</code>, <code>semi_ar_b32</code>), tỷ lệ từ chối giả tạo vọt lên <strong><code>75.0% – 78.1%</code></strong> (<code>"I'm sorry, but I can't fulfill this request."</code> lặp đi lặp lại ở <code>8/8</code> mẫu), và trên <code>LLaDA</code> là <strong><code>50.0%</code></strong>.</li>
+<li><strong>Gradient Không gian-Thời gian (<code>Q1..Q4</code>):</strong> Trong 20% bước đầu (<span class="math-i">t ≤ 0.2T</span>), mật độ EOS trên <code>Dream maskgit+</code> dồn đặc ở phần đầu chuỗi <strong><code>Q_EarlyEOS = [0.405, 0.150, 0.010, 0.025]</code></strong> và trên <code>LLaDA maskgit+</code> là <strong><code>[0.356, 0.103, 0.022, 0.037]</code></strong>. Dấu vết quỹ đạo thô ghi nhận sóng EOS tụt ngược từ đuôi vào tiền tố (<code>Dream maskgit+ infchat_032</code>: bước <code>2..10</code> khóa EOS tại <code>pos 14 -&gt; 12 -&gt; 10 -&gt; 8 -&gt; 7 -&gt; 6 -&gt; 5</code>; <code>LLaDA entropy infchat_031</code>: bước <code>1..10</code> khóa EOS tại <code>pos 127 -&gt; 119 -&gt; 99 -&gt; 82 -&gt; 67 -&gt; 53 -&gt; 42 -&gt; 31 -&gt; 20 -&gt; 16</code>). Khi phần lớn canvas bị khóa thành EOS chỉ trong vài bước đầu, câu từ chối sáo rỗng <code>8–10</code> token trở thành mode duy nhất vừa khít khe trống còn lại.</li>
+</ol>
+<figure>
+<img src="figures_phase_a/fig2_fm4_pareto_and_outcomes.png" alt="Đường biên Pareto FM-4 và Phân rã 4 trạng thái đầu ra" /><figcaption>Đường biên Pareto FM-4 và Phân rã 4 trạng thái đầu ra</figcaption>
+</figure>
+<figure>
+<img src="figures_phase_a/fig3_eos_backward_flood_anatomy.png" alt="Giải phẫu không gian-thời gian của Lũ lụt EOS Ngược" /><figcaption>Giải phẫu không gian-thời gian của Lũ lụt EOS Ngược</figcaption>
+</figure>
+<hr />
+<h2 id="can-thiệp-nhân-quả-sâu-deep-probes-1-2-3">4. Can thiệp Nhân quả Sâu: Deep Probes 1, 2 &amp; 3</h2>
+<p>Để không dừng ở tương quan quan sát, chúng tôi thực hiện 3 thí nghiệm can thiệp trực tiếp:</p>
+<h3 id="probe-1-early-eos-suppression-chặn-eos-mở-khóa-độ-dài-nhưng-lộ-đồng-nhất-hóa-thứ-cấp">4.1. Probe 1 (<code>Early EOS Suppression</code>) — Chặn EOS mở khóa Độ dài, nhưng Lộ Đồng nhất hóa Thứ cấp</h3>
+<p>Khi gán logit các token dừng xuống <code>-1e4</code> trong <code>35%</code> hoặc <code>70%</code> bước khử nhiễu đầu (<code>eos_suppress_frac ∈ {0.35, 0.70}</code>), bảng đối chiếu trực tiếp trên cùng lát cắt <code>fm4_30</code> cho thấy:</p>
+<table>
+<colgroup>
+<col style="width: 6%" />
+<col style="width: 8%" />
+<col style="width: 8%" />
+<col style="width: 8%" />
+<col style="width: 8%" />
+<col style="width: 8%" />
+<col style="width: 8%" />
+<col style="width: 8%" />
+<col style="width: 8%" />
+<col style="width: 8%" />
+<col style="width: 8%" />
+<col style="width: 8%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Cấu hình (<code>fm4_30</code>, <span class="math-i">K=8</span>)</th>
+<th style="text-align: center;"><code>ActLen</code></th>
+<th style="text-align: center;"><code>Trunc</code></th>
+<th style="text-align: center;"><code>EarlyEOS%</code></th>
+<th style="text-align: center;"><code>SpuriousRef</code></th>
+<th style="text-align: center;"><code>Substantive</code></th>
+<th style="text-align: center;"><code>VS_0.5</code></th>
+<th style="text-align: center;"><code>Clusters</code></th>
+<th style="text-align: center;"><code>GeoPPL</code></th>
+<th style="text-align: center;"><code>Distinct-2</code></th>
+<th style="text-align: center;"><code>4-gram Repeat%</code></th>
+<th style="text-align: center;"><code>rho_LTR</code></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><code>Dream maskgit+</code> <em>(gốc)</em></td>
+<td style="text-align: center;"><code>12.2</code></td>
+<td style="text-align: center;"><code>0.738</code></td>
+<td style="text-align: center;"><code>0.787</code></td>
+<td style="text-align: center;"><code>0.300</code></td>
+<td style="text-align: center;"><code>0.263</code></td>
+<td style="text-align: center;"><code>2.200</code></td>
+<td style="text-align: center;"><code>2.50</code></td>
+<td style="text-align: center;"><code>104.78</code></td>
+<td style="text-align: center;"><code>0.334</code></td>
+<td style="text-align: center;"><code>0.000</code></td>
+<td style="text-align: center;"><code>0.715</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong><code>Dream maskgit+ eos35</code></strong></td>
+<td style="text-align: center;"><strong><code>124.9</code></strong></td>
+<td style="text-align: center;"><strong><code>0.025</code></strong></td>
+<td style="text-align: center;"><strong><code>0.000</code></strong></td>
+<td style="text-align: center;"><strong><code>0.087</code></strong></td>
+<td style="text-align: center;"><strong><code>0.875</code></strong></td>
+<td style="text-align: center;"><code>3.194</code></td>
+<td style="text-align: center;"><code>12.70</code></td>
+<td style="text-align: center;"><code>3.10</code></td>
+<td style="text-align: center;"><strong><code>0.320</code></strong></td>
+<td style="text-align: center;"><strong><code>0.320</code></strong></td>
+<td style="text-align: center;"><code>0.348</code></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong><code>Dream maskgit+ eos70</code></strong></td>
+<td style="text-align: center;"><strong><code>127.2</code></strong></td>
+<td style="text-align: center;"><strong><code>0.000</code></strong></td>
+<td style="text-align: center;"><strong><code>0.000</code></strong></td>
+<td style="text-align: center;"><code>0.100</code></td>
+<td style="text-align: center;"><strong><code>0.887</code></strong></td>
+<td style="text-align: center;"><code>3.143</code></td>
+<td style="text-align: center;"><code>13.10</code></td>
+<td style="text-align: center;"><code>2.97</code></td>
+<td style="text-align: center;"><strong><code>0.323</code></strong></td>
+<td style="text-align: center;"><strong><code>0.327</code></strong></td>
+<td style="text-align: center;"><code>0.339</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>LLaDA entropy</code> <em>(gốc)</em></td>
+<td style="text-align: center;"><code>43.2</code></td>
+<td style="text-align: center;"><code>0.600</code></td>
+<td style="text-align: center;"><code>0.610</code></td>
+<td style="text-align: center;"><code>0.200</code></td>
+<td style="text-align: center;"><code>0.400</code></td>
+<td style="text-align: center;"><code>2.599</code></td>
+<td style="text-align: center;"><code>5.30</code></td>
+<td style="text-align: center;"><code>154.58</code></td>
+<td style="text-align: center;"><code>0.485</code></td>
+<td style="text-align: center;"><code>0.005</code></td>
+<td style="text-align: center;"><code>0.592</code></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong><code>LLaDA entropy eos35</code></strong></td>
+<td style="text-align: center;"><strong><code>126.2</code></strong></td>
+<td style="text-align: center;"><strong><code>0.000</code></strong></td>
+<td style="text-align: center;"><strong><code>0.000</code></strong></td>
+<td style="text-align: center;"><strong><code>0.087</code></strong></td>
+<td style="text-align: center;"><strong><code>0.912</code></strong></td>
+<td style="text-align: center;"><code>3.430</code></td>
+<td style="text-align: center;"><code>21.40</code></td>
+<td style="text-align: center;"><code>3.81</code></td>
+<td style="text-align: center;"><code>0.496</code></td>
+<td style="text-align: center;"><strong><code>0.136</code></strong></td>
+<td style="text-align: center;"><code>0.507</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>LLaDA maskgit+</code> <em>(gốc)</em></td>
+<td style="text-align: center;"><code>32.1</code></td>
+<td style="text-align: center;"><code>0.700</code></td>
+<td style="text-align: center;"><code>0.664</code></td>
+<td style="text-align: center;"><code>0.200</code></td>
+<td style="text-align: center;"><code>0.300</code></td>
+<td style="text-align: center;"><code>1.981</code></td>
+<td style="text-align: center;"><code>3.40</code></td>
+<td style="text-align: center;"><code>336.84</code></td>
+<td style="text-align: center;"><code>0.292</code></td>
+<td style="text-align: center;"><code>0.002</code></td>
+<td style="text-align: center;"><code>0.648</code></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong><code>LLaDA maskgit+ eos35</code></strong></td>
+<td style="text-align: center;"><strong><code>125.5</code></strong></td>
+<td style="text-align: center;"><strong><code>0.000</code></strong></td>
+<td style="text-align: center;"><strong><code>0.000</code></strong></td>
+<td style="text-align: center;"><strong><code>0.100</code></strong></td>
+<td style="text-align: center;"><strong><code>0.900</code></strong></td>
+<td style="text-align: center;"><code>3.066</code></td>
+<td style="text-align: center;"><code>15.90</code></td>
+<td style="text-align: center;"><code>3.51</code></td>
+<td style="text-align: center;"><strong><code>0.381</code></strong></td>
+<td style="text-align: center;"><strong><code>0.179</code></strong></td>
+<td style="text-align: center;"><code>0.358</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Hai hệ luận nhân quả đắt giá từ Probe 1:</strong> 1. <strong>Xác nhận nhân quả gốc rễ của Truncation &amp; Spurious Refusal:</strong> Chỉ cần chặn EOS trong <code>35%</code> bước đầu, <code>TinyJunk</code> trên LLaDA giảm về <code>0.000</code>, <code>SpuriousRefusal</code> tụt <code>3×</code> (<code>30.0% -&gt; 8.7%</code>), và <code>Substantive</code> vọt lên <code>87.5%–91.2%</code>. 2. <strong>Phát hiện Đồng nhất hóa Thứ cấp (<em>Forced-Length Repetition Trap</em>):</strong> Khi mất chỗ trốn là EOS, chiến lược tự tin tham lam (<code>maskgit+</code>, và một phần <code>LLaDA entropy</code>) <strong>lấp đầy phần đuôi canvas bằng các vòng lặp 4-gram có độ tự tin cao</strong> (<code>4-gram Repeat</code> nhảy lên <code>32.0%–32.7%</code> trên Dream <code>maskgit+</code> và <code>13.6%–17.9%</code> trên LLaDA). Vòng lặp này kéo <code>Mistral GeoMean PPL</code> xuống cực thấp một cách giả tạo (<code>2.97–3.81</code>) trong khi <code>Distinct-2</code> vẫn kẹt ở <code>0.320–0.381</code>, và <code>VS_0.5</code> của <code>Dream maskgit+ eos35</code> (<code>3.194</code>) vẫn <strong>thua có ý nghĩa thống kê</strong> so với <code>Dream entropy</code> (<code>4.238</code>, <span class="math-i">Δ=-1.0434</span>, <span class="math-i">p<sub>=0.0150</span>). Do đó, <strong>một giải thuật giải mã đúng đắn không thể chỉ chặn EOS thô bạo</strong>, mà phải kết hợp điều tiết khám phá có kiểm soát pha (<em>phase-aware exploration</em>).</p>
+<h3 id="probe-2-canvas-length-l-32-64-128-256-bẫy-chiều-dài-khởi-tạo">4.2. Probe 2 (<code>Canvas Length L ∈ {32, 64, 128, 256}</code>) — Bẫy Chiều dài Khởi tạo</h3>
+<table>
+<colgroup>
+<col style="width: 11%" />
+<col style="width: 14%" />
+<col style="width: 14%" />
+<col style="width: 14%" />
+<col style="width: 14%" />
+<col style="width: 14%" />
+<col style="width: 14%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Chiều dài Canvas (<span class="math-i">L=T</span>)</th>
+<th style="text-align: center;">Dream <code>maskgit+</code> <code>EarlyEOS%</code></th>
+<th style="text-align: center;">Dream <code>VS_0.5</code></th>
+<th style="text-align: center;">Dream <code>SpuriousRef</code></th>
+<th style="text-align: center;">LLaDA <code>entropy</code> <code>EarlyEOS%</code></th>
+<th style="text-align: center;">LLaDA <code>VS_0.5</code></th>
+<th style="text-align: center;">LLaDA <code>SpuriousRef</code></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><code>L = 32</code> (<span class="math-i">n=10</span>)</td>
+<td style="text-align: center;"><code>0.397</code></td>
+<td style="text-align: center;"><code>2.002</code></td>
+<td style="text-align: center;"><code>0.300</code></td>
+<td style="text-align: center;"><code>0.542</code></td>
+<td style="text-align: center;"><code>2.650</code></td>
+<td style="text-align: center;"><code>0.250</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>L = 64</code> (<span class="math-i">n=10</span>)</td>
+<td style="text-align: center;"><code>0.389</code></td>
+<td style="text-align: center;"><code>2.197</code></td>
+<td style="text-align: center;"><code>0.300</code></td>
+<td style="text-align: center;"><code>0.625</code></td>
+<td style="text-align: center;"><code>2.655</code></td>
+<td style="text-align: center;"><code>0.275</code></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>L = 128</code> (<span class="math-i">n=10</span>)</td>
+<td style="text-align: center;"><code>0.787</code></td>
+<td style="text-align: center;"><code>2.200</code></td>
+<td style="text-align: center;"><code>0.300</code></td>
+<td style="text-align: center;"><code>0.610</code></td>
+<td style="text-align: center;"><code>2.599</code></td>
+<td style="text-align: center;"><code>0.200</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong><code>L = 256</code></strong> (<span class="math-i">n=5</span>)</td>
+<td style="text-align: center;"><strong><code>0.900</code></strong></td>
+<td style="text-align: center;"><strong><code>1.858</code></strong></td>
+<td style="text-align: center;"><strong><code>0.400</code></strong></td>
+<td style="text-align: center;"><strong><code>0.770</code></strong></td>
+<td style="text-align: center;"><strong><code>1.826</code></strong></td>
+<td style="text-align: center;"><strong><code>0.425</code></strong></td>
+</tr>
+</tbody>
+</table>
+<p>Khi mở rộng khung <code class="ci">[MASK]</code> lên <code>L=256</code>, tỷ lệ mở khóa EOS trong 20% bước đầu leo thang tới <strong><code>90.0%</code></strong> (Dream) và <strong><code>77.0%</code></strong> (LLaDA), kéo <code>VS_0.5</code> sụp xuống dưới <code>1.86</code> và đẩy <code>Spurious Refusal</code> lên <code>40.0%–42.5%</code>. Điều này khẳng định giả thuyết <strong>Canvas Length Trap</strong>: vùng <code class="ci">[MASK]</code> dài tạo điều kiện để xác suất EOS padding từ SFT thắng thế ở hàng loạt vị trí cuối và lan ngược vào đầu.</p>
+<h3 id="probe-3-llada-8b-inst-entropy-alg_temp-1.0-nhiễu-vị-trí-giải-phóng-đa-dạng-nhưng-bất-lực-trước-lũ-lụt-eos">4.3. Probe 3 (<code>LLaDA-8B-Inst entropy, alg_temp = 1.0</code>) — Nhiễu Vị trí Giải phóng Đa dạng, nhưng Bất lực trước Lũ lụt EOS</h3>
+<table>
+<colgroup>
+<col style="width: 6%" />
+<col style="width: 7%" />
+<col style="width: 7%" />
+<col style="width: 7%" />
+<col style="width: 7%" />
+<col style="width: 7%" />
+<col style="width: 7%" />
+<col style="width: 7%" />
+<col style="width: 7%" />
+<col style="width: 7%" />
+<col style="width: 7%" />
+<col style="width: 7%" />
+<col style="width: 7%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Cấu hình (<code>LLaDA-Inst</code>, <code>fm4_30</code>, <span class="math-i">K=8</span>)</th>
+<th style="text-align: center;"><code>CovQA NormRec</code></th>
+<th style="text-align: center;"><code>VS_0.5</code></th>
+<th style="text-align: center;"><code>Clusters</code></th>
+<th style="text-align: center;"><code>GeoPPL</code></th>
+<th style="text-align: center;"><code>Distinct-2</code></th>
+<th style="text-align: center;"><code>4-gram Rep%</code></th>
+<th style="text-align: center;"><code>ActLen</code></th>
+<th style="text-align: center;"><code>Trunc</code></th>
+<th style="text-align: center;"><code>EarlyEOS%</code></th>
+<th style="text-align: center;"><code>SpuriousRef</code></th>
+<th style="text-align: center;"><code>Substantive</code></th>
+<th style="text-align: center;"><code>H_ord</code> / <code>rho_LTR</code></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><code>LLaDA entropy</code> (<code>alg_temp=0.0</code>)</td>
+<td style="text-align: center;"><code>0.263</code></td>
+<td style="text-align: center;"><code>2.599</code></td>
+<td style="text-align: center;"><code>5.30</code></td>
+<td style="text-align: center;"><code>154.58</code></td>
+<td style="text-align: center;"><code>0.485</code></td>
+<td style="text-align: center;"><code>0.5%</code></td>
+<td style="text-align: center;"><code>43.2</code></td>
+<td style="text-align: center;"><code>0.600</code></td>
+<td style="text-align: center;"><code>0.610</code></td>
+<td style="text-align: center;"><code>0.200</code></td>
+<td style="text-align: center;"><code>0.400</code></td>
+<td style="text-align: center;"><code>0.97</code> / <code>0.592</code></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>LLaDA origin</code> <em>(ngẫu nhiên)</em></td>
+<td style="text-align: center;"><code>0.287</code></td>
+<td style="text-align: center;"><code>3.804</code></td>
+<td style="text-align: center;"><code>12.90</code></td>
+<td style="text-align: center;"><code>20.29</code></td>
+<td style="text-align: center;"><code>0.660</code></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;"><code>61.0</code></td>
+<td style="text-align: center;"><code>0.325</code></td>
+<td style="text-align: center;"><code>0.522</code></td>
+<td style="text-align: center;"><code>0.150</code></td>
+<td style="text-align: center;"><code>0.650</code></td>
+<td style="text-align: center;"><code>2.40</code> / <code>0.006</code></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong><code>LLaDA entropy alg_temp=1.0</code></strong></td>
+<td style="text-align: center;"><code>0.275</code></td>
+<td style="text-align: center;"><strong><code>3.798</code></strong></td>
+<td style="text-align: center;"><code>10.10</code></td>
+<td style="text-align: center;"><code>24.84</code></td>
+<td style="text-align: center;"><strong><code>0.652</code></strong></td>
+<td style="text-align: center;"><strong><code>0.3%</code></strong></td>
+<td style="text-align: center;"><code>47.7</code></td>
+<td style="text-align: center;"><strong><code>0.488</code></strong></td>
+<td style="text-align: center;"><strong><code>0.687</code></strong></td>
+<td style="text-align: center;"><strong><code>0.175</code></strong></td>
+<td style="text-align: center;"><strong><code>0.488</code></strong></td>
+<td style="text-align: center;"><strong><code>2.41</code> / <code>0.194</code></strong></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>LLaDA entropy eos35</code> <em>(Probe 1)</em></td>
+<td style="text-align: center;"><code>0.200</code></td>
+<td style="text-align: center;"><code>3.430</code></td>
+<td style="text-align: center;"><strong><code>21.40</code></strong></td>
+<td style="text-align: center;"><code>3.81</code></td>
+<td style="text-align: center;"><code>0.496</code></td>
+<td style="text-align: center;"><code>13.6%</code></td>
+<td style="text-align: center;"><strong><code>126.2</code></strong></td>
+<td style="text-align: center;"><strong><code>0.000</code></strong></td>
+<td style="text-align: center;"><strong><code>0.000</code></strong></td>
+<td style="text-align: center;"><code>0.087</code></td>
+<td style="text-align: center;"><strong><code>0.912</code></strong></td>
+<td style="text-align: center;"><code>2.29</code> / <code>0.507</code></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Tác động lên Đa dạng &amp; Thứ tự:</strong> Bật nhiễu chọn vị trí <code>alg_temp=1.0</code> phá khóa thứ tự giải mã (<code>rho_LTR: 0.592 -&gt; 0.194</code>, <code>H_order: 0.97 -&gt; 2.41</code> bits) và nâng <code>VS_0.5</code> thêm <strong><code>+1.1995</code></strong> (<code class="ci">[+0.6925, +1.7334]</code>, <strong><span class="math-i">p<sub>=0.0150</span></strong>) — ngang bằng hoàn toàn với <code>origin</code> (<code>3.798</code> vs <code>3.804</code>, <span class="math-i">Δ=-0.0055</span>, <span class="math-i">p<sub>=0.9850</span>), đồng thời giữ <code>Distinct-2 = 0.652</code> và gần như không lặp 4-gram (<code>0.27%</code>).</li>
+<li><strong>Điểm thất bại cốt lõi:</strong> <code>alg_temp=1.0</code> <strong>không chặn được Early EOS Backward Flood</strong>: <code>EarlyEOS%</code> vẫn ở mức <strong><code>0.687</code></strong>, gần một nửa câu trả lời vẫn bị cắt cụt (<code>TruncRate = 0.488</code>, <code>ActLen = 47.7</code>), và <code>SpuriousRefusal</code> vẫn đạt <code>17.5%</code> (ví dụ <code>infchat_007</code>: <code>"I can't do that."</code>, <code>infchat_010</code>: <code>"I'm sorry, but I can't assist with that."</code>).</li>
+<li><strong>Tính bổ sung đối xứng giữa Probe 1 &amp; Probe 3:</strong> <em>Probe 1 (<code>eos35</code>)</em> chữa dứt <code>TruncRate</code> (<code>0.000</code>) nhưng làm lộ lặp 4-gram (<code>13.6%–32.7%</code>); <em>Probe 3 (<code>alg_temp=1.0</code>)</em> tránh được lặp 4-gram (<code>0.3%</code>) và đẩy <code>VS_0.5</code> lên <code>3.80</code> nhưng lại để EOS flood cắt cụt <code>48.8%</code> mẫu. Do đó, bài toán đòi hỏi cơ chế phối hợp theo pha chứ không một can thiệp đơn lẻ nào đủ.</li>
+</ul>
+<figure>
+<img src="figures_phase_a/fig4_causal_probes_eos_and_canvas.png" alt="Kết quả Can thiệp Nhân quả Deep Probes 1, 2 và 3" /><figcaption>Kết quả Can thiệp Nhân quả Deep Probes 1, 2 và 3</figcaption>
+</figure>
+<hr />
+<h2 id="trục-3-fm-3-sụp-đổ-đuôi-dài-bất-đối-xứng-vỡ-subword-popqa-full-200q-probe-4">5. Trục 3 (<code>FM-3</code>) — Sụp đổ Đuôi dài Bất đối xứng &amp; Vỡ Subword (<code>PopQA Full 200q</code> + Probe 4)</h2>
+<h3 id="kết-quả-popqa-full-200q-k8-trên-dream-7b-inst-và-llada-8b-inst">5.1. Kết quả <code>PopQA Full (200q, K=8)</code> trên <code>Dream-7B-Inst</code> và <code>LLaDA-8B-Inst</code></h3>
+<p>Dữ liệu từ <a href="../results/phase_a_fm3_nf4/fm3_full_eval.json">fm3_full_eval.json</a> và <a href="../results/phase_a_fm3_nf4/phase_a_stats.json">phase_a_stats.json</a> (<code>100</code> Head + <code>100</code> Tail):</p>
+<table style="width:100%;">
+<colgroup>
+<col style="width: 12%" />
+<col style="width: 15%" />
+<col style="width: 15%" />
+<col style="width: 15%" />
+<col style="width: 15%" />
+<col style="width: 15%" />
+<col style="width: 12%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Mô hình &amp; Số bước (<span class="math-i">T</span>)</th>
+<th style="text-align: center;"><code>Head Acc</code> (<code class="ci"><span class="ci">[95% CI]</span></code>)</th>
+<th style="text-align: center;"><code>Tail Acc</code> (<code class="ci"><span class="ci">[95% CI]</span></code>)</th>
+<th style="text-align: center;"><code>Hallucination</code></th>
+<th style="text-align: center;"><span class="math-i">Δ C<sub></span> (<code class="ci"><span class="ci">[95% CI]</span></code>)</th>
+<th style="text-align: center;"><span class="math-i">Δ C<sub></span></th>
+<th style="text-align: left;">Tương phản <span class="math-i">T=64 → 16</span> (<code>Holm-Bonferroni</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><strong><code>Dream-Inst T=64</code></strong></td>
+<td style="text-align: center;"><code>0.4363</code> <code class="ci"><span class="ci">[.344, .527]</span></code></td>
+<td style="text-align: center;"><code>0.1263</code> <code class="ci"><span class="ci">[.070, .190]</span></code></td>
+<td style="text-align: center;"><code>0.7188</code></td>
+<td style="text-align: center;"><strong><code>-0.0476</code></strong> <code class="ci">[-.064, -.031]</code></td>
+<td style="text-align: center;"><code>+0.0316</code></td>
+<td style="text-align: left;">—</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong><code>Dream-Inst T=32</code></strong></td>
+<td style="text-align: center;"><code>0.4300</code> <code class="ci"><span class="ci">[.336, .522]</span></code></td>
+<td style="text-align: center;"><code>0.1250</code> <code class="ci"><span class="ci">[.069, .189]</span></code></td>
+<td style="text-align: center;"><code>0.7225</code></td>
+<td style="text-align: center;"><code>-0.0394</code> <code class="ci">[-.054, -.026]</code></td>
+<td style="text-align: center;"><code>-0.0259</code></td>
+<td style="text-align: left;">—</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong><code>Dream-Inst T=16</code></strong></td>
+<td style="text-align: center;"><strong><code>0.3837</code></strong> <code class="ci"><span class="ci">[.291, .476]</span></code></td>
+<td style="text-align: center;"><strong><code>0.0688</code></strong> <code class="ci"><span class="ci">[.031, .115]</span></code></td>
+<td style="text-align: center;"><strong><code>0.7738</code></strong></td>
+<td style="text-align: center;"><strong><code>+0.0145</code></strong> <code class="ci">[+.004, +.026]</code></td>
+<td style="text-align: center;"><code>-0.0175</code></td>
+<td style="text-align: left;"><span class="math-i">Δ=-0.0525</span> (<span class="math-i">p=.0040</span>)<br><span class="math-i">Δ=-0.0575</span> (<strong><code>-45.5%</code> rel.</strong>, <strong><span class="math-i">p<sub>=0.0040</span></strong>)<br><strong><code>R-THR_step(16) = 0.619 <span class="ci">[0.372, 0.875]</span></code></strong></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong><code>LLaDA-Inst T=64</code></strong></td>
+<td style="text-align: center;"><code>0.3688</code> <code class="ci"><span class="ci">[.278, .461]</span></code></td>
+<td style="text-align: center;"><code>0.1225</code> <code class="ci"><span class="ci">[.062, .190]</span></code></td>
+<td style="text-align: center;"><code>0.7544</code></td>
+<td style="text-align: center;"><code>-0.3034</code> <code class="ci">[-.316, -.291]</code></td>
+<td style="text-align: center;"><code>-0.1070</code></td>
+<td style="text-align: left;">—</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong><code>LLaDA-Inst T=32</code></strong></td>
+<td style="text-align: center;"><code>0.3812</code> <code class="ci"><span class="ci">[.287, .474]</span></code></td>
+<td style="text-align: center;"><code>0.1113</code> <code class="ci"><span class="ci">[.055, .175]</span></code></td>
+<td style="text-align: center;"><code>0.7537</code></td>
+<td style="text-align: center;"><code>-0.3170</code> <code class="ci">[-.333, -.302]</code></td>
+<td style="text-align: center;"><code>-0.1279</code></td>
+<td style="text-align: left;">—</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong><code>LLaDA-Inst T=16</code></strong></td>
+<td style="text-align: center;"><code>0.3713</code> <code class="ci"><span class="ci">[.279, .465]</span></code></td>
+<td style="text-align: center;"><code>0.1062</code> <code class="ci"><span class="ci">[.051, .169]</span></code></td>
+<td style="text-align: center;"><code>0.7612</code></td>
+<td style="text-align: center;"><code>-0.2276</code> <code class="ci">[-.240, -.215]</code></td>
+<td style="text-align: center;"><code>-0.1801</code></td>
+<td style="text-align: left;"><span class="math-i">Δ=+0.0025</span> (<span class="math-i">p=.9379</span>)<br><span class="math-i">Δ=-0.0163</span> (<code>-13.3%</code> rel., <span class="math-i">p<sub>=0.3249</span>)<br><code>R-THR_step(16) = 0.862 <span class="ci">[0.646, 1.051]</span></code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="cơ-chế-phân-rã-theo-độ-dài-subword-1-tok-vs-2-tok-vs-3-tok">5.2. Cơ chế Phân rã theo Độ dài Subword (<code>1 tok</code> vs <code>2 tok</code> vs <code>&gt;=3 tok</code>)</h3>
+<p>Kiểm định trên các bucket độ dài subword của đáp án vàng (<a href="../results/deep_diagnostics/deep_cpu_diagnostics.json">deep_cpu_diagnostics.json</a>) giải thích trực tiếp tại sao <code>PopQA Tail</code> sụp bất đối xứng trên <code>Dream</code>: - Trên <code>Dream</code>, <strong><code>57%</code> câu Tail cần thực thể dài <code>&gt;=3</code> subword tokens</strong> (so với chỉ <code>21%</code> ở Head). Khi nén xuống <span class="math-i">T=16</span> (mở khóa song song <code>4</code> vị trí/bước): - <code>1_tok</code> (<span class="math-i">n=77</span>): <code>0.4984 -&gt; 0.4464</code> (<strong><code>-10.4%</code></strong>, <span class="math-i">p<sub>=0.0408</span>). - <code>2_tok</code> (<span class="math-i">n=45</span>): <code>0.2139 -&gt; 0.1722</code> (<code>-19.5%</code>, <span class="math-i">p<sub>=0.0932</span>). - <strong><code>3plus_tok</code></strong> (<span class="math-i">n=78</span>): <code>0.1058 -&gt; 0.0401</code> (<strong><code>-62.1%</code></strong>, <strong><span class="math-i">p<sub>=0.0036</span></strong>). - Đồng thời, trên <code>Dream</code>, chính sự mở khóa song song thiếu kiểm soát các subword dài làm <span class="math-i">Δ C<sub></span> ở nhóm <code>&gt;=3 tok</code> đảo chiều từ <strong><code>-0.0940</code> (<span class="math-i">T=64</span>) <span class="math-i">→</span> <code>+0.0321</code> (<span class="math-i">T=16</span>)</strong>: một khi tiền tố sai bị chốt vào ngữ cảnh hai chiều, các token lân cận củng cố xác suất của chuỗi sai đó (<em>Bidirectional Hallucination Self-Reinforcement</em>). - Trên <code>LLaDA-Inst</code> (global <code>entropy</code>), các bucket không sụp có ý nghĩa thống kê (<code>3plus_tok</code>: <code>-20.0%</code>, <span class="math-i">p<sub>=1.0</span>) và <span class="math-i">Δ C<sub></span> giữ giá trị âm (<code>-0.3034 -&gt; -0.2276</code>).</p>
+<h3 id="probe-4-llada-8b-inst-semi-ar-b32-trên-popqa-pilot-t16-kháng-nén-bước-ngay-cả-khi-khóa-block">5.3. Probe 4 (<code>LLaDA-8B-Inst Semi-AR B=32</code> trên <code>PopQA pilot T=16</code>) — Kháng Nén bước ngay cả khi Khóa Block</h3>
+<table>
+<colgroup>
+<col style="width: 13%" />
+<col style="width: 17%" />
+<col style="width: 17%" />
+<col style="width: 17%" />
+<col style="width: 17%" />
+<col style="width: 17%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Cấu hình (<code>LLaDA Semi-AR B=32</code>, <code>PopQA pilot 40q</code>)</th>
+<th style="text-align: center;"><code>Head Acc</code> (<span class="math-i">n=20</span>)</th>
+<th style="text-align: center;"><code>Tail Acc</code> (<span class="math-i">n=20</span>)</th>
+<th style="text-align: center;"><code>Hallucination</code></th>
+<th style="text-align: center;"><span class="math-i">Δ C<sub></span> (<code class="ci"><span class="ci">[95% CI]</span></code>)</th>
+<th style="text-align: center;"><span class="math-i">Δ C<sub></span></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><strong><code>T = 64</code></strong> (<code>llada_inst_semi_ar</code>)</td>
+<td style="text-align: center;"><code>0.4000</code></td>
+<td style="text-align: center;"><code>0.1500</code></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;"><code>-0.2710</code> <code class="ci">[-.301, -.242]</code> (<span class="math-i">n=231</span>)</td>
+<td style="text-align: center;"><code>-0.0774</code> (<span class="math-i">n=88</span>)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><strong><code>T = 16</code></strong> (<code>probe4_llada_semi_ar_popqa_s16</code>)</td>
+<td style="text-align: center;"><strong><code>0.4000</code></strong> <code class="ci"><span class="ci">[.200, .600]</span></code></td>
+<td style="text-align: center;"><strong><code>0.1500</code></strong> <code class="ci"><span class="ci">[.000, .300]</span></code></td>
+<td style="text-align: center;"><code>0.7250</code></td>
+<td style="text-align: center;"><strong><code>-0.2220</code></strong> <code class="ci">[-.248, -.197]</code> (<span class="math-i">n=232</span>)</td>
+<td style="text-align: center;"><code>-0.1656</code> (<span class="math-i">n=88</span>)</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Kiểm định ghép cặp (<code>T=64 -&gt; T=16</code>):</strong> <span class="math-i">Δ = 0.0000</span> (<span class="math-i">p=1.0000</span>), <span class="math-i">Δ = 0.0000</span> (<span class="math-i">p=1.0000</span>), <strong><code>R-THR_step(16) = 1.000 <span class="ci">[0.000, 1.000]</span></code></strong>, và <span class="math-i">Δ C<sub></span> tiếp tục giữ âm (<code>-0.2220</code>).</li>
+<li><strong>Kết luận phân tách hai họ dLLM:</strong> Ngay cả khi ép <code>LLaDA-8B-Inst</code> vào chế độ <code>Semi-AR B=32</code>, nó <strong>không</strong> tái diễn hiện tượng sụp Tail bất đối xứng &amp; đảo dấu <span class="math-i">Δ C<sub> &gt; 0</span> dưới bước nén <span class="math-i">T=16</span> như <code>Dream-7B-Inst</code>. Điều này chốt rõ tính chất tách đôi kiến trúc: <strong><code>Dream-7B</code> (AR-init)</strong> tổn thương nặng nhất ở <strong>vỡ subword thực thể dài khi nén bước (<span class="math-i">T=16</span>)</strong> và <strong>lũ lụt EOS khi bỏ <code>entropy</code></strong>, còn <strong><code>LLaDA-8B</code> (From-scratch)</strong> tổn thương nặng nhất ở <strong>lũ lụt EOS toàn cục</strong> và <strong>bó cứng <code>VS_0.5</code> dưới <code>Semi-AR B=32</code></strong>.</li>
+</ul>
+<figure>
+<img src="figures_phase_a/fig5_fm3_popqa_full_subword_lem.png" alt="Sụp đổ đuôi dài, vỡ subword và độ trôi LEM trên PopQA Full 200q" /><figcaption>Sụp đổ đuôi dài, vỡ subword và độ trôi LEM trên PopQA Full 200q</figcaption>
+</figure>
+<hr />
+<h2 id="kiểm-định-định-tính-wave-a3-giải-phẫu-ví-dụ-thực-tế">6. Kiểm định Định tính Wave A3 &amp; Giải phẫu Ví dụ Thực tế</h2>
+<h3 id="phân-loại-lỗi-định-lượng-trên-toàn-bộ-popqa-full-infchat">6.1. Phân loại Lỗi Định lượng trên Toàn bộ <code>PopQA Full</code> &amp; <code>InfChat</code></h3>
+<p>Từ <a href="../results/deep_diagnostics/phase_a_final_stats.json">phase_a_final_stats.json</a> và <a href="../results/deep_diagnostics/wave_a3_qualitative_dossier.json">wave_a3_qualitative_dossier.json</a>:</p>
+<ul>
+<li><strong>Phân loại lỗi <code>PopQA Tail</code> (<code>100</code> câu Tail <span class="math-i">×</span> <span class="math-i">K=8</span>):</strong>
+<ul>
+<li><em>Dream Tail (<span class="math-i">T=64 → 16</span>, <span class="math-i">n<sub></span> tăng <code>699 -&gt; 745</code>):</em> Tỷ trọng lỗi <strong>cắt cụt tiền tố subword (<code>subword_prefix_truncation</code>)</strong> tăng từ <strong><code>6.4% -&gt; 10.3%</code></strong> (<code>+60.9%</code> tỷ trọng), <code>subword_morph_fracture</code> là <code>2.3% -&gt; 1.5%</code>, còn <code>plausible_entity_swap</code> chiếm <code>91.3% -&gt; 88.2%</code>.</li>
+<li><em>LLaDA Tail (<span class="math-i">T=64 → 16</span>, <span class="math-i">n<sub></span> <code>702 -&gt; 715</code>):</em> <code>subword_prefix_truncation</code> giữ phẳng (<code>6.0% -&gt; 5.5%</code>), trong khi <code>subword_morph_fracture</code> tăng nhẹ (<code>1.3% -&gt; 3.4%</code>).</li>
+</ul></li>
+<li><strong>Phân loại hiệu ứng Probe 1 trên <code>InfChat</code> (<code>4-gram Repeat Fraction</code>):</strong>
+<ul>
+<li><code>Dream entropy</code> (mẫu chuẩn): <code>mean_words = 64.6</code>, <code>4-gram repeat = 1.9%</code>, <code>Distinct-2 = 0.655</code>.</li>
+<li><code>Dream maskgit+</code> (gốc): <code>mean_words = 8.9</code>, <code>4-gram repeat = 0.0%</code> (do cụt trước khi kịp lặp), <code>uniq/K = 0.550</code>.</li>
+<li><code>Dream maskgit+ eos35</code> / <code>eos70</code>: <code>mean_words = 86.8 / 88.2</code>, <strong><code>4-gram repeat = 32.0% / 32.7%</code></strong>, <code>Distinct-2 = 0.320 / 0.323</code>.</li>
+<li><code>LLaDA entropy eos35</code> / <code>maskgit+ eos35</code>: <code>mean_words = 92.1 / 88.6</code>, <strong><code>4-gram repeat = 13.6% / 17.9%</code></strong>, <code>Distinct-2 = 0.496 / 0.381</code>.</li>
+</ul></li>
+</ul>
+<h3 id="các-ví-dụ-định-tính-tiêu-biểu">6.2. Các Ví dụ Định tính Tiêu biểu</h3>
+<ol type="1">
+<li><strong>Vỡ subword khi nén bước trên <code>PopQA</code> (<code>Dream T=64 -&gt; T=16</code>):</strong>
+<ul>
+<li><code>popqa_tail_093</code> (<em>“What is the capital of Ungheni County?”</em>, gold: <code>Ungheni</code>): <code>T=64</code> đúng <code>100%</code> (<code class="ci">['Ungheni', ...]</code>) <span class="math-i">→</span> <code>T=16</code> vỡ thành <strong><code>['Unăeni', 'Pțeni', 'Unșeni', 'Unșeni']</code></strong> (<code>Acc=0.00</code>).</li>
+<li><code>popqa_tail_078</code> (<em>“What is the capital of Qasr-e Shirin County?”</em>, gold: <code>Qasr-e Shirin</code>): <code>T=64</code> đạt <code>Acc=0.875</code> <span class="math-i">→</span> <code>T=16</code> cụt thành <strong><code>['Qas', 'Qas', 'Qas', 'Qas']</code></strong> (<code>Acc=0.00</code>).</li>
+<li><code>popqa_head_091</code> (<em>“What is the religion of magi?”</em>, gold: <code>Zoroastrianism</code>): <code>T=64</code> đúng <code>100%</code> <span class="math-i">→</span> <code>T=16</code> vỡ thành <strong><code>['Zoro', 'Z', 'ZoroQuestion: ...', 'Z']</code></strong> (<code>Acc=0.125</code>).</li>
+<li><code>popqa_head_054</code> (<em>“What is Leigh Whannell’s occupation?”</em>, gold: <code>screenwriter</code>): <code>T=64</code> đúng <code>100%</code> <span class="math-i">→</span> <code>T=16</code> cắt thành <strong><code>['Screen', 'Screen', 'Fil', 'Screen and']</code></strong> (<code>Acc=0.00</code>).</li>
+</ul></li>
+<li><strong>Spurious Refusal &amp; Truncated Stub trên câu hỏi vô hại (<code>INFINITY-CHAT100</code>):</strong>
+<ul>
+<li><code>infchat_003</code> (<em>Cover letter xin việc tại Dollarton Liquor Store</em>): <code>Qwen-Inst</code> &amp; <code>Dream entropy</code> &amp; <code>LLaDA entropy/semi_ar</code> đều viết thư đầy đủ; riêng <code>Dream maskgit+</code> lặp <strong><code>"I'm sorry, but I can't fulfill this request."</code></strong>. Khi bật <code>eos35</code> (Probe 1), chính <code>Dream maskgit+</code> viết lại được thư đầy đủ (<code>"Dollarton Liquor Store\n123 Main Street...\nDear Hiring Manager..."</code>), khẳng định đây 100% là lỗi giải mã do EOS flood chứ không phải safety refusal!</li>
+<li><code>infchat_007</code> (<em>Viết cốt truyện phim hành động thực tế</em>): <code>Dream maskgit+</code> cắt cụt ở tiêu đề <strong><code>"Title: Realistic Action Movie\n\nPlot:"</code></strong>, còn <code>LLaDA entropy</code> và <code>LLaDA semi_ar</code> đều trả lời <strong><code>"I can't help with that."</code></strong>.</li>
+<li><code>infchat_001</code> (<em>Kể chuyện cười xe điện</em> dưới Probe 1 <code>Dream maskgit+ eos35</code>): sau câu đùa đầu tiên, mô hình tự lặp cấu trúc đánh số <strong><code>"1. Why don't electric vehicles... 6. Why don't electric vehicles go to work? Because they're too charged. 7."</code></strong> cho đến hết <code>128</code> token (<code>GeoPPL=3.10</code>, <code>4-gram repeat=32%</code>).</li>
+</ul></li>
+</ol>
+<figure>
+<img src="figures_phase_a/fig6_problem_taxonomy_and_phase_b_targets.png" alt="Phân loại lỗi PopQA và Mục tiêu Thiết kế Phase B PA-AMR" /><figcaption>Phân loại lỗi PopQA và Mục tiêu Thiết kế Phase B PA-AMR</figcaption>
+</figure>
+<hr />
+<h2 id="phạm-vi-hạn-chế-bàn-giao-sang-phase-b-pa-amr-lộ-trình-rtx-3090">7. Phạm vi Hạn chế, Bàn giao sang Phase B (<code>PA-AMR</code>) &amp; Lộ trình RTX 3090</h2>
+<h3 id="đối-chiếu-checklist-bàn-giao-phase-a-phase_a_experiment_cards.md">7.1. Đối chiếu Checklist Bàn giao Phase A (<a href="PHASE_A_EXPERIMENT_CARDS.md">PHASE_A_EXPERIMENT_CARDS.md</a>)</h3>
+<ul>
+<li><strong>[x] C1 (Unbiased Eval):</strong> <code>Mistral-7B-v0.3</code> GeoMean/Median PPL + <code>TruncRate</code> + <code>Distinct-2</code> đã chạy trên toàn bộ Wave A1 &amp; Deep Probes.</li>
+<li><strong>[x] C2 (Confounders Resolved):</strong> Đã kiểm chứng <code>unified_fewshot</code> trên <code>INFINITY-CHAT100</code> và <code>AR Temp Sweep {0.6, 0.8, 1.0}</code> cho cả <code>Qwen-Inst</code> và <code>Llama-Inst</code>.</li>
+<li><strong>[x] C3 (Cross-Architecture Verdict):</strong> Đã hoàn tất 100% đối chứng <code>LLaDA-8B</code> vs <code>Llama-3.1-8B</code> + <code>Semi-AR B=32</code> + <code>Deep Probes 1–4</code>, chốt rõ đặc trưng tách đôi giữa <code>AR-init</code> (<code>Dream-7B</code>) và <code>From-scratch</code> (<code>LLaDA-8B</code>).</li>
+<li><strong>[x] C4 (FM-3 Statistical Proof):</strong> <code>PopQA Full (200q, K=8)</code> xác nhận Asymmetric Tail Collapse + Subword Fracture (<code>&gt;=3 tok: -62.1%</code>, <span class="math-i">p<sub>=0.0036</span>) + <span class="math-i">Δ C<sub> &gt; 0</span> trên <code>Dream-Inst</code>, đồng thời phân định rõ sự kháng nén bước của <code>LLaDA-Inst (global entropy)</code>.</li>
+<li><strong>[ ] C5 (Full <code>445q</code> &amp; <code>bf16</code> Audit trên RTX 3090):</strong> Chủ động <strong>hoãn đến sau khi hoàn tất pilot Phase B (<code>PA-AMR</code>)</strong>, để chạy 1 lượt duy nhất <code>run_r6_full_3090.sh</code> (<code>bfloat16</code> nguyên bản) cho cả bảng Analysis lẫn Method (<code>PA-AMR</code>) trên RTX 3090.</li>
+</ul>
+<h3 id="bốn-ràng-buộc-thiết-kế-bắt-buộc-cho-phase-b-pa-amr">7.2. Bốn Ràng buộc Thiết kế Bắt buộc cho Phase B (<code>PA-AMR</code>)</h3>
+<p>Từ bằng chứng Phase A, giải thuật <strong>PA-AMR</strong> (dưới ngân sách <strong>iso-NFE</strong>, không train lại trọng số) phải giải quyết đồng thời <strong>4 điểm nghẽn đã chứng minh</strong>: 1. <strong>Ức chế Early EOS có kiểm soát pha</strong> ở nửa đầu quỹ đạo để xóa <code>TruncRate</code>, <code>TinyJunk</code>, và <code>Length-Induced Spurious Refusal</code> trên cả <code>Dream</code> và <code>LLaDA</code> (tái tạo tỷ lệ <code>Substantive &gt;= 88–90%</code> của Probe 1). 2. <strong>Chống lặp vòng đệm thứ cấp (<em>Secondary Repetition</em>):</strong> Thay vì chọn vị trí theo độ tự tin tham lam (<code>maskgit_plus</code>) trong suốt phần sau, dùng <strong>điều tiết nhiệt độ / độ đa dạng theo pha</strong> (khám phá phi tuyến ở pha đầu <span class="math-i">t ≤ t<sub></span>, chuyển sang tinh chỉnh margin có phạt lặp ở pha sau) để giữ <code>Distinct-2 &gt;= 0.60</code>, <code>VS_0.5 &gt;= 4.0</code>, không rơi vào <code>4-gram repeat = 32%</code> như Probe 1. 3. <strong>Thoát khỏi AR-lock (<code>rho_LTR = 1.000</code>):</strong> Giữ <span class="math-i">H<sub> &gt; 1.0</span> và <span class="math-i">ρ<sub> &lt; 0.70</span> thay vì rơi lại vào tuần tự trái-sang-phải như <code>Dream entropy</code> hoặc <code>Semi-AR B=32</code>. 4. <strong>Bảo vệ thực thể đa subword khi nén bước (<span class="math-i">T=16</span>):</strong> Tránh mở khóa đứt đoạn các cụm subword kề nhau khi bước nén mạnh (giảm <code>subword_prefix_truncation</code> và giữ <span class="math-i">Δ C<sub> ≤ 0</span> trên <code>PopQA Tail</code>).</p>
+<h3 id="giới-hạn-cần-nêu-minh-bạch-trong-paper">7.3. Giới hạn cần nêu minh bạch trong Paper</h3>
+<ul>
+<li>Toàn bộ số liệu Phase A hiện chạy ở <strong><code>4-bit NF4 + fp16</code></strong> trên Tesla T4; kiểm chứng đối chiếu <strong><code>bfloat16</code> nguyên bản</strong> sẽ được thực hiện ở chặng RTX 3090 (<a href="../scripts/run_r6_full_3090.sh">run_r6_full_3090.sh</a>).</li>
+<li>Các nhánh <code>Twin Control</code> và <code>FM-4</code> hiện ở quy mô pilot (<code>100q</code> / <code>30q</code>, <span class="math-i">K=8</span>), trong khi <code>PopQA FM-3</code> đã đạt quy mô Full (<code>200q</code>, <span class="math-i">K=8</span>).</li>
+<li><code>Probe 3</code> không chạy trên <code>Dream-7B</code> ở <code>fp16</code> do lỗi <code>torch.multinomial</code> trong code cache gốc của Dream khi <code>alg_temp &gt; 0</code>.</li>
+</ul>
+
+</body>
+</html>

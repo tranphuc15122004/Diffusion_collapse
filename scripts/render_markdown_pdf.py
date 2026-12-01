@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import re
 import subprocess
 import sys
@@ -13,7 +14,7 @@ MD_PATH = DOCS / "R5_PILOT_FULL_REPORT.md"
 HTML_PATH = DOCS / "R5_PILOT_FULL_REPORT.html"
 PDF_PATH = DOCS / "R5_PILOT_FULL_REPORT.pdf"
 
-GITHUB_CSS = """
+GITHUB_CSS_TEMPLATE = """
 @page {
   size: A4 portrait;
   margin: 13mm 12mm 15mm 12mm;
@@ -24,7 +25,7 @@ GITHUB_CSS = """
     color: #57606a;
   }
   @bottom-left {
-    content: "Diffusion Collapse — Pilot R5 Empirical Report";
+    content: "__FOOTER__";
     font-family: "Lato", "DejaVu Sans", sans-serif;
     font-size: 8pt;
     color: #57606a;
@@ -233,11 +234,27 @@ def replace_inline_math(md_text: str) -> str:
     return "".join(out)
 
 
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Render Markdown report to HTML and PDF via Pandoc + WeasyPrint.")
+    parser.add_argument("--md", default=str(MD_PATH), help="Input Markdown file path.")
+    parser.add_argument("--html", default=None, help="Output HTML path (default: <md stem>.html).")
+    parser.add_argument("--pdf", default=None, help="Output PDF path (default: <md stem>.pdf).")
+    parser.add_argument("--title", default="Báo cáo Toàn diện Pilot R5 — Diffusion Collapse", help="HTML document title.")
+    parser.add_argument("--footer", default="Diffusion Collapse — Pilot R5 Empirical Report", help="PDF page footer left text.")
+    return parser.parse_args()
+
+
 def main() -> None:
-    raw_md = MD_PATH.read_text(encoding="utf-8")
+    args = parse_args()
+    md_path = Path(args.md).resolve()
+    html_path = Path(args.html).resolve() if args.html else md_path.with_suffix(".html")
+    pdf_path = Path(args.pdf).resolve() if args.pdf else md_path.with_suffix(".pdf")
+    css = GITHUB_CSS_TEMPLATE.replace("__FOOTER__", args.footer.replace('"', '\\"'))
+
+    raw_md = md_path.read_text(encoding="utf-8")
     clean_md = replace_inline_math(raw_md)
 
-    tmp_md = DOCS / "_tmp_preview.md"
+    tmp_md = md_path.parent / f"_tmp_preview_{md_path.stem}.md"
     tmp_md.write_text(clean_md, encoding="utf-8")
 
     # Convert to standalone HTML body via pandoc
@@ -250,7 +267,7 @@ def main() -> None:
             "--to",
             "html5",
         ],
-        cwd=str(DOCS),
+        cwd=str(md_path.parent),
         text=True,
     )
     tmp_md.unlink(missing_ok=True)
@@ -262,9 +279,9 @@ def main() -> None:
 <html lang="vi">
 <head>
 <meta charset="utf-8" />
-<title>Báo cáo Toàn diện Pilot R5 — Diffusion Collapse</title>
+<title>{args.title}</title>
 <style>
-{GITHUB_CSS}
+{css}
 </style>
 </head>
 <body class="markdown-body">
@@ -272,7 +289,7 @@ def main() -> None:
 </body>
 </html>
 """
-    HTML_PATH.write_text(full_html, encoding="utf-8")
+    html_path.write_text(full_html, encoding="utf-8")
 
     subprocess.run(
         [
@@ -280,13 +297,13 @@ def main() -> None:
             "--from",
             "weasyprint",
             "weasyprint",
-            str(HTML_PATH),
-            str(PDF_PATH),
+            str(html_path),
+            str(pdf_path),
         ],
-        cwd=str(DOCS),
+        cwd=str(md_path.parent),
         check=True,
     )
-    print(f"Generated HTML: {HTML_PATH} and PDF: {PDF_PATH} ({PDF_PATH.stat().st_size / 1024:.1f} KB)")
+    print(f"Generated HTML: {html_path} and PDF: {pdf_path} ({pdf_path.stat().st_size / 1024:.1f} KB)")
 
 
 if __name__ == "__main__":
