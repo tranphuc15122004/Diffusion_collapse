@@ -199,3 +199,82 @@ def compute_leave_entity_masked_prob(
     probs = torch.softmax(span_logits, dim=-1)
     token_probs = probs.gather(-1, target_ids.unsqueeze(-1)).squeeze(-1)
     return float(token_probs.mean().item())
+
+
+def extract_entity_token_span(
+    gen_ids_row: Sequence[int] | np.ndarray,
+    active_len: int,
+    tokenizer: Any,
+    dataset: str = "popqa_stratified",
+) -> tuple[int, int]:
+    """Locate the token span [start, end) of the cleaned entity answer within active_len."""
+    n_act = min(int(active_len), len(gen_ids_row))
+    if n_act <= 0:
+        return (0, 0)
+
+    ids = [int(t) for t in gen_ids_row[:n_act]]
+    if tokenizer is None:
+        return (0, n_act)
+
+    cum_ends: list[int] = []
+    for k in range(1, n_act + 1):
+        cum_ends.append(len(tokenizer.decode(ids[:k], skip_special_tokens=False)))
+    full_text = tokenizer.decode(ids, skip_special_tokens=False)
+    if not full_text or not full_text.strip():
+        return (0, n_act)
+
+    # Locate the first non-empty QA line (trimming trailing extra turns)
+    line_start = 0
+    line_end = len(full_text)
+    if dataset in ("coverageqa", "popqa_stratified"):
+        for stop in ("\nQuestion:", "\n\n"):
+            if stop in full_text:
+                line_end = min(line_end, full_text.index(stop))
+        sub = full_text[:line_end]
+        pos = 0
+        found = False
+        for ln in sub.splitlines(keepends=True):
+            if ln.strip():
+                line_start = pos
+                line_end = pos + len(ln.rstrip("\r\n"))
+                found = True
+                break
+            pos += len(ln)
+        if not found:
+            return (0, n_act)
+
+    seg = full_text[line_start:line_end]
+    rel_start = 0
+    rel_end = len(seg)
+
+    # Strip leading whitespace, QA boilerplate prefixes, and surrounding punctuation
+    while rel_start < rel_end and seg[rel_start] in " \t\n\"'`.,;:":
+        rel_start += 1
+    lowered = seg[rel_start:rel_end].lower()
+    for prefix in ("answer:", "the answer is", "a:"):
+        if lowered.startswith(prefix):
+            rel_start += len(prefix)
+            break
+    while rel_start < rel_end and seg[rel_start] in " \t\n\"'`.,;:":
+        rel_start += 1
+    while rel_end > rel_start and seg[rel_end - 1] in " \t\n\"'`.,;:":
+        rel_end -= 1
+
+    c_start = line_start + rel_start
+    c_end = line_start + rel_end
+    if c_end <= c_start:
+        return (0, n_act)
+
+    tok_start: int | None = None
+    tok_end = 0
+    prev_end = 0
+    for idx, cur_end in enumerate(cum_ends):
+        if cur_end > c_start and prev_end < c_end:
+            if tok_start is None:
+                tok_start = idx
+            tok_end = idx + 1
+        prev_end = cur_end
+
+    if tok_start is None or tok_end <= tok_start:
+        return (0, n_act)
+    return (tok_start, tok_end)

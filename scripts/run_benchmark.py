@@ -9,6 +9,7 @@ Saves:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 import time
@@ -31,7 +32,12 @@ from src.data_utils import (
 )
 from src.llada_sampler import generate_llada_batch
 from src.metrics.knowledge import match_popqa
-from src.metrics.trajectory import compute_eblr, compute_leave_entity_masked_prob, mask_tau_active_pre_eos
+from src.metrics.trajectory import (
+    compute_eblr,
+    compute_leave_entity_masked_prob,
+    extract_entity_token_span,
+    mask_tau_active_pre_eos,
+)
 from src.model_loader import (
     generate_ar_batch,
     generate_dream_batch,
@@ -81,6 +87,13 @@ def load_completed_ids(pred_path: Path) -> set[str]:
             rec = json.loads(line)
             done.add(rec["id"])
     return done
+
+
+def compute_item_seed(base_seed: int, item_id: str, chunk_idx: int) -> int:
+    """Deterministic per-item, per-chunk seed invariant to resume order."""
+    digest = hashlib.sha256(item_id.encode("utf-8")).digest()
+    item_offset = int.from_bytes(digest[:4], "big") % 100_000
+    return int(base_seed + item_offset * 100 + chunk_idx)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -197,7 +210,7 @@ def main() -> None:
             chunk_idx = 0
             while rem > 0:
                 cur_n = min(bsz, rem)
-                seed = base_seed + idx * 100 + chunk_idx
+                seed = compute_item_seed(base_seed, item["id"], chunk_idx)
                 prompts_batch = [prompt] * cur_n
                 if args.arch == "dream":
                     if args.alg == "semi_ar_b32":
@@ -279,24 +292,29 @@ def main() -> None:
                             c_txt = strip_generation_text(out["texts"][s_i], ds_name)
                             is_corr = match_popqa(c_txt, item["possible_answers"])
                             if alen > 0:
-                                span_len = min(alen, 6)
-                                p_unmask = float(uprob_np[s_i, :span_len].mean())
-                                p_lem = compute_leave_entity_masked_prob(
-                                    model,
-                                    out["sequences"][s_i : s_i + 1].to(model.device),
-                                    entity_span=(p_len, p_len + span_len),
-                                    mask_token_id=mask_tok_id,
-                                    shift_logits=shift_logits,
-                                    attention_mask_mode=lem_attn,
+                                span_start, span_end = extract_entity_token_span(
+                                    gen_np[s_i], alen, tok, dataset=ds_name
                                 )
-                                min_tau = int(ustep_np[s_i, :span_len].min())
-                                lem_records.append({
-                                    "is_correct": is_corr,
-                                    "early_unmask": min_tau <= max(1, int(0.25 * cur_steps)),
-                                    "p_unmask": p_unmask,
-                                    "p_lem_final": p_lem,
-                                    "delta_c": p_lem - p_unmask,
-                                })
+                                if span_end > span_start:
+                                    p_unmask = float(uprob_np[s_i, span_start:span_end].mean())
+                                    p_lem = compute_leave_entity_masked_prob(
+                                        model,
+                                        out["sequences"][s_i : s_i + 1].to(model.device),
+                                        entity_span=(p_len + span_start, p_len + span_end),
+                                        mask_token_id=mask_tok_id,
+                                        shift_logits=shift_logits,
+                                        attention_mask_mode=lem_attn,
+                                    )
+                                    min_tau = int(ustep_np[s_i, span_start:span_end].min())
+                                    lem_records.append({
+                                        "is_correct": is_corr,
+                                        "early_unmask": min_tau <= max(1, int(0.25 * cur_steps)),
+                                        "span_start": span_start,
+                                        "span_end": span_end,
+                                        "p_unmask": p_unmask,
+                                        "p_lem_final": p_lem,
+                                        "delta_c": p_lem - p_unmask,
+                                    })
 
                 for raw_t in out["texts"]:
                     raw_texts.append(raw_t)

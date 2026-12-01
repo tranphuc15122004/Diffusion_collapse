@@ -119,3 +119,84 @@ def bootstrap_ratio_ci(
         "n_tail": int(n_t),
         "n_head": int(n_h),
     }
+
+
+def paired_did_permutation_test(
+    base_a: Sequence[float],
+    var_a: Sequence[float],
+    base_b: Sequence[float],
+    var_b: Sequence[float],
+    n_perm: int = 10000,
+    seed: int = 42,
+) -> dict[str, float]:
+    """Two-sided paired Difference-in-Differences test on (var_b - base_b) - (var_a - base_a)."""
+    ba = np.asarray(base_a, dtype=np.float64)
+    va = np.asarray(var_a, dtype=np.float64)
+    bb = np.asarray(base_b, dtype=np.float64)
+    vb = np.asarray(var_b, dtype=np.float64)
+    valid = np.isfinite(ba) & np.isfinite(va) & np.isfinite(bb) & np.isfinite(vb)
+    da = va[valid] - ba[valid]
+    db = vb[valid] - bb[valid]
+    if da.size == 0:
+        return {
+            "did_mean": float("nan"),
+            "did_ci_low": float("nan"),
+            "did_ci_high": float("nan"),
+            "delta_a_mean": float("nan"),
+            "delta_b_mean": float("nan"),
+            "p_value": float("nan"),
+            "n": 0,
+        }
+    did = db - da
+    obs = float(did.mean())
+    rng = np.random.default_rng(seed)
+    signs = rng.choice([-1.0, 1.0], size=(n_perm, did.size))
+    perm_means = (signs * did[None, :]).mean(axis=1)
+    p_val = float((np.abs(perm_means) >= abs(obs) - 1e-12).mean())
+    ci = bootstrap_ci(did, n_boot=1000, seed=seed)
+    return {
+        "did_mean": obs,
+        "did_ci_low": ci["ci_low"],
+        "did_ci_high": ci["ci_high"],
+        "delta_a_mean": float(da.mean()),
+        "delta_b_mean": float(db.mean()),
+        "p_value": p_val,
+        "n": int(did.size),
+    }
+
+
+def unpaired_diff_permutation_test(
+    group_a: Sequence[float],
+    group_b: Sequence[float],
+    n_perm: int = 10000,
+    seed: int = 42,
+) -> dict[str, float]:
+    """Two-sided label-shuffle permutation test on mean(group_b) - mean(group_a)."""
+    a = np.asarray([float(v) for v in group_a if np.isfinite(v)], dtype=np.float64)
+    b = np.asarray([float(v) for v in group_b if np.isfinite(v)], dtype=np.float64)
+    if a.size == 0 or b.size == 0:
+        return {
+            "diff_mean": float("nan"),
+            "mean_a": float("nan"),
+            "mean_b": float("nan"),
+            "p_value": float("nan"),
+            "n_a": int(a.size),
+            "n_b": int(b.size),
+        }
+    obs = float(b.mean() - a.mean())
+    pooled = np.concatenate([a, b])
+    na = a.size
+    rng = np.random.default_rng(seed)
+    diffs = np.empty(n_perm, dtype=np.float64)
+    for i in range(n_perm):
+        perm = rng.permutation(pooled)
+        diffs[i] = perm[na:].mean() - perm[:na].mean()
+    p_val = float((np.abs(diffs) >= abs(obs) - 1e-12).mean())
+    return {
+        "diff_mean": obs,
+        "mean_a": float(a.mean()),
+        "mean_b": float(b.mean()),
+        "p_value": p_val,
+        "n_a": int(a.size),
+        "n_b": int(b.size),
+    }

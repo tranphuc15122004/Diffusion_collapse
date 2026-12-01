@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-WORKDIR="/home/tuantb/diffusion_collapse"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+WORKDIR="$(dirname "$SCRIPT_DIR")"
 SMOKE_ROOT="${WORKDIR}/results/r4_smoke"
 rm -rf "${SMOKE_ROOT}"
 mkdir -p "${SMOKE_ROOT}"

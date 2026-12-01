@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-WORKDIR="/home/tuantb/diffusion_collapse"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+WORKDIR="$(dirname "$SCRIPT_DIR")"
 PROTO="${WORKDIR}/configs/r6_protocol.yaml"
 R5_DIR="${WORKDIR}/results/r5_pilot"
 OUT_DIR="${WORKDIR}/results/phase_a_r5"
@@ -230,14 +231,15 @@ for S in 32 16; do
 done
 
 echo "--- A1.2h: LLaDA-8B-Instruct FM-4 Static Remasking on fm4_30 ---"
-python3 - << 'PY'
+python3 - "${WORKDIR}" << 'PY'
 import json
 from pathlib import Path
 import sys
-sys.path.insert(0, "/home/tuantb/diffusion_collapse")
+workdir = Path(sys.argv[1])
+sys.path.insert(0, str(workdir))
 from scripts.run_benchmark import select_items
 fm4_ids = {it["id"] for it in select_items(["coverageqa", "popqa_stratified", "infinity_chat100"], "fm4_30")}
-out_base = Path("/home/tuantb/diffusion_collapse/results/phase_a_r5")
+out_base = workdir / "results/phase_a_r5"
 for src_name, dst_name in [("llada_inst_entropy", "fm4_llada_inst_entropy"), ("llada_inst_semi_ar", "fm4_llada_inst_semi_ar_b32")]:
     src_dir = out_base / src_name
     dst_dir = out_base / dst_name

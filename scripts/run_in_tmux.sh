@@ -2,7 +2,8 @@
 set -euo pipefail
 
 SESSION="${TMUX_SESSION:-diffusion_collapse}"
-WORKDIR="/home/tuantb/diffusion_collapse"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+WORKDIR="$(dirname "$SCRIPT_DIR")"
 LOG_DIR="${WORKDIR}/logs"
 mkdir -p "${LOG_DIR}"
 

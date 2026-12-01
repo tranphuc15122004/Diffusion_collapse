@@ -1,7 +1,10 @@
 # Diffusion Collapse — Frozen Problem Scope & Paper-Ready Diagnostic Blueprint (v2)
 
+> [!WARNING]
+> **STATUS REOPENED (2026-12-01 — Pending Phase A.5 Revalidation):** A numerical & statistical audit confirmed that upstream `Dream-7B` `entropy` produces `NaN` under `float16` (`1e-10 -> 0`), invalidating the NF4+fp16 AR-lock ($\rho_{\text{LTR}}=1.000$) and Dream PopQA `entropy` FM-3 claims (verified on native `bfloat16` trajectories in `results/phase_a_bf16/`). **Phase B (`PA-AMR`) and Full `445q` runs are PAUSED.** Follow [PHASE_A5_REVALIDATION_SPEC.md](PHASE_A5_REVALIDATION_SPEC.md), [PHASE_A5_EXPERIMENT_CARDS.md](PHASE_A5_EXPERIMENT_CARDS.md), and [PHASE_A5_IMPLEMENTATION_PLAN.md](PHASE_A5_IMPLEMENTATION_PLAN.md) until Gate 4 freezes `PROBLEM_SCOPE_V3.md`.
+
 > **Target Venue:** ACL 2027 Main Conference — Special Theme Track (*Homogenization and Knowledge Collapse in LLMs*)
-> **Status:** Problem Scope v2 (Post-R5 Refinement) — **Phase A (Paper-Ready Diagnostic Analysis)** precedes **Phase B (Training-Free Algorithm Proposal: PA-AMR)**
+> **Status:** ~~Problem Scope v2 (Post-R5 Refinement)~~ → **Reopened / Superseded by [PHASE_A5_REVALIDATION_SPEC.md](PHASE_A5_REVALIDATION_SPEC.md)**
 > **Companion Documents:** [r6_protocol.yaml](file:///home/tuantb/diffusion_collapse/configs/r6_protocol.yaml) (frozen config) | [PHASE_A_EXPERIMENT_CARDS.md](file:///home/tuantb/diffusion_collapse/docs/PHASE_A_EXPERIMENT_CARDS.md) (R0–R7 cards & decision rules) | [PHASE_A_IMPLEMENTATION_PLAN.md](file:///home/tuantb/diffusion_collapse/docs/PHASE_A_IMPLEMENTATION_PLAN.md) (Wave A0–A2 TDD plan & runbooks)
 > **Frozen Seed:** `42` | **Primary Dev/Run GPU:** `1× NVIDIA Tesla T4 (16 GB, 4-bit NF4 + fp16 + sdpa)` | **Secondary/Audit GPU:** `RTX 3090 (24 GB, native bfloat16)`
 

@@ -11,11 +11,12 @@ import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 from src.data_utils import get_hardware_profile
+from src.metrics.stats import bootstrap_ci
 from src.model_loader import build_bnb_config
 
 
 def summarize_ppl_from_nlls(nlls: Sequence[float]) -> dict[str, float]:
-    """Compute outlier-robust PPL summaries (GeoMean PPL, Median PPL, Mean NLL, Mean PPL)."""
+    """Compute per-question PPL summaries (GeoMean PPL, Median PPL, Mean NLL, Mean PPL)."""
     valid = np.asarray([float(x) for x in nlls if np.isfinite(x)], dtype=np.float64)
     if valid.size == 0:
         return {
@@ -34,6 +35,23 @@ def summarize_ppl_from_nlls(nlls: Sequence[float]) -> dict[str, float]:
         "median_ppl": float(math.exp(min(med_nll, 20.0))),
         "mean_ppl": float(np.mean(ppls)),
         "n_valid": int(valid.size),
+    }
+
+
+def summarize_corpus_ppl_from_nlls(
+    per_question_nlls: Sequence[float],
+    n_boot: int = 10000,
+    seed: int = 42,
+) -> dict[str, float]:
+    """Compute true corpus-level GeoMean PPL = exp(mean(question_NLLs)) with NLL-space bootstrap CI."""
+    nll_ci = bootstrap_ci(per_question_nlls, n_boot=n_boot, seed=seed)
+    if nll_ci["n"] == 0 or not np.isfinite(nll_ci["mean"]):
+        return {"mean": float("nan"), "ci_low": float("nan"), "ci_high": float("nan"), "n": 0}
+    return {
+        "mean": float(math.exp(min(nll_ci["mean"], 20.0))),
+        "ci_low": float(math.exp(min(nll_ci["ci_low"], 20.0))),
+        "ci_high": float(math.exp(min(nll_ci["ci_high"], 20.0))),
+        "n": int(nll_ci["n"]),
     }
 
 

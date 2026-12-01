@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-WORKDIR="/home/tuantb/diffusion_collapse"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+WORKDIR="$(dirname "$SCRIPT_DIR")"
 SMOKE_DIR="${WORKDIR}/results/wave_a0_smoke"
 PROTO="${WORKDIR}/configs/r6_protocol.yaml"
 mkdir -p "${SMOKE_DIR}"
@@ -94,10 +95,10 @@ python3 -u "${WORKDIR}/scripts/evaluate_run.py" \
   --out-json "${SMOKE_DIR}/wave_a0_smoke_eval.json" \
   --plot-dir "${SMOKE_DIR}/plots"
 
-python3 - <<'PY'
-import json
+python3 - "${SMOKE_DIR}/wave_a0_smoke_eval.json" <<'PY'
+import json, sys
 from pathlib import Path
-d = json.loads(Path("/home/tuantb/diffusion_collapse/results/wave_a0_smoke/wave_a0_smoke_eval.json").read_text())
+d = json.loads(Path(sys.argv[1]).read_text())
 print("PPL Evaluator:", d["ppl_evaluator"])
 for r in d["runs"]:
     m = r["meta"]

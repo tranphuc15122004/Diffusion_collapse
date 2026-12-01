@@ -38,34 +38,35 @@ def _sample_block_predictions(
     logits_3d: torch.Tensor,
     temperature: float,
     top_p: float,
-) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
-    """Sample candidate tokens and compute float32 probs, chosen-prob, margin, and neg-entropy.
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Sample candidate tokens and compute float32 raw & sampling probs, margin, and neg-entropy.
 
-    Args:
-        logits_3d: Shape [B, L_block, V].
-    Returns:
-        x0, chosen_probs, margin_conf, neg_entropy_conf, raw_probs (all float32 except x0 int64).
+    Separates p_raw = softmax(logits) (used for diagnostic unmask_probs & LEM consistency) from
+    p_sample = TopP(softmax(logits / temperature)) (used for sampling, margin, entropy, and maskgit_plus).
     """
     logits_f = logits_3d.float()
+    raw_probs = F.softmax(logits_f, dim=-1)
+
     if temperature > 0.0:
         scaled = logits_f / temperature
         if top_p is not None and top_p < 1.0:
             scaled = _top_p_logits(scaled, top_p)
-        probs = F.softmax(scaled, dim=-1)
-        x0 = dists.Categorical(probs=probs).sample()
+        sample_probs = F.softmax(scaled, dim=-1)
+        x0 = dists.Categorical(probs=sample_probs).sample()
     else:
-        probs = F.softmax(logits_f, dim=-1)
-        x0 = torch.argmax(probs, dim=-1)
+        sample_probs = raw_probs
+        x0 = torch.argmax(sample_probs, dim=-1)
 
-    chosen_probs = torch.gather(probs, -1, x0.unsqueeze(-1)).squeeze(-1)
-    top2_probs, _ = torch.topk(probs, k=min(2, probs.shape[-1]), dim=-1)
+    chosen_raw_probs = torch.gather(raw_probs, -1, x0.unsqueeze(-1)).squeeze(-1)
+    chosen_sample_probs = torch.gather(sample_probs, -1, x0.unsqueeze(-1)).squeeze(-1)
+    top2_probs, _ = torch.topk(sample_probs, k=min(2, sample_probs.shape[-1]), dim=-1)
     margin = top2_probs[..., 0] - top2_probs[..., 1] if top2_probs.shape[-1] > 1 else top2_probs[..., 0]
 
-    # Match Dream's neg_entropy formula: sum(p * log(p)) so higher = lower entropy
-    log_probs = torch.log(probs.clamp_min(1e-12))
-    neg_entropy = (probs * log_probs).sum(dim=-1)
-    tok_entropy_bits = -(probs * torch.log2(probs.clamp_min(1e-12))).sum(dim=-1)
-    return x0, chosen_probs, margin, neg_entropy, tok_entropy_bits
+    # NaN-free entropy in float32 via torch.special.xlogy (0 * log(0) == 0)
+    xlogy_vals = torch.special.xlogy(sample_probs, sample_probs)
+    neg_entropy = xlogy_vals.sum(dim=-1)
+    tok_entropy_bits = -(xlogy_vals / math.log(2.0)).sum(dim=-1)
+    return x0, chosen_raw_probs, chosen_sample_probs, margin, neg_entropy, tok_entropy_bits
 
 
 @torch.no_grad()
@@ -147,7 +148,7 @@ def generate_llada_batch(
                 for sid in stop_ids_tuple:
                     if 0 <= sid < vocab_n:
                         gen_logits[:, :, sid] = -1e4
-            x0_gen, chosen_p_gen, margin_gen, neg_ent_gen, tok_ent_gen = _sample_block_predictions(
+            x0_gen, chosen_raw_gen, chosen_sample_gen, margin_gen, neg_ent_gen, tok_ent_gen = _sample_block_predictions(
                 gen_logits, temperature=temperature, top_p=top_p
             )
 
@@ -158,16 +159,19 @@ def generate_llada_batch(
 
             loc_s = b_idx * blk_len
             loc_e = loc_s + blk_len
-            block_chosen = chosen_p_gen[:, loc_s:loc_e]
+            block_chosen_raw = chosen_raw_gen[:, loc_s:loc_e]
+            block_chosen_sample = chosen_sample_gen[:, loc_s:loc_e]
 
             if remasking == "origin":
                 conf_block = torch.rand((bsz, blk_len), device=model.device, dtype=torch.float32)
             elif remasking == "maskgit_plus":
-                conf_block = block_chosen
+                conf_block = block_chosen_sample
             elif remasking == "topk_margin":
                 conf_block = margin_gen[:, loc_s:loc_e]
             elif remasking == "entropy":
                 conf_block = neg_ent_gen[:, loc_s:loc_e]
+            elif remasking == "explicit_ltr":
+                conf_block = -torch.arange(blk_len, device=model.device, dtype=torch.float32).unsqueeze(0).expand(bsz, blk_len)
             else:
                 raise ValueError(f"Unknown LLaDA remasking alg: {remasking}")
 
@@ -176,7 +180,7 @@ def generate_llada_batch(
             for r in range(bsz):
                 k_tok = min(int(num_transfer[r, local_step].item()), int(block_mask[r].sum().item()))
                 if k_tok > 0:
-                    if alg_temp > 0.0 and remasking != "origin":
+                    if alg_temp > 0.0 and remasking not in ("origin", "explicit_ltr"):
                         noisy = conf_block[r] / alg_temp
                         probs_pos = F.softmax(noisy, dim=-1)
                         select_idx = torch.multinomial(probs_pos, num_samples=k_tok)
@@ -188,9 +192,9 @@ def generate_llada_batch(
                 x[:, b_start:b_end][transfer_block] = x0_gen[:, loc_s:loc_e][transfer_block]
                 tb_cpu = transfer_block.detach().cpu()
                 unmask_steps[:, loc_s:loc_e][tb_cpu] = global_step
-                unmask_probs[:, loc_s:loc_e][tb_cpu] = block_chosen.detach().cpu()[tb_cpu]
+                unmask_probs[:, loc_s:loc_e][tb_cpu] = block_chosen_raw.detach().cpu()[tb_cpu]
 
-            del outputs, gen_logits, x0_gen, chosen_p_gen, margin_gen, neg_ent_gen, tok_ent_gen
+            del outputs, gen_logits, x0_gen, chosen_raw_gen, chosen_sample_gen, margin_gen, neg_ent_gen, tok_ent_gen
 
     gen_ids = x[:, prompt_len:].detach().cpu()
     texts = [tokenizer.decode(row.tolist(), skip_special_tokens=False) for row in gen_ids]

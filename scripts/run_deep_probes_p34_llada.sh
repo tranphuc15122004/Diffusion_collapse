@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-WORKDIR="/home/tuantb/diffusion_collapse"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+WORKDIR="$(dirname "$SCRIPT_DIR")"
 PROTO="${WORKDIR}/configs/r6_protocol.yaml"
 PROBE_DIR="${WORKDIR}/results/deep_probes_t4"
 mkdir -p "${PROBE_DIR}"

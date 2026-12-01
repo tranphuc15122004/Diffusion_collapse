@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-WORKDIR="/home/tuantb/diffusion_collapse"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+WORKDIR="$(dirname "$SCRIPT_DIR")"
 R5_DIR="${WORKDIR}/results/r5_pilot"
 mkdir -p "${R5_DIR}"
 
@@ -88,15 +89,16 @@ python3 -u "${WORKDIR}/scripts/run_benchmark.py" \
   --out-dir "${R5_DIR}/dream_inst_popqa_s16"
 
 echo "=== R5 Run 3: FM-4 Static Remasking Strategies on fm4_30 (Dream-Instruct, K=8, steps=auto) ==="
-python3 - << 'PY'
+python3 - "${WORKDIR}" << 'PY'
 import json
 from pathlib import Path
 import sys
-sys.path.insert(0, "/home/tuantb/diffusion_collapse")
+workdir = Path(sys.argv[1])
+sys.path.insert(0, str(workdir))
 from scripts.run_benchmark import select_items
 fm4_ids = {it["id"] for it in select_items(["coverageqa", "popqa_stratified", "infinity_chat100"], "fm4_30")}
-src_dir = Path("/home/tuantb/diffusion_collapse/results/r5_pilot/dream_inst_entropy")
-dst_dir = Path("/home/tuantb/diffusion_collapse/results/r5_pilot/fm4_dream_inst_entropy")
+src_dir = workdir / "results/r5_pilot/dream_inst_entropy"
+dst_dir = workdir / "results/r5_pilot/fm4_dream_inst_entropy"
 dst_dir.mkdir(parents=True, exist_ok=True)
 (dst_dir / "trajectories").mkdir(exist_ok=True)
 lines = [ln for ln in (src_dir / "predictions.jsonl").read_text().splitlines() if ln.strip() and json.loads(ln)["id"] in fm4_ids]

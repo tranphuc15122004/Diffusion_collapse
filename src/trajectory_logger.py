@@ -73,7 +73,8 @@ class DreamTrajectoryLogger:
         self._prev_gen_mask = gen_mask
         # Keep only normalized probs for the immediately following tokens_hook of the same step
         self._step_probs_cache = probs
-        return logits
+        # Upcast returned logits to float32 so downstream Dream sample_tokens never hits fp16 1e-10 -> 0 NaN
+        return logits.float()
 
     def tokens_hook(self, step: int | None, x: torch.Tensor, logits: torch.Tensor | None) -> torch.Tensor:
         if step is None or self._prev_gen_mask is None or self._step_probs_cache is None:

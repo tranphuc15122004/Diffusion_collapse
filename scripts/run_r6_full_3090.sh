@@ -7,7 +7,8 @@ set -euo pipefail
 #   bash scripts/run_r6_full_3090.sh full    # Stage 2 (~45-50 GPU-h): Full 445q Paper-Ready suite
 
 MODE="${1:-audit}"
-WORKDIR="/home/tuantb/diffusion_collapse"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+WORKDIR="$(dirname "$SCRIPT_DIR")"
 PROTO="${WORKDIR}/configs/r6_protocol.yaml"
 OUT_DIR="${WORKDIR}/results/r6_bf16_${MODE}"
 mkdir -p "${OUT_DIR}"

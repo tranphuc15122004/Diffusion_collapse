@@ -208,3 +208,15 @@ def compute_distinct_n(texts: Sequence[str], n: int = 2) -> float:
             total += 1
             unique_ngrams.add(tuple(toks[i : i + n]))
     return float(len(unique_ngrams) / total) if total > 0 else 0.0
+
+
+def compute_fourgram_repeat_frac(texts: Sequence[str], n: int = 4) -> float:
+    """Mean per-response repeated n-gram fraction (1 - unique/total) for responses with >= n words."""
+    rates: list[float] = []
+    for txt in texts:
+        toks = re.findall(r"[A-Za-z0-9']+", txt.lower())
+        if len(toks) < n:
+            continue
+        grams = [tuple(toks[i : i + n]) for i in range(len(toks) - n + 1)]
+        rates.append(1.0 - (len(set(grams)) / len(grams)))
+    return float(np.mean(rates)) if rates else 0.0

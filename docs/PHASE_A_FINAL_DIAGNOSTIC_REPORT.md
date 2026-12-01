@@ -1,7 +1,10 @@
 # Báo cáo Kết luận Thực nghiệm Phase A: Chẩn đoán Đồng nhất hóa và Sụp đổ Tri thức ở Thời điểm Suy luận trong Discrete Diffusion LLMs
 
+> [!WARNING]
+> **TRẠNG THÁI HẠ CẤP (2026-12-01 — Preliminary Diagnostic Analysis, Pending Phase A.5 Revalidation):** Kiểm toán kỹ thuật và đối chiếu trực tiếp dữ liệu `bfloat16` trong `results/phase_a_bf16/` xác nhận nhánh `Dream entropy` dưới `NF4 + fp16` bị `NaN` (`log(probs + 1e-10)` tràn dưới về `0`), gây ra AR-lock giả tạo ($\rho_{\text{LTR}}=1.000$) và kết quả FM-3 trên `Dream` không tái hiện ở `bfloat16`; đồng thời cần chuẩn hóa LEM `p_raw`, `Corpus GeoMean PPL`, kiểm định DiD và seed resume. **Không dùng báo cáo này làm cơ sở chốt Problem hay triển khai Phase B trước khi hoàn tất [PHASE_A5_REVALIDATION_SPEC.md](PHASE_A5_REVALIDATION_SPEC.md).**
+
 > **Đề tài / Hội nghị Mục tiêu:** ACL 2027 Main Conference — Special Theme Track (*Homogenization and Knowledge Collapse in LLMs*)
-> **Trạng thái:** Tổng hợp toàn bộ thực nghiệm chẩn đoán **Phase A** trên Tesla T4 (`4-bit NF4 + fp16 + sdpa`) — **Wave A0**, **Wave A1 (`31` runs)**, **Wave A2.1 (`PopQA Full 200q`)**, **Deep CPU Diagnostics**, **Wave A3 (Qualitative Audit)**, và **Deep Causal Probes 1–4**.
+> **Trạng thái:** ~~Tổng hợp toàn bộ thực nghiệm chẩn đoán Phase A~~ → **Preliminary (NF4+fp16) — Đang tái kiểm định theo [PHASE_A5_IMPLEMENTATION_PLAN.md](PHASE_A5_IMPLEMENTATION_PLAN.md)**
 > **Tài liệu & Mã nguồn liên quan:** [PROBLEM_SCOPE_V2.md](PROBLEM_SCOPE_V2.md) | [r6_protocol.yaml](../configs/r6_protocol.yaml) | [PHASE_A_EXPERIMENT_CARDS.md](PHASE_A_EXPERIMENT_CARDS.md) | [phase_a_final_stats.json](../results/deep_diagnostics/phase_a_final_stats.json)
 
 ---

@@ -2,7 +2,8 @@
 set -euo pipefail
 
 PRECISION="${1:-nf4}"
-WORKDIR="/home/tuantb/diffusion_collapse"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+WORKDIR="$(dirname "$SCRIPT_DIR")"
 PROTO="${WORKDIR}/configs/r6_protocol.yaml"
 OUT_DIR="${WORKDIR}/results/phase_a_fm3_${PRECISION}"
 mkdir -p "${OUT_DIR}"

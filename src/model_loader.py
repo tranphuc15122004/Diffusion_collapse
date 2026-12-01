@@ -6,9 +6,11 @@ import gc
 from typing import Any
 
 import torch
+import torch.nn.functional as F
 from transformers import AutoModel, AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 
 from src.data_utils import get_hardware_profile
+from src.llada_sampler import _top_p_logits
 from src.trajectory_logger import DreamTrajectoryLogger
 
 
@@ -101,6 +103,20 @@ def generate_dream_batch(
         eos_suppress_frac=eos_suppress_frac,
     )
 
+    if alg == "explicit_ltr":
+        return _generate_dream_explicit_ltr_batch(
+            model=model,
+            tokenizer=tokenizer,
+            input_ids=input_ids,
+            attention_mask=attention_mask,
+            logger=logger,
+            max_new_tokens=max_new_tokens,
+            steps=steps,
+            temperature=temperature,
+            top_p=top_p,
+            eps=eps,
+        )
+
     out = model.diffusion_generate(
         input_ids,
         attention_mask=attention_mask,
@@ -123,6 +139,88 @@ def generate_dream_batch(
 
     return {
         "sequences": out.sequences.detach().cpu(),
+        "gen_ids": gen_ids,
+        "texts": texts,
+        "prompt_len": prompt_len,
+        "step_mask_entropy": traj["step_mask_entropy"],
+        "unmask_steps": traj["unmask_steps"],
+        "unmask_probs": traj["unmask_probs"],
+    }
+
+
+@torch.no_grad()
+def _generate_dream_explicit_ltr_batch(
+    model: Any,
+    tokenizer: Any,
+    input_ids: torch.Tensor,
+    attention_mask: torch.Tensor | None,
+    logger: DreamTrajectoryLogger,
+    max_new_tokens: int,
+    steps: int,
+    temperature: float,
+    top_p: float,
+    eps: float = 1e-3,
+) -> dict[str, Any]:
+    """Deterministic left-to-right parallel Dream baseline matching Dream's exact step schedule."""
+    prompt_len = input_ids.shape[1]
+    mask_token_id = model.config.mask_token_id
+    x = F.pad(input_ids, (0, max_new_tokens), value=mask_token_id)
+
+    if attention_mask is not None and torch.any(attention_mask == 0):
+        full_mask = F.pad(attention_mask, (0, max_new_tokens), value=1)
+        tok_idx = full_mask.long().cumsum(-1) - 1
+        tok_idx.masked_fill_(full_mask == 0, 1)
+        attn_arg: Any = torch.logical_and(
+            full_mask.unsqueeze(1).unsqueeze(-2),
+            full_mask.unsqueeze(1).unsqueeze(-1),
+        )
+    else:
+        tok_idx = None
+        attn_arg = "full"
+
+    timesteps = torch.linspace(1.0, eps, steps + 1, device=x.device)
+    x = logger.tokens_hook(None, x, None)
+    bsz = x.shape[0]
+
+    for i in range(steps):
+        mask_index = x == mask_token_id
+        out_m = model(x, attention_mask=attn_arg, tok_idx=tok_idx)
+        logits = out_m.logits
+        logits = torch.cat([logits[:, :1], logits[:, :-1]], dim=1)
+        logits = logger.logits_hook(i, x, logits)
+
+        t = timesteps[i]
+        s = timesteps[i + 1]
+        num_mask_token = mask_index.sum() / bsz
+        n_transfer = int(num_mask_token * (1.0 - s / t)) if i < steps - 1 else int(num_mask_token)
+
+        if n_transfer > 0:
+            gen_logits = logits[:, prompt_len:, :].float()
+            if temperature > 0.0:
+                scaled = gen_logits / temperature
+                if top_p is not None and top_p < 1.0:
+                    scaled = _top_p_logits(scaled, top_p)
+                probs = F.softmax(scaled, dim=-1)
+                x0 = torch.distributions.Categorical(probs=probs).sample()
+            else:
+                x0 = torch.argmax(gen_logits, dim=-1)
+
+            gen_mask = mask_index[:, prompt_len:]
+            pos_score = -torch.arange(max_new_tokens, device=x.device, dtype=torch.float32)
+            pos_scores = pos_score.unsqueeze(0).expand(bsz, max_new_tokens).masked_fill(~gen_mask, float("-inf"))
+            k_eff = min(n_transfer, int(gen_mask.sum(dim=-1).min().item()))
+            if k_eff > 0:
+                _, sel = torch.topk(pos_scores, k=k_eff, dim=-1)
+                row_idx = torch.arange(bsz, device=x.device).unsqueeze(1).expand_as(sel)
+                x[:, prompt_len:][row_idx, sel] = x0[row_idx, sel]
+
+        x = logger.tokens_hook(i, x, logits)
+
+    gen_ids = x[:, prompt_len:].detach().cpu()
+    texts = [tokenizer.decode(row.tolist(), skip_special_tokens=False) for row in gen_ids]
+    traj = logger.summary()
+    return {
+        "sequences": x.detach().cpu(),
         "gen_ids": gen_ids,
         "texts": texts,
         "prompt_len": prompt_len,

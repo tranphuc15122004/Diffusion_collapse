@@ -21,6 +21,7 @@ from src.data_utils import classify_open_query, load_frozen_dataset, load_protoc
 from src.metrics.diversity import (
     BGEEmbedder,
     compute_distinct_n,
+    compute_fourgram_repeat_frac,
     compute_mtld,
     cross_model_similarity,
     distinct_idea_clusters,
@@ -28,7 +29,7 @@ from src.metrics.diversity import (
     split_into_claims,
     vendi_spectrum,
 )
-from src.metrics.fluency import ExternalPPLScorer, summarize_ppl_from_nlls
+from src.metrics.fluency import ExternalPPLScorer, summarize_corpus_ppl_from_nlls, summarize_ppl_from_nlls
 from src.metrics.knowledge import classify_open_outcome, compute_coverageqa_metrics, compute_popqa_metrics
 from src.metrics.stats import bootstrap_ci
 from src.metrics.trajectory import (
@@ -76,7 +77,7 @@ def evaluate_directory(
     pop_head_acc, pop_tail_acc, pop_halluc = [], [], []
     lem_wrong, lem_right = [], []
 
-    inf_vs_05, inf_vs_1, inf_vs_inf, inf_pairwise, inf_mtld, inf_d2 = [], [], [], [], [], []
+    inf_vs_05, inf_vs_1, inf_vs_inf, inf_pairwise, inf_mtld, inf_d2, inf_rep4 = [], [], [], [], [], [], []
     inf_geo_ppl, inf_med_ppl, inf_mean_nll, inf_mean_ppl_legacy = [], [], [], []
     inf_n_claims, inf_n_clusters, inf_novelty = [], [], []
     inf_h_ord, inf_rho, inf_act_len = [], [], []
@@ -147,8 +148,10 @@ def evaluate_directory(
         elif ds == "infinity_chat100":
             mtld_val = float(np.mean([compute_mtld(p) for p in preds]))
             d2_val = compute_distinct_n(preds, n=2)
+            rep4_val = compute_fourgram_repeat_frac(preds, n=4)
             inf_mtld.append(mtld_val)
             inf_d2.append(d2_val)
+            inf_rep4.append(rep4_val)
 
             if embedder is not None:
                 embs = embedder.encode(preds, batch_size=8, max_length=256)
@@ -250,10 +253,13 @@ def evaluate_directory(
             "idea_novelty_ratio": bootstrap_ci(inf_novelty, n_boot=n_boot),
             "mtld": bootstrap_ci(inf_mtld, n_boot=n_boot),
             "distinct_2": bootstrap_ci(inf_d2, n_boot=n_boot),
-            "geomean_ppl": bootstrap_ci(inf_geo_ppl, n_boot=n_boot),
+            "fourgram_repeat_frac": bootstrap_ci(inf_rep4, n_boot=n_boot),
+            "corpus_geomean_ppl": summarize_corpus_ppl_from_nlls(inf_mean_nll, n_boot=n_boot),
+            "geomean_ppl": summarize_corpus_ppl_from_nlls(inf_mean_nll, n_boot=n_boot),
+            "question_geomean_ppl_legacy": bootstrap_ci(inf_geo_ppl, n_boot=n_boot),
             "median_ppl": bootstrap_ci(inf_med_ppl, n_boot=n_boot),
             "mean_nll": bootstrap_ci(inf_mean_nll, n_boot=n_boot),
-            "external_ppl": bootstrap_ci(inf_geo_ppl, n_boot=n_boot),
+            "external_ppl": summarize_corpus_ppl_from_nlls(inf_mean_nll, n_boot=n_boot),
             "mean_ppl_legacy": bootstrap_ci(inf_mean_ppl_legacy, n_boot=n_boot),
             "h_order_bits": bootstrap_ci(inf_h_ord, n_boot=n_boot),
             "rho_ltr": bootstrap_ci(inf_rho, n_boot=n_boot),
@@ -411,10 +417,13 @@ def main() -> None:
                         med_vals.append(ps["median_ppl"])
                         nll_vals.append(ps["mean_nll"])
                         legacy_vals.append(ps["mean_ppl"])
-            rep["infinity_chat"]["geomean_ppl"] = bootstrap_ci(geo_vals, n_boot=n_boot)
+            corpus_ppl = summarize_corpus_ppl_from_nlls(nll_vals, n_boot=n_boot)
+            rep["infinity_chat"]["corpus_geomean_ppl"] = corpus_ppl
+            rep["infinity_chat"]["geomean_ppl"] = corpus_ppl
+            rep["infinity_chat"]["question_geomean_ppl_legacy"] = bootstrap_ci(geo_vals, n_boot=n_boot)
             rep["infinity_chat"]["median_ppl"] = bootstrap_ci(med_vals, n_boot=n_boot)
             rep["infinity_chat"]["mean_nll"] = bootstrap_ci(nll_vals, n_boot=n_boot)
-            rep["infinity_chat"]["external_ppl"] = rep["infinity_chat"]["geomean_ppl"]
+            rep["infinity_chat"]["external_ppl"] = corpus_ppl
             rep["infinity_chat"]["mean_ppl_legacy"] = bootstrap_ci(legacy_vals, n_boot=n_boot)
             rep["meta"]["ppl_evaluator"] = ppl_model_id
         scorer.unload()
