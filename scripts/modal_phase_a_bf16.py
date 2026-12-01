@@ -1,0 +1,679 @@
+#!/usr/bin/env python3
+"""Modal GPU orchestrator for Phase A native BF16 verification across 3 Modal accounts."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+from typing import Any
+
+import modal
+
+
+ROOT = Path(__file__).resolve().parents[1]
+REMOTE_ROOT = Path("/workspace/diffusion_collapse")
+CACHE_MOUNT = Path("/mnt/dc-cache")
+RESULTS_REMOTE_ROOT = CACHE_MOUNT / "results" / "phase_a_bf16"
+
+MODAL_GPU = os.environ.get("MODAL_GPU", "A100-40GB")
+MODAL_HF_SECRET_NAME = os.environ.get("MODAL_HF_SECRET_NAME", "").strip()
+VOLUME_NAME = os.environ.get("MODAL_VOLUME_NAME", "diffusion-collapse-bf16")
+VOLUME = modal.Volume.from_name(VOLUME_NAME, create_if_missing=True)
+SECRETS = [modal.Secret.from_name(MODAL_HF_SECRET_NAME)] if MODAL_HF_SECRET_NAME else []
+
+image = (
+    modal.Image.debian_slim(python_version="3.12")
+    .pip_install(
+        "torch==2.6.0",
+        "transformers==4.57.6",
+        "accelerate==1.13.0",
+        "bitsandbytes==0.49.2",
+        "pyyaml==6.0.3",
+        "scipy==1.16.3",
+        "scikit-learn==1.8.0",
+        "numpy==2.3.4",
+        "huggingface_hub==0.36.2",
+        "einops==0.8.2",
+        "matplotlib==3.10.7",
+        "sentencepiece>=0.2.0",
+        "protobuf>=5.29.0",
+        "safetensors>=0.4.5",
+    )
+    .env(
+        {
+            "HF_HOME": f"{CACHE_MOUNT}/hf",
+            "HF_HUB_CACHE": f"{CACHE_MOUNT}/hf/hub",
+            "HF_HUB_DISABLE_TELEMETRY": "1",
+            "TOKENIZERS_PARALLELISM": "false",
+            "PYTHONPATH": str(REMOTE_ROOT),
+            "MODAL_GPU": MODAL_GPU,
+            "MODAL_HF_SECRET_NAME": MODAL_HF_SECRET_NAME,
+            "MODAL_VOLUME_NAME": VOLUME_NAME,
+        }
+    )
+    .add_local_dir(ROOT / "configs", remote_path=str(REMOTE_ROOT / "configs"))
+    .add_local_dir(ROOT / "data", remote_path=str(REMOTE_ROOT / "data"))
+    .add_local_dir(ROOT / "src", remote_path=str(REMOTE_ROOT / "src"))
+    .add_local_dir(ROOT / "scripts", remote_path=str(REMOTE_ROOT / "scripts"))
+)
+
+app = modal.App("diffusion-collapse-phase-a-bf16")
+
+
+@dataclass(frozen=True)
+class BenchTask:
+    """Specification for a single run_benchmark.py invocation."""
+
+    name: str
+    model: str
+    arch: str
+    split: str = "pilot"
+    datasets: str = "coverageqa,popqa_stratified,infinity_chat100"
+    k: int = 8
+    steps: int = 0
+    alg: str = "entropy"
+    temperature: float | None = None
+    alg_temp: float | None = None
+    eos_suppress_frac: float = 0.0
+    prompt_mode: str = "unified_fewshot"
+    open_prompt_mode: str | None = None
+    run_lem: bool = False
+    max_items: int | None = None
+    batch_size_qa: int = 8
+    batch_size_open: int = 8
+    isolate_errors: bool = False
+
+    def to_cmd(self, out_dir: Path) -> list[str]:
+        """Build the python CLI command for scripts/run_benchmark.py."""
+        cmd = [
+            sys.executable,
+            "-u",
+            str(REMOTE_ROOT / "scripts/run_benchmark.py"),
+            "--protocol",
+            str(REMOTE_ROOT / "configs/r6_protocol.yaml"),
+            "--model",
+            self.model,
+            "--arch",
+            self.arch,
+            "--precision",
+            "bf16",
+            "--datasets",
+            self.datasets,
+            "--split",
+            self.split,
+            "--k",
+            str(self.k),
+            "--steps",
+            str(self.steps),
+            "--alg",
+            self.alg,
+            "--prompt-mode",
+            self.prompt_mode,
+            "--batch-size-qa",
+            str(self.batch_size_qa),
+            "--batch-size-open",
+            str(self.batch_size_open),
+            "--out-dir",
+            str(out_dir),
+        ]
+        if self.open_prompt_mode:
+            cmd.extend(["--open-prompt-mode", self.open_prompt_mode])
+        if self.temperature is not None:
+            cmd.extend(["--temperature", str(self.temperature)])
+        if self.alg_temp is not None:
+            cmd.extend(["--alg-temp", str(self.alg_temp)])
+        if self.eos_suppress_frac > 0.0:
+            cmd.extend(["--eos-suppress-frac", str(self.eos_suppress_frac)])
+        if self.run_lem:
+            cmd.append("--run-lem")
+        if self.max_items is not None:
+            cmd.extend(["--max-items", str(self.max_items)])
+        return cmd
+
+
+SUITES: dict[str, list[BenchTask]] = {
+    "smoke": [
+        BenchTask(
+            name="smoke_dream_inst",
+            model="Dream-org/Dream-v0-Instruct-7B",
+            arch="dream",
+            datasets="coverageqa,infinity_chat100",
+            split="smoke10",
+            open_prompt_mode="chat_template",
+            max_items=2,
+        ),
+        BenchTask(
+            name="smoke_llada_inst",
+            model="GSAI-ML/LLaDA-8B-Instruct",
+            arch="llada",
+            datasets="coverageqa,infinity_chat100",
+            split="smoke10",
+            open_prompt_mode="chat_template",
+            max_items=2,
+        ),
+    ],
+    "acc1_dream_qwen": [
+        BenchTask(
+            name="dream_base_entropy",
+            model="Dream-org/Dream-v0-Base-7B",
+            arch="dream",
+            split="pilot",
+            alg="entropy",
+        ),
+        BenchTask(
+            name="dream_inst_entropy",
+            model="Dream-org/Dream-v0-Instruct-7B",
+            arch="dream",
+            split="pilot",
+            alg="entropy",
+            open_prompt_mode="chat_template",
+            run_lem=True,
+        ),
+        BenchTask(
+            name="dream_inst_open_fewshot",
+            model="Dream-org/Dream-v0-Instruct-7B",
+            arch="dream",
+            datasets="infinity_chat100",
+            split="pilot",
+            alg="entropy",
+            open_prompt_mode="unified_fewshot",
+        ),
+        BenchTask(
+            name="fm4_dream_inst_origin",
+            model="Dream-org/Dream-v0-Instruct-7B",
+            arch="dream",
+            split="fm4_30",
+            alg="origin",
+            open_prompt_mode="chat_template",
+        ),
+        BenchTask(
+            name="fm4_dream_inst_maskgit_plus",
+            model="Dream-org/Dream-v0-Instruct-7B",
+            arch="dream",
+            split="fm4_30",
+            alg="maskgit_plus",
+            open_prompt_mode="chat_template",
+        ),
+        BenchTask(
+            name="fm4_dream_inst_topk_margin",
+            model="Dream-org/Dream-v0-Instruct-7B",
+            arch="dream",
+            split="fm4_30",
+            alg="topk_margin",
+            open_prompt_mode="chat_template",
+        ),
+        BenchTask(
+            name="fm4_dream_inst_semi_ar_b32",
+            model="Dream-org/Dream-v0-Instruct-7B",
+            arch="dream",
+            split="fm4_30",
+            alg="semi_ar_b32",
+            open_prompt_mode="chat_template",
+        ),
+        BenchTask(
+            name="probe1_dream_maskgit_eos35",
+            model="Dream-org/Dream-v0-Instruct-7B",
+            arch="dream",
+            datasets="coverageqa,infinity_chat100",
+            split="fm4_30",
+            alg="maskgit_plus",
+            eos_suppress_frac=0.35,
+            open_prompt_mode="chat_template",
+        ),
+        BenchTask(
+            name="qwen_base_ar",
+            model="Qwen/Qwen2.5-7B",
+            arch="ar",
+            split="pilot",
+        ),
+        BenchTask(
+            name="qwen_inst_ar",
+            model="Qwen/Qwen2.5-7B-Instruct",
+            arch="ar",
+            split="pilot",
+            temperature=0.6,
+            open_prompt_mode="chat_template",
+        ),
+        BenchTask(
+            name="qwen_inst_ar_t08",
+            model="Qwen/Qwen2.5-7B-Instruct",
+            arch="ar",
+            split="pilot",
+            temperature=0.8,
+            open_prompt_mode="chat_template",
+        ),
+        BenchTask(
+            name="qwen_inst_ar_t10",
+            model="Qwen/Qwen2.5-7B-Instruct",
+            arch="ar",
+            split="pilot",
+            temperature=1.0,
+            open_prompt_mode="chat_template",
+        ),
+        BenchTask(
+            name="qwen_inst_open_fewshot",
+            model="Qwen/Qwen2.5-7B-Instruct",
+            arch="ar",
+            datasets="infinity_chat100",
+            split="pilot",
+            temperature=0.6,
+            open_prompt_mode="unified_fewshot",
+        ),
+        # Run LAST so upstream Dream multinomial behavior under bf16 never blocks prior runs.
+        BenchTask(
+            name="probe3_dream_entropy_algtemp10",
+            model="Dream-org/Dream-v0-Instruct-7B",
+            arch="dream",
+            datasets="coverageqa,infinity_chat100",
+            split="fm4_30",
+            alg="entropy",
+            alg_temp=1.0,
+            open_prompt_mode="chat_template",
+            isolate_errors=True,
+        ),
+    ],
+    "acc2_llada_llama": [
+        BenchTask(
+            name="llada_base_entropy",
+            model="GSAI-ML/LLaDA-8B-Base",
+            arch="llada",
+            split="pilot",
+            alg="entropy",
+        ),
+        BenchTask(
+            name="llada_inst_entropy",
+            model="GSAI-ML/LLaDA-8B-Instruct",
+            arch="llada",
+            split="pilot",
+            alg="entropy",
+            open_prompt_mode="chat_template",
+            run_lem=True,
+        ),
+        BenchTask(
+            name="llada_inst_semi_ar",
+            model="GSAI-ML/LLaDA-8B-Instruct",
+            arch="llada",
+            split="pilot",
+            alg="semi_ar_b32",
+            open_prompt_mode="chat_template",
+            run_lem=True,
+        ),
+        BenchTask(
+            name="llada_inst_open_fewshot",
+            model="GSAI-ML/LLaDA-8B-Instruct",
+            arch="llada",
+            datasets="infinity_chat100",
+            split="pilot",
+            alg="entropy",
+            open_prompt_mode="unified_fewshot",
+        ),
+        BenchTask(
+            name="fm4_llada_inst_origin",
+            model="GSAI-ML/LLaDA-8B-Instruct",
+            arch="llada",
+            split="fm4_30",
+            alg="origin",
+            open_prompt_mode="chat_template",
+        ),
+        BenchTask(
+            name="fm4_llada_inst_maskgit_plus",
+            model="GSAI-ML/LLaDA-8B-Instruct",
+            arch="llada",
+            split="fm4_30",
+            alg="maskgit_plus",
+            open_prompt_mode="chat_template",
+        ),
+        BenchTask(
+            name="fm4_llada_inst_topk_margin",
+            model="GSAI-ML/LLaDA-8B-Instruct",
+            arch="llada",
+            split="fm4_30",
+            alg="topk_margin",
+            open_prompt_mode="chat_template",
+        ),
+        BenchTask(
+            name="probe1_llada_entropy_eos35",
+            model="GSAI-ML/LLaDA-8B-Instruct",
+            arch="llada",
+            datasets="coverageqa,infinity_chat100",
+            split="fm4_30",
+            alg="entropy",
+            eos_suppress_frac=0.35,
+            open_prompt_mode="chat_template",
+        ),
+        BenchTask(
+            name="probe3_llada_entropy_algtemp10",
+            model="GSAI-ML/LLaDA-8B-Instruct",
+            arch="llada",
+            datasets="coverageqa,infinity_chat100",
+            split="fm4_30",
+            alg="entropy",
+            alg_temp=1.0,
+            open_prompt_mode="chat_template",
+        ),
+        BenchTask(
+            name="llama_base_ar",
+            model="meta-llama/Meta-Llama-3.1-8B",
+            arch="ar",
+            split="pilot",
+        ),
+        BenchTask(
+            name="llama_inst_ar",
+            model="meta-llama/Meta-Llama-3.1-8B-Instruct",
+            arch="ar",
+            split="pilot",
+            temperature=0.6,
+            open_prompt_mode="chat_template",
+        ),
+        BenchTask(
+            name="llama_inst_ar_t08",
+            model="meta-llama/Meta-Llama-3.1-8B-Instruct",
+            arch="ar",
+            split="pilot",
+            temperature=0.8,
+            open_prompt_mode="chat_template",
+        ),
+        BenchTask(
+            name="llama_inst_ar_t10",
+            model="meta-llama/Meta-Llama-3.1-8B-Instruct",
+            arch="ar",
+            split="pilot",
+            temperature=1.0,
+            open_prompt_mode="chat_template",
+        ),
+        BenchTask(
+            name="llama_inst_open_fewshot",
+            model="meta-llama/Meta-Llama-3.1-8B-Instruct",
+            arch="ar",
+            datasets="infinity_chat100",
+            split="pilot",
+            temperature=0.6,
+            open_prompt_mode="unified_fewshot",
+        ),
+    ],
+    "acc3_fm3_popqa_full": [
+        BenchTask(
+            name="dream_inst_popqa_full_s64",
+            model="Dream-org/Dream-v0-Instruct-7B",
+            arch="dream",
+            datasets="popqa_stratified",
+            split="full",
+            steps=64,
+            alg="entropy",
+            run_lem=True,
+        ),
+        BenchTask(
+            name="dream_inst_popqa_full_s32",
+            model="Dream-org/Dream-v0-Instruct-7B",
+            arch="dream",
+            datasets="popqa_stratified",
+            split="full",
+            steps=32,
+            alg="entropy",
+            run_lem=True,
+        ),
+        BenchTask(
+            name="dream_inst_popqa_full_s16",
+            model="Dream-org/Dream-v0-Instruct-7B",
+            arch="dream",
+            datasets="popqa_stratified",
+            split="full",
+            steps=16,
+            alg="entropy",
+            run_lem=True,
+        ),
+        BenchTask(
+            name="llada_inst_popqa_full_s64",
+            model="GSAI-ML/LLaDA-8B-Instruct",
+            arch="llada",
+            datasets="popqa_stratified",
+            split="full",
+            steps=64,
+            alg="entropy",
+            run_lem=True,
+        ),
+        BenchTask(
+            name="llada_inst_popqa_full_s32",
+            model="GSAI-ML/LLaDA-8B-Instruct",
+            arch="llada",
+            datasets="popqa_stratified",
+            split="full",
+            steps=32,
+            alg="entropy",
+            run_lem=True,
+        ),
+        BenchTask(
+            name="llada_inst_popqa_full_s16",
+            model="GSAI-ML/LLaDA-8B-Instruct",
+            arch="llada",
+            datasets="popqa_stratified",
+            split="full",
+            steps=16,
+            alg="entropy",
+            run_lem=True,
+        ),
+        BenchTask(
+            name="probe4_llada_semi_ar_popqa_s16",
+            model="GSAI-ML/LLaDA-8B-Instruct",
+            arch="llada",
+            datasets="popqa_stratified",
+            split="pilot",
+            steps=16,
+            alg="semi_ar_b32",
+            run_lem=True,
+        ),
+    ],
+}
+
+
+def select_suite_tasks(suite: str, task_filter: str = "") -> list[BenchTask]:
+    """Resolve tasks for a named suite with optional comma-separated name filter."""
+    if suite not in SUITES:
+        raise ValueError(f"Unknown suite '{suite}'. Valid suites: {sorted(SUITES)}")
+    tasks = list(SUITES[suite])
+    if task_filter.strip():
+        wanted = {t.strip() for t in task_filter.split(",") if t.strip()}
+        known = {t.name for t in tasks}
+        unknown = wanted - known
+        if unknown:
+            raise ValueError(f"Unknown tasks for suite '{suite}': {sorted(unknown)}")
+        tasks = [t for t in tasks if t.name in wanted]
+    return tasks
+
+
+@app.function(
+    image=image,
+    gpu=MODAL_GPU,
+    cpu=4,
+    memory=32768,
+    timeout=8 * 60 * 60,
+    retries=0,
+    volumes={str(CACHE_MOUNT): VOLUME},
+    secrets=SECRETS,
+)
+def run_suite_remote(
+    suite: str,
+    task_filter: str = "",
+    out_subdir: str = "",
+) -> dict[str, Any]:
+    """Execute all tasks in a suite sequentially in subprocesses with per-run Volume commit."""
+    import torch
+
+    if not torch.cuda.is_available():
+        raise RuntimeError("CUDA GPU unavailable inside Modal container")
+
+    suite_dir = (
+        CACHE_MOUNT / "results" / out_subdir
+        if out_subdir
+        else RESULTS_REMOTE_ROOT / suite
+    )
+    suite_dir.mkdir(parents=True, exist_ok=True)
+    tasks = select_suite_tasks(suite, task_filter=task_filter)
+
+    gpu_name = torch.cuda.get_device_name(0)
+    print(
+        json.dumps(
+            {
+                "event": "suite_start",
+                "suite": suite,
+                "gpu": gpu_name,
+                "n_tasks": len(tasks),
+                "out_dir": str(suite_dir),
+            }
+        ),
+        flush=True,
+    )
+
+    records: list[dict[str, Any]] = []
+    os.chdir(REMOTE_ROOT)
+
+    for idx, task in enumerate(tasks, 1):
+        out_dir = suite_dir / task.name
+        cmd = task.to_cmd(out_dir)
+        t0 = time.perf_counter()
+        print(
+            json.dumps(
+                {
+                    "event": "task_start",
+                    "index": f"{idx}/{len(tasks)}",
+                    "task": task.name,
+                    "model": task.model,
+                    "split": task.split,
+                    "alg": task.alg,
+                }
+            ),
+            flush=True,
+        )
+        proc = subprocess.run(cmd, cwd=REMOTE_ROOT)
+        wall_sec = round(time.perf_counter() - t0, 2)
+        VOLUME.commit()
+
+        meta_file = out_dir / "run_meta.json"
+        meta = json.loads(meta_file.read_text(encoding="utf-8")) if meta_file.exists() else {}
+        rec = {
+            "task": task.name,
+            "returncode": proc.returncode,
+            "wall_sec": wall_sec,
+            "peak_vram_gb": meta.get("peak_vram_gb"),
+            "processed_in_last_invocation": meta.get("processed_in_last_invocation"),
+            "out_dir": str(out_dir),
+        }
+        records.append(rec)
+        print(json.dumps({"event": "task_done", **rec}), flush=True)
+
+        if proc.returncode != 0 and not task.isolate_errors:
+            status_path = suite_dir / "modal_suite_status.json"
+            status_path.write_text(json.dumps({"suite": suite, "gpu": gpu_name, "records": records}, indent=2))
+            VOLUME.commit()
+            raise RuntimeError(f"Task {task.name} failed with returncode={proc.returncode}")
+
+    status_path = suite_dir / "modal_suite_status.json"
+    summary = {"suite": suite, "gpu": gpu_name, "records": records}
+    status_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    VOLUME.commit()
+    return summary
+
+
+@app.function(
+    image=image,
+    gpu=MODAL_GPU,
+    cpu=4,
+    memory=32768,
+    timeout=4 * 60 * 60,
+    retries=0,
+    volumes={str(CACHE_MOUNT): VOLUME},
+    secrets=SECRETS,
+)
+def run_eval_remote(
+    results_relpath: str = "results/phase_a_bf16_all",
+    out_json_name: str = "phase_a_bf16_eval.json",
+    compute_ppl: bool = True,
+) -> dict[str, Any]:
+    """Run evaluate_run.py + analyze_phase_a.py over all synced BF16 runs on Volume."""
+    os.chdir(REMOTE_ROOT)
+    VOLUME.reload()
+    base_dir = CACHE_MOUNT / results_relpath
+    run_dirs = sorted(
+        p for p in base_dir.iterdir() if p.is_dir() and (p / "predictions.jsonl").exists()
+    )
+    if not run_dirs:
+        raise RuntimeError(f"No completed run directories found under {base_dir}")
+
+    out_json = base_dir / out_json_name
+    plot_dir = base_dir / "plots"
+    eval_cmd = [
+        sys.executable,
+        "-u",
+        str(REMOTE_ROOT / "scripts/evaluate_run.py"),
+        "--protocol",
+        str(REMOTE_ROOT / "configs/r6_protocol.yaml"),
+        "--run-dirs",
+        *[str(p) for p in run_dirs],
+        "--precision",
+        "bf16",
+        "--out-json",
+        str(out_json),
+        "--plot-dir",
+        str(plot_dir),
+    ]
+    if compute_ppl:
+        eval_cmd.extend(["--compute-ppl", "--ppl-model", "mistralai/Mistral-7B-v0.3"])
+
+    print(json.dumps({"event": "eval_start", "n_runs": len(run_dirs), "base_dir": str(base_dir)}), flush=True)
+    subprocess.run(eval_cmd, cwd=REMOTE_ROOT, check=True)
+
+    analyze_cmd = [
+        sys.executable,
+        "-u",
+        str(REMOTE_ROOT / "scripts/analyze_phase_a.py"),
+        "--eval-json",
+        str(out_json),
+        "--out-dir",
+        str(base_dir),
+        "--run-dirs",
+        *[str(p) for p in run_dirs],
+    ]
+    subprocess.run(analyze_cmd, cwd=REMOTE_ROOT, check=True)
+    VOLUME.commit()
+    return {"n_runs": len(run_dirs), "out_json": str(out_json), "base_dir": str(base_dir)}
+
+
+@app.local_entrypoint()
+def main(
+    mode: str = "bench",
+    suite: str = "smoke",
+    tasks: str = "",
+    out_subdir: str = "",
+    eval_relpath: str = "results/phase_a_bf16_all",
+    out_json_name: str = "phase_a_bf16_eval.json",
+    compute_ppl: bool = True,
+    spawn: bool = False,
+) -> None:
+    if mode == "bench":
+        if spawn:
+            fc = run_suite_remote.spawn(suite=suite, task_filter=tasks, out_subdir=out_subdir)
+            print(json.dumps({"spawned": True, "mode": mode, "suite": suite, "object_id": fc.object_id}, indent=2))
+            return
+        res = run_suite_remote.remote(suite=suite, task_filter=tasks, out_subdir=out_subdir)
+    elif mode == "eval":
+        if spawn:
+            fc = run_eval_remote.spawn(
+                results_relpath=eval_relpath,
+                out_json_name=out_json_name,
+                compute_ppl=compute_ppl,
+            )
+            print(json.dumps({"spawned": True, "mode": mode, "object_id": fc.object_id}, indent=2))
+            return
+        res = run_eval_remote.remote(
+            results_relpath=eval_relpath,
+            out_json_name=out_json_name,
+            compute_ppl=compute_ppl,
+        )
+    else:
+        raise ValueError(f"Unknown mode '{mode}'. Use 'bench' or 'eval'.")
+    print(json.dumps(res, indent=2))
