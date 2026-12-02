@@ -10,7 +10,11 @@ import torch.nn.functional as F
 from transformers import AutoModel, AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 
 from src.data_utils import get_hardware_profile
-from src.llada_sampler import _top_p_logits
+from src.llada_sampler import (
+    _top_p_logits,
+    compute_normalized_selection_entropy,
+    compute_step_alg_temp,
+)
 from src.trajectory_logger import DreamTrajectoryLogger
 
 
@@ -79,10 +83,12 @@ def generate_dream_batch(
     temperature: float,
     top_p: float,
     alg_temp: float = 0.0,
+    alg_temp_schedule: str = "constant",
     eps: float = 1e-3,
     seed: int = 42,
     stop_token_ids: tuple[int, ...] = (151643, 151645),
     eos_suppress_frac: float = 0.0,
+    log_sel_entropy: bool = False,
 ) -> dict[str, Any]:
     """Run Dream diffusion_generate on a left-padded batch with online trajectory logging."""
     torch.manual_seed(seed)
@@ -103,8 +109,8 @@ def generate_dream_batch(
         eos_suppress_frac=eos_suppress_frac,
     )
 
-    if alg == "explicit_ltr":
-        return _generate_dream_explicit_ltr_batch(
+    if alg in ("explicit_ltr", "tpp", "egi") or alg_temp_schedule != "constant" or log_sel_entropy:
+        return _generate_dream_custom_batch(
             model=model,
             tokenizer=tokenizer,
             input_ids=input_ids,
@@ -112,8 +118,11 @@ def generate_dream_batch(
             logger=logger,
             max_new_tokens=max_new_tokens,
             steps=steps,
+            alg=alg,
             temperature=temperature,
             top_p=top_p,
+            alg_temp=alg_temp,
+            alg_temp_schedule=alg_temp_schedule,
             eps=eps,
         )
 
@@ -149,7 +158,7 @@ def generate_dream_batch(
 
 
 @torch.no_grad()
-def _generate_dream_explicit_ltr_batch(
+def _generate_dream_custom_batch(
     model: Any,
     tokenizer: Any,
     input_ids: torch.Tensor,
@@ -157,11 +166,14 @@ def _generate_dream_explicit_ltr_batch(
     logger: DreamTrajectoryLogger,
     max_new_tokens: int,
     steps: int,
+    alg: str,
     temperature: float,
     top_p: float,
+    alg_temp: float = 0.0,
+    alg_temp_schedule: str = "constant",
     eps: float = 1e-3,
 ) -> dict[str, Any]:
-    """Deterministic left-to-right parallel Dream baseline matching Dream's exact step schedule."""
+    """Unified custom Dream reverse-diffusion loop for TPP, EGI, explicit_ltr, and noise schedules."""
     prompt_len = input_ids.shape[1]
     mask_token_id = model.config.mask_token_id
     x = F.pad(input_ids, (0, max_new_tokens), value=mask_token_id)
@@ -181,6 +193,8 @@ def _generate_dream_explicit_ltr_batch(
     timesteps = torch.linspace(1.0, eps, steps + 1, device=x.device)
     x = logger.tokens_hook(None, x, None)
     bsz = x.shape[0]
+    step_sel_entropy_list: list[torch.Tensor] = []
+    egi_initialized = False
 
     for i in range(steps):
         mask_index = x == mask_token_id
@@ -194,37 +208,93 @@ def _generate_dream_explicit_ltr_batch(
         num_mask_token = mask_index.sum() / bsz
         n_transfer = int(num_mask_token * (1.0 - s / t)) if i < steps - 1 else int(num_mask_token)
 
-        if n_transfer > 0:
-            gen_logits = logits[:, prompt_len:, :].float()
-            if temperature > 0.0:
-                scaled = gen_logits / temperature
-                if top_p is not None and top_p < 1.0:
-                    scaled = _top_p_logits(scaled, top_p)
-                probs = F.softmax(scaled, dim=-1)
-                x0 = torch.distributions.Categorical(probs=probs).sample()
-            else:
-                x0 = torch.argmax(gen_logits, dim=-1)
+        gen_logits = logits[:, prompt_len:, :].float()
+        if temperature > 0.0:
+            scaled = gen_logits / temperature
+            if top_p is not None and top_p < 1.0:
+                scaled = _top_p_logits(scaled, top_p)
+            sample_probs = F.softmax(scaled, dim=-1)
+            x0 = torch.distributions.Categorical(probs=sample_probs).sample()
+        else:
+            sample_probs = F.softmax(gen_logits, dim=-1)
+            x0 = torch.argmax(sample_probs, dim=-1)
 
-            gen_mask = mask_index[:, prompt_len:]
-            pos_score = -torch.arange(max_new_tokens, device=x.device, dtype=torch.float32)
-            pos_scores = pos_score.unsqueeze(0).expand(bsz, max_new_tokens).masked_fill(~gen_mask, float("-inf"))
-            k_eff = min(n_transfer, int(gen_mask.sum(dim=-1).min().item()))
-            if k_eff > 0:
-                _, sel = torch.topk(pos_scores, k=k_eff, dim=-1)
-                row_idx = torch.arange(bsz, device=x.device).unsqueeze(1).expand_as(sel)
-                x[:, prompt_len:][row_idx, sel] = x0[row_idx, sel]
+        gen_mask = mask_index[:, prompt_len:]
+        use_egi_init = (alg == "egi") and (not egi_initialized)
+        if alg == "explicit_ltr":
+            pos_scores = -torch.arange(max_new_tokens, device=x.device, dtype=torch.float32).unsqueeze(0).expand(bsz, max_new_tokens)
+        elif alg == "origin":
+            pos_scores = torch.rand((bsz, max_new_tokens), device=x.device, dtype=torch.float32)
+        elif alg == "tpp":
+            pos_scores = sample_probs.max(dim=-1).values
+        elif alg == "egi":
+            if use_egi_init:
+                xlogy_vals = torch.special.xlogy(sample_probs, sample_probs)
+                pos_scores = -(xlogy_vals).sum(dim=-1)
+            else:
+                pos_scores = sample_probs.max(dim=-1).values
+        elif alg == "entropy":
+            pos_scores = torch.special.xlogy(sample_probs, sample_probs).sum(dim=-1)
+        elif alg == "maskgit_plus":
+            pos_scores = torch.gather(sample_probs, -1, x0.unsqueeze(-1)).squeeze(-1)
+        elif alg == "topk_margin":
+            top2, _ = torch.topk(sample_probs, k=min(2, sample_probs.shape[-1]), dim=-1)
+            pos_scores = top2[..., 0] - top2[..., 1] if top2.shape[-1] > 1 else top2[..., 0]
+        else:
+            raise ValueError(f"Unknown Dream custom alg: {alg}")
+
+        cur_alg_temp = compute_step_alg_temp(alg_temp, alg_temp_schedule, i, steps)
+        is_stochastic = cur_alg_temp > 0.0 and alg not in ("origin", "explicit_ltr") and (not use_egi_init)
+
+        sel_ent_row = torch.zeros((bsz,), dtype=torch.float32)
+        masked_scores = pos_scores.masked_fill(~gen_mask, float("-inf"))
+        transfer = torch.zeros_like(gen_mask, dtype=torch.bool)
+        for r in range(bsz):
+            n_masked_r = int(gen_mask[r].sum().item())
+            k_tok = min(n_transfer, n_masked_r)
+            sel_ent_row[r] = compute_normalized_selection_entropy(
+                pos_scores[r],
+                gen_mask[r],
+                cur_alg_temp=cur_alg_temp if is_stochastic else 0.0,
+                is_origin=(alg == "origin"),
+            )
+            if k_tok > 0:
+                if k_tok >= n_masked_r:
+                    sel = torch.where(gen_mask[r])[0]
+                elif is_stochastic:
+                    m_vals = pos_scores[r][gen_mask[r]].float()
+                    m_idx = torch.where(gen_mask[r])[0]
+                    probs_pos = F.softmax(m_vals / cur_alg_temp, dim=-1).clamp_min(1e-12)
+                    probs_pos = probs_pos / probs_pos.sum()
+                    picked = torch.multinomial(probs_pos, num_samples=k_tok, replacement=False)
+                    sel = m_idx[picked]
+                else:
+                    _, sel = torch.topk(masked_scores[r], k=k_tok)
+                transfer[r, sel] = True
+
+        step_sel_entropy_list.append(sel_ent_row)
+        if torch.any(transfer):
+            x[:, prompt_len:][transfer] = x0[transfer]
+            if use_egi_init:
+                egi_initialized = True
 
         x = logger.tokens_hook(i, x, logits)
 
     gen_ids = x[:, prompt_len:].detach().cpu()
     texts = [tokenizer.decode(row.tolist(), skip_special_tokens=False) for row in gen_ids]
     traj = logger.summary()
+    sel_ent_tensor = (
+        torch.stack(step_sel_entropy_list, dim=1)
+        if step_sel_entropy_list
+        else torch.empty((bsz, 0), dtype=torch.float32)
+    )
     return {
         "sequences": x.detach().cpu(),
         "gen_ids": gen_ids,
         "texts": texts,
         "prompt_len": prompt_len,
         "step_mask_entropy": traj["step_mask_entropy"],
+        "step_sel_entropy": sel_ent_tensor,
         "unmask_steps": traj["unmask_steps"],
         "unmask_probs": traj["unmask_probs"],
     }

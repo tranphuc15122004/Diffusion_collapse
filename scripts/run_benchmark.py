@@ -30,6 +30,7 @@ from src.data_utils import (
     resolve_model_spec,
     strip_generation_text,
 )
+from src.daedal_sampler import generate_daedal_batch
 from src.llada_sampler import generate_llada_batch
 from src.metrics.knowledge import match_popqa
 from src.metrics.trajectory import (
@@ -105,12 +106,20 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--split", choices=["smoke10", "fm4_30", "pilot", "full"], default="pilot")
     parser.add_argument("--k", type=int, default=8)
     parser.add_argument("--steps", type=int, default=0, help="Denoising steps; 0 = auto match dataset max_new_tokens")
+    parser.add_argument("--steps-ratio", type=float, default=None, help="Optional fraction of max_new_tokens when --steps == 0")
     parser.add_argument("--max-new-tokens", type=int, default=None, help="Override dataset max_new_tokens (e.g. L sensitivity probe)")
     parser.add_argument("--alg", default="entropy")
     parser.add_argument("--block-length", type=int, default=None, help="Block length for Semi-AR decoding (default 32)")
     parser.add_argument("--temperature", type=float, default=None, help="Override decoding temperature")
     parser.add_argument("--alg-temp", type=float, default=None, help="Override position-selection Gumbel temperature")
+    parser.add_argument(
+        "--alg-temp-schedule",
+        choices=["constant", "high_to_low", "low_to_high", "first_step"],
+        default="constant",
+        help="Position-selection noise schedule across denoising steps",
+    )
     parser.add_argument("--eos-suppress-frac", type=float, default=0.0, help="Fraction of early steps [0..1] suppressing EOS logits")
+    parser.add_argument("--log-sel-entropy", action="store_true", help="Use unified custom Dream loop to log normalized selection entropy")
     parser.add_argument("--precision", choices=["nf4", "bf16"], default=None, help="Quantization/dtype profile")
     parser.add_argument("--prompt-mode", choices=["unified_fewshot", "chat_template"], default="unified_fewshot")
     parser.add_argument("--open-prompt-mode", choices=["unified_fewshot", "chat_template"], default=None)
@@ -188,12 +197,18 @@ def main() -> None:
 
     t_run0 = time.perf_counter()
     processed_now = 0
+    nfe_records: list[int] = []
 
     with open(pred_path, "a", encoding="utf-8") as fout:
         for idx, item in enumerate(pending):
             ds_name = item["dataset"]
             max_new = int(args.max_new_tokens) if args.max_new_tokens is not None else int(proto["datasets"][ds_name]["max_new_tokens"])
-            cur_steps = max_new if args.steps <= 0 else args.steps
+            if args.steps > 0:
+                cur_steps = args.steps
+            elif args.steps_ratio is not None:
+                cur_steps = max(1, int(round(max_new * float(args.steps_ratio))))
+            else:
+                cur_steps = max_new
             bsz = batch_size_open if ds_name == "infinity_chat100" else batch_size_qa
             pmode = (args.open_prompt_mode or args.prompt_mode) if ds_name == "infinity_chat100" else args.prompt_mode
             prompt = format_prompt(item, proto, mode=pmode, tokenizer=tok)
@@ -204,6 +219,7 @@ def main() -> None:
             ustep_chunks: list[np.ndarray] = []
             uprob_chunks: list[np.ndarray] = []
             ent_chunks: list[np.ndarray] = []
+            sel_ent_chunks: list[np.ndarray] = []
             lem_records: list[dict[str, Any]] = []
 
             rem = args.k
@@ -212,7 +228,20 @@ def main() -> None:
                 cur_n = min(bsz, rem)
                 seed = compute_item_seed(base_seed, item["id"], chunk_idx)
                 prompts_batch = [prompt] * cur_n
-                if args.arch == "dream":
+                if is_diff and args.alg == "daedal":
+                    out = generate_daedal_batch(
+                        model=model,
+                        tokenizer=tok,
+                        prompts=prompts_batch,
+                        arch=args.arch,
+                        max_new_tokens=max_new,
+                        temperature=temp,
+                        block_length=args.block_length or 32,
+                        mask_token_id=mask_tok_id,
+                        stop_token_ids=stop_ids,
+                        seed=seed,
+                    )
+                elif args.arch == "dream":
                     if args.alg == "semi_ar_b32":
                         out = generate_dream_semi_ar_batch(
                             model,
@@ -229,6 +258,7 @@ def main() -> None:
                             seed=seed,
                             stop_token_ids=stop_ids,
                             eos_suppress_frac=eos_suppress_frac,
+                            log_sel_entropy=args.log_sel_entropy,
                         )
                     else:
                         out = generate_dream_batch(
@@ -241,10 +271,12 @@ def main() -> None:
                             temperature=temp,
                             top_p=top_p,
                             alg_temp=alg_temp,
+                            alg_temp_schedule=args.alg_temp_schedule,
                             eps=eps,
                             seed=seed,
                             stop_token_ids=stop_ids,
                             eos_suppress_frac=eos_suppress_frac,
+                            log_sel_entropy=args.log_sel_entropy,
                         )
                 elif args.arch == "llada":
                     out = generate_llada_batch(
@@ -258,6 +290,7 @@ def main() -> None:
                         top_p=top_p,
                         block_length=args.block_length or (semi_ar_blk if args.alg == "semi_ar_b32" else None),
                         alg_temp=alg_temp,
+                        alg_temp_schedule=args.alg_temp_schedule,
                         seed=seed,
                         mask_token_id=mask_tok_id,
                         stop_token_ids=stop_ids,
@@ -275,6 +308,7 @@ def main() -> None:
                     )
 
                 if is_diff:
+                    nfe_records.append(int(out.get("nfe", cur_steps)))
                     gen_np = out["gen_ids"].numpy()
                     ustep_np = out["unmask_steps"].numpy()
                     uprob_np = out["unmask_probs"].numpy()
@@ -283,6 +317,8 @@ def main() -> None:
                     ustep_chunks.append(ustep_np)
                     uprob_chunks.append(uprob_np)
                     ent_chunks.append(ent_np)
+                    if "step_sel_entropy" in out:
+                        sel_ent_chunks.append(out["step_sel_entropy"].numpy())
 
                     if args.run_lem and ds_name == "popqa_stratified":
                         p_len = out["prompt_len"]
@@ -328,7 +364,15 @@ def main() -> None:
                 gen_all = np.concatenate(gen_ids_chunks, axis=0)
                 ustep_all = np.concatenate(ustep_chunks, axis=0)
                 uprob_all = np.concatenate(uprob_chunks, axis=0)
-                ent_all = np.concatenate(ent_chunks, axis=0)
+                # Pad step_mask_entropy along step axis if chunks differ (e.g., DAEDAL dynamic NFE)
+                max_t = max((c.shape[1] for c in ent_chunks), default=0)
+                ent_padded = [
+                    np.pad(c, ((0, 0), (0, max_t - c.shape[1])), mode="edge") if (c.shape[1] > 0 and c.shape[1] < max_t)
+                    else (np.zeros((c.shape[0], max_t), dtype=c.dtype) if c.shape[1] < max_t else c)
+                    for c in ent_chunks
+                ]
+                ent_all = np.concatenate(ent_padded, axis=0)
+                eff_steps = int(ent_all.shape[1]) if ent_all.ndim == 2 and ent_all.shape[1] > 0 else cur_steps
                 for r_i in range(args.k):
                     eblr_scores.append(
                         compute_eblr(
@@ -336,18 +380,20 @@ def main() -> None:
                             ustep_all[r_i].tolist(),
                             tok,
                             bp_tokens,
-                            total_steps=cur_steps,
+                            total_steps=eff_steps,
                             early_frac=early_frac,
                             eos_ids=stop_ids,
                         )
                     )
-                np.savez_compressed(
-                    traj_dir / f"{item['id']}.npz",
-                    gen_ids=gen_all.astype(np.int32),
-                    unmask_steps=ustep_all.astype(np.int16),
-                    unmask_probs=uprob_all.astype(np.float16),
-                    step_mask_entropy=ent_all.astype(np.float16),
-                )
+                npz_kwargs: dict[str, Any] = {
+                    "gen_ids": gen_all.astype(np.int32),
+                    "unmask_steps": ustep_all.astype(np.int16),
+                    "unmask_probs": uprob_all.astype(np.float16),
+                    "step_mask_entropy": ent_all.astype(np.float16),
+                }
+                if sel_ent_chunks and all(c.shape[1] == sel_ent_chunks[0].shape[1] for c in sel_ent_chunks):
+                    npz_kwargs["step_sel_entropy"] = np.concatenate(sel_ent_chunks, axis=0).astype(np.float16)
+                np.savez_compressed(traj_dir / f"{item['id']}.npz", **npz_kwargs)
 
             rec_out = {
                 "id": item["id"],
@@ -374,10 +420,13 @@ def main() -> None:
         "precision": precision_used,
         "alg": args.alg if is_diff else "ar",
         "steps": args.steps if is_diff else None,
+        "steps_ratio": args.steps_ratio if is_diff else None,
         "max_new_tokens": args.max_new_tokens,
         "temperature": temp,
         "alg_temp": alg_temp if is_diff else None,
+        "alg_temp_schedule": args.alg_temp_schedule if is_diff else None,
         "eos_suppress_frac": eos_suppress_frac if is_diff else None,
+        "mean_nfe": round(float(np.mean(nfe_records)), 2) if nfe_records else None,
         "block_length": semi_ar_blk if args.alg == "semi_ar_b32" else args.block_length,
         "prompt_mode": args.prompt_mode,
         "open_prompt_mode": args.open_prompt_mode or args.prompt_mode,

@@ -89,66 +89,65 @@ Execute 3 parallel suites reusing Modal volume `diffusion-collapse-bf16` (plus 1
 
 ## 3. Detailed Plan: Phase B — Training-Free Decoding Controller (`1.5 – 2 ngày`, `~$6 – $10`)
 
-**Core Rule:** Do NOT begin Phase B coding until Gate 4 locks the exact `(ON, ON)` empirical benchmark.
+**Core Rule:** Gate 4B is closed (**Scenario A/B — Strong Conditional GO** via `PROBLEM_SCOPE_V3.1.md`). Begin Phase B design strictly against V3.1 metrics at both `T = L` and parallel `T = L/2`.
 
 ### Step B1: Method Design & Experiment Card (`R0`, `~2 giờ`)
-Design a clean, principled **iso-NFE, training-free** decoding controller (`src/phase_aware_sampler.py`, unified for both `Dream-7B` and `LLaDA-8B` in `FP32` sampler arithmetic) grounded directly in Phase A.5's verified mechanisms:
-1. **Adaptive Early-Phase EOS Gating (not a crude hard cliff):** Suppresses EOS only while prefix content is uncommitted (or via smooth schedule $w_{\text{eos}}(t)$ over early fraction $\alpha_{\text{eos}}$), preventing Early EOS Backward Flood & Canvas Length Trap without forcing degenerate padding at the end of short answers.
-2. **Phase-Annealed Position Exploration ($\tau_{\text{alg}}(t)$):** Starts with high stochasticity $\tau_{\text{alg}}(0) = \tau_{\max}$ (e.g. `1.0`–`1.2`) during the early structural commitment phase to break greedy 4-gram repetition loops and unlock latent multi-answer/semantic diversity (`VS_0.5 >= 3.8`, `CovQA >= 0.28`), then **anneals smoothly** ($\tau_{\text{alg}}(t) \to 0$) during the late refinement phase so final surface realization achieves low **`Corpus GeoMean PPL` (`<= 10–12`)** and high `CovQA Precision@8`!
-3. **Optional Iso-NFE Anti-Repetition / Margin Guard (if ablation shows value):** Local n-gram/token-repetition penalty or annealed margin scoring inside the late phase, strictly keeping total forward passes $== T$ (**zero extra NFE**).
+Design a clean, principled **iso-NFE, training-free** decoding controller (`src/phase_aware_sampler.py`, unified for both `Dream-7B` and `LLaDA-8B` in `FP32` sampler arithmetic) grounded directly in Phase A.5+ verified mechanisms (`WS-1` through `WS-3`):
+1. **Prefix-Sufficiency / Commitment-Risk EOS Gating (not a blind fixed-fraction cliff):** Suppresses premature EOS at early uncommitted states (eliminating the `+66.8 pp` prefix EOS spillover observed in `WS-3`) while allowing natural termination once prefix syntax/content stabilizes, breaking `ActLen = 126` saturation on short answers (`infchat_032`, `infchat_035`).
+2. **Multi-Step Early Position Exploration ($\tau_{\text{alg}}(t)$):** `WS-2d` proved `first_step` fails (`Rep4 = 21.3%`) while `high_to_low` ($\widetilde{H}_\pi = 0.660\text{–}0.685$) strictly beats time-reversed `low_to_high` ($\widetilde{H}_\pi = 0.605\text{–}0.610$). Thus start with multi-step early position exploration before smoothly refining late commitments, without forcing repetition.
+3. **Zero-Overhead Local Repetition Guard (if ablation shows residual repeat at `T = L/2`):** Strictly keep total forward passes $== T$ (**zero extra NFE**) across both `T = L` and parallel `T = L/2`.
 
-### Step B2: Locked Baselines & Ablation Matrix (Strict Iso-NFE, `BF16+FP32`)
+### Step B2: Locked Baselines & Ablation Matrix (Strict Iso-NFE, `BF16+FP32`, Tested at BOTH `T=L` and `T=L/2`)
 Every baseline runs on identical prompts, `K=8`, `seed=42`, equal NFE:
-1. **Static dLLM baselines:** `entropy`, `maskgit_plus`, `topk_margin`, `origin`.
-2. **Heuristic block baseline:** `Semi-AR Block (B=32)` (official LLaDA-Instruct standard).
-3. **Causal single-factor & naive combination baselines (from Phase A.5):** `EOS-suppress only (Probe 1)`, `alg_temp=1.0 only (Probe 3)`, and **`Fixed (ON, ON)`** (hardest internal baseline!).
-4. **External 2025–2026 training-free baseline:** `ReMDM-cap` (iterative remasking at equal total NFE budget) and/or confidence-threshold parallel decoding.
-5. **Ablations of our method:** *(a)* w/o EOS gating, *(b)* w/o temperature annealing (fixed $\tau_{\text{alg}}$), *(c)* w/o late-phase refinement / margin switch.
-6. **AR Reference Curve:** `Qwen2.5-7B-Inst` & `Llama-3.1-8B-Inst` (`T ∈ {0.6, 0.8, 1.0}`).
+1. **Static & Order Baselines:** `entropy`, `maskgit_plus`, `tpp`, `egi`, `origin`, and **`Explicit LTR`** (at both `T = L` and `T = L/2`).
+2. **Heuristic & External 2025–2026 Training-Free Baselines:** `Semi-AR Block (B=32)`, **`DAEDAL`** (ICLR 2026), `ReMDM-cap` (and/or Survival-Guided EOS control if clean port is verified).
+3. **Causal Ablations from Phase A.5+:** `Fixed (ON, ON)`, `High-to-Low + eos35`, plus ablations of each controller component.
+4. **AR Reference Curve:** `Qwen2.5-7B-Inst` & `Llama-3.1-8B-Inst` (`T ∈ {0.6, 0.8, 1.0}`).
 
 ### Step B3: R1–R5 Pilot Ladder (`~1 ngày`, `~$6–$10` on Modal A100)
 - **R1–R2 (CPU + local T4):** Unit tests verifying exact iso-NFE (`forward_calls == T`), zero NaNs, finite trajectories, `VRAM <= 12.5 GB` (T4) / `<= 22.5 GB` (A100).
-- **R4 (`fm4_30`, `30q`, `K=8`):** Hyperparameter sensitivity check on `Dream-Inst` & `LLaDA-Inst` (≤ 3–4 principled settings, no test-set overfitting; use `pilot` dev slice and reserve `full` non-pilot questions as unseen held-out test!).
-- **R5 (`pilot 100q`, `K=8`):** Full comparison against all baselines + ablations on BOTH `Dream-Inst` and `LLaDA-Inst`.
-- **Gate B Promotion Criterion:** On BOTH `Dream-Inst` and `LLaDA-Inst`:
-  - `TruncRate < 0.05` AND `4-gram Repeat < 2%` (`Distinct-2 >= 0.60`),
-  - Strictly dominates **`Semi-AR B=32`** on `VS_0.5` (`Δ >= +1.0`, `p_holm < 0.01`) and `CovQA NormRecall@8` at comparable or better `Corpus GeoMean PPL`,
-  - Strictly dominates **naive `(ON, ON)`** on `Corpus GeoMean PPL` (`-15%` to `-30%`) and/or `CovQA Precision@8` without losing `VS_0.5`,
-  - Matches or exceeds `AR T=1.0` on `VS_0.5` while preserving competitive `Corpus GeoMean PPL`.
+- **R4 (`fm4_30` dev split, `30q`, `K=8`):** Hyperparameter verification on `Dream-Inst` & `LLaDA-Inst` (≤ 3–4 principled settings, zero overfitting; `fm4_30` is locked as dev/diagnostic data while `non-fm4_30` questions in `445q` remain unseen held-out test!).
+- **R5 (`pilot 100q`, `K=8`, `T=L` and `T=L/2`):** Full comparison against all baselines + ablations on BOTH `Dream-Inst` and `LLaDA-Inst`.
+- **Gate B Promotion Criterion (V3.1):** On BOTH `Dream-Inst` and `LLaDA-Inst` at strict **iso-NFE**:
+  - `TruncRate < 0.05`, `SpuriousRefusal <= 0.05`, `4-gram Repeat < 0.02`, **`CleanValid% >= 0.85`** (`Distinct-2 >= 0.60`),
+  - **`ValidPair Diversity (Clean) >= 0.15`** (strictly beating `(ON, ON)` `0.082–0.119`, `DAEDAL` `0.039–0.090`, `EGI` `0.071–0.084`, and `Parallel Explicit LTR` `0.096–0.097`) with common-support `ValidVS m=4` matching/exceeding `AR T=1.0`,
+  - **`CovQA NormRecall@8 >= 0.27`** (Dream) and **`>= 0.32`** (LLaDA),
+  - **`Prompt-Macro GeoPPL`** reported as a **diagnostic fluency guardrail** (no hard target ceiling/reduction against loop-deflated `(ON, ON)`!).
 
 ---
 
 ## 4. Detailed Plan: Phase C — Full `445q` `BF16+FP32` Sweep & Dual-Annotator Human Audit (`1 ngày`)
 
 ### Step C1: Consolidated Full `445q` `BF16+FP32` Sweep on 3 Modal Accounts (`~4 – 6 giờ` wall-clock, `~$30 – $45`)
-Run **once** with Stage 0 seed-invariant `BF16+FP32` code across all `445` frozen questions (`CoverageQA 145` + `in_105_core`, `PopQA 200`, `INFINITY-CHAT100 100`, `K=8`):
-- **Account 1 (`tdphuc-work`, `~4–5h`, `~$11–$13`):** `Dream-7B` Base/Inst (`entropy`, `origin`, `maskgit+`, `semi_ar_b32`, `(ON, ON)`, **Our Method**) + `Qwen2.5-7B` Base/Inst (`T=0.6, 0.8, 1.0`, `open_fewshot`).
-- **Account 2 (`no1ceboy`, `~5–6h`, `~$13–$15`):** `LLaDA-8B` Base/Inst (`entropy`, `origin`, `maskgit+`, `semi_ar_b32`, `(ON, ON)`, **Our Method**) + `Llama-3.1-8B` Base/Inst (`T=0.6, 0.8, 1.0`, `open_fewshot`).
-- **Account 3 (`phuclk30`, `~3–4h`, `~$8–$10`):** External baseline (`ReMDM-cap`), Method Ablations (`100q` `InfChat` + `145q` `CovQA`), and Unified `evaluate_run.py --compute-ppl --precision bf16` (`Mistral-7B-v0.3` + `BAAI/bge-m3`).
-- *(Note: Every single account remains safely inside its `$30` monthly free credit ceiling — total `Billed Cost = $0.00`!)*
+Run **once** with seed-invariant `BF16+FP32` code across all `445` frozen questions (`CoverageQA 145` + `in_105_core`, `PopQA 200`, `INFINITY-CHAT100 100`, `K=8`), and **explicitly report both Full `445q` AND the unseen held-out `non-fm4_30` split**:
+- **Account 1 (`tdphuc-work`, `~4–5h`, `~$11–$13`):** `Dream-7B` Base/Inst (`entropy`, `origin`, `tpp`, `egi`, `daedal`, `explicit_ltr` at `T=L` & `T=L/2`, `semi_ar_b32`, `(ON, ON)`, **Our Method**) + `Qwen2.5-7B` Base/Inst (`T=0.6, 0.8, 1.0`, `open_fewshot`).
+- **Account 2 (`no1ceboy`, `~5–6h`, `~$13–$15`):** `LLaDA-8B` Base/Inst (`entropy`, `origin`, `tpp`, `egi`, `daedal`, `explicit_ltr` at `T=L` & `T=L/2`, `semi_ar_b32`, `(ON, ON)`, **Our Method**) + `Llama-3.1-8B` Base/Inst (`T=0.6, 0.8, 1.0`, `open_fewshot`).
+- **Account 3 (`phuclk30`, `~3–4h`, `~$8–$10`):** External baseline (`ReMDM-cap`), Method Ablations (`100q` `InfChat` + `145q` `CovQA`), and Unified `evaluate_run.py --compute-ppl --precision bf16` (`Mistral-7B-v0.3` + `BAAI/bge-m3` + `WS-1` `ValidPair` & common-support metrics).
+- *(Note: Every account stays comfortably within its `$30` monthly free credit ceiling — total `Billed Cost = $0.00`!)*
 
-### Step C2: Dual-Annotator Human Audit (`n = 120 – 150` stratified responses, `~4 giờ` human effort)
-Replaces the temporary rule-based Wave A3 check to meet ACL 2027 rigor:
-- Export blinded CSV (`scripts/export_human_audit.py`) sampling `n = 150` responses across `5` regimes (`entropy`, `Semi-AR B=32`, `Probe 1`, `Probe 3 / (ON, ON)`, `Our Method`) × `2` dLLMs on `INFINITY-CHAT100`.
-- Two independent annotators score each blinded response on:
-  1. **Outcome class:** `{Substantive, Truncated Stub, Spurious Refusal, Degenerate Repetition / Junk}`
-  2. **Coherence / Fluency (1–5 Likert)** (validates correlation against `Mistral-7B-v0.3` NLL)
-- Compute **Krippendorff's $\alpha$** (target $\alpha \ge 0.70$) + confusion matrix vs automated `classify_open_outcome` and Spearman correlation vs `Mistral-7B-v0.3` PPL.
+### Step C2: Dual-Annotator Human Audit — Response-Level AND Set-Level (`n = 120 – 150` stratified responses + $K=8$ sets)
+Replaces temporary rule-based checks to meet ACL 2027 rigor on homogenization:
+- Export blinded CSV (`scripts/export_human_audit.py`) sampling `n = 150` individual responses AND matched $K=8$ prompt sets across key regimes (`entropy`, `Semi-AR B=32`, `DAEDAL`, `(ON, ON)`, `Our Method`) × `2` dLLMs on `INFINITY-CHAT100`.
+- Two independent annotators score:
+  1. **Response-Level Outcome Class:** `{Substantive, Truncated Stub, Spurious Refusal, Degenerate Repetition / Junk}`
+  2. **Response-Level Coherence / Fluency (1–5 Likert)** (validates correlation vs `Mistral-7B-v0.3` `Prompt-Macro GeoPPL`)
+  3. **Set-Level Semantic Idea Diversity (1–5 Likert + distinct-idea count across $K=8$ responses):** Verifies whether distinct clusters represent genuinely distinct ideas/perspectives rather than surface paraphrases or repetitive padding.
+- Compute **Krippendorff's $\alpha$** (target $\alpha \ge 0.70$) + confusion matrix vs automated `classify_sample_validity` and Spearman correlation vs `Mistral-7B-v0.3` NLL & `ValidPair Diversity`.
 
 ---
 
 ## 5. Detailed Plan: Phase D — ACL 2027 Paper Drafting & Reproducibility Release (`2 – 3 ngày`)
 
 ### Proposed ACL 2027 Special Theme Paper Outline (8 Pages + Appendix)
-1. **Section 1 — Introduction:** The *Diffusion Homogenization Paradox*: post-trained dLLMs (`Dream-7B`, `LLaDA-8B`) actually homogenize *worse* than AR twins under standard deterministic decoding despite preserving higher latent semantic diversity in their weights.
-2. **Section 2 — Experimental Setup & Neutral Evaluation Protocol:** Twin pairs (`Dream/Qwen2.5`, `LLaDA/Llama-3.1`), `445q` frozen suite (`CoverageQA`, `PopQA-Stratified`, `INFINITY-CHAT100`), neutral `Mistral-7B-v0.3` Corpus GeoMean PPL + `BAAI/bge-m3` `VS_0.5` + Holm-Bonferroni & DiD stats.
-3. **Section 3 — Diagnosing Universal Greedy-Commitment Collapse:**
-   - *3.1 Twin Control & AR Temp Sweep (Main Table 1):* Deterministic dLLMs trail AR; stochastic unmasking unlocks latent diversity exceeding AR `T=1.0`.
-   - *3.2 Early EOS Backward Flood & Decoupled Canvas Length Trap (Figure 1–2).*
-   - *3.3 Failure Transmutation (`2×2` Factorial):* EOS suppression trades truncation for **Secondary 4-gram Repetition Trap**; position stochasticity restores diversity/coverage without repetition but cannot stop EOS flood; `(ON, ON)` interaction analysis.
-   - *3.4 Negative Controls:* Parallel step compression (`PopQA Full 200q`: no Tail collapse under valid `BF16` entropy; brief technical note on `fp16` `entropy` `NaN` pitfall for practitioners!).
-4. **Section 4 — Phase-Aware Training-Free Decoding Controller (Phase B Method):** Formal formulation under strict iso-NFE.
-5. **Section 5 — Main Results, Ablations & Human Validation (Main Tables 2–3, Figure 3–4):** Full `445q` `BF16+FP32` results on `Dream-7B` & `LLaDA-8B`, ablations, external baseline (`ReMDM-cap`), and dual-annotator Krippendorff's $\alpha$ audit.
+1. **Section 1 — Introduction:** *Beyond Premature Termination*: framing Failure Transmutation (*Premature Truncation ↔ Forced-Length Repetition ↔ Valid Diversity Collapse*) within the ACL 2027 Special Theme and positioning directly against 2026 length-control (*Rainbow Padding, DAEDAL, Survival-Guided, LR-DLLM*) and sampler-bias (*Flexibility Trap, LCR/EGI, Who Gets Unmasked?, Sampler Correctness*) works.
+2. **Section 2 — Experimental Setup & Neutral Evaluation Protocol:** Twin pairs (`Dream/Qwen2.5`, `LLaDA/Llama-3.1`), `445q` frozen suite (`fm4_30` dev vs unseen held-out split), `ValidPair Diversity (Clean)`, common-support `ValidVS m=4`, diagnostic `Prompt-Macro GeoPPL` (`Mistral-7B-v0.3`), Holm-Bonferroni & DiD stats.
+3. **Section 3 — Diagnosing Decoding-Induced Homogenization & Failure Transmutation:**
+   - *3.1 H1 vs H2 Disentanglement & Twin Controls (Table 1):* Raw `entropy` truncation (`H1`), persistent `H2` in `Semi-AR B=32` and `(ON, OFF)` vs `(ON, ON)`, and `2×2` factorial anatomy.
+   - *3.2 Why 2026 Fixes Fail Under Distributional Lenses (Table 2):* `TPP`, `EGI`, faithful `DAEDAL`, `Fixed (ON, ON)`, and `Explicit LTR` at `T=L` vs parallel `T=L/2` breakdown.
+   - *3.3 Mechanistic Probes:* Same-position 3-branch EOS intervention (`+66.8 pp` spillover `A - C`, Figure 2) + noise-timing control (`high_to_low` > `low_to_high` >> `first_step` with $\widetilde{H}_\pi$).
+   - *3.4 Negative Controls:* `PopQA Full 200q` (`R-THR ≈ 1.0`, no evidence of substantial asymmetric tail collapse under corrected `BF16` settings) + forensic note on `fp16` `entropy` `NaN`.
+4. **Section 4 — Training-Free Iso-NFE Commitment Controller (Phase B Method):** Formal formulation grounded in Phase A.5+ mechanisms at both `T=L` and `T=L/2`.
+5. **Section 5 — Main Results, Held-Out `445q` Evaluation, Ablations & Set-Level Human Audit.**
 6. **Section 6 — Related Work, Limitations & Ethics Statement.**
 
 ### Reproducibility & Release Checklist (Before Submission)

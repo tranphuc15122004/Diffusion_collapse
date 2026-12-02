@@ -213,10 +213,17 @@ def evaluate_directory(
         if entropy_curves
         else []
     )
-    mean_ent_by_ds = {
-        ds_k: np.mean(np.stack(cs, axis=0), axis=0).tolist()
-        for ds_k, cs in sorted(entropy_curves_by_ds.items())
-    }
+    mean_ent_by_ds: dict[str, list[float]] = {}
+    for ds_k, cs in sorted(entropy_curves_by_ds.items()):
+        non_empty = [c for c in cs if len(c) > 0]
+        if not non_empty:
+            continue
+        if len({len(c) for c in non_empty}) == 1:
+            stacked = np.stack(non_empty, axis=0)
+        else:
+            gx = np.linspace(0.0, 1.0, 32)
+            stacked = np.stack([np.interp(gx, np.linspace(0.0, 1.0, len(c)), c) for c in non_empty], axis=0)
+        mean_ent_by_ds[ds_k] = np.mean(stacked, axis=0).tolist()
     task_summary = {
         cat: {k: bootstrap_ci(vals, n_boot=n_boot) for k, vals in metrics_map.items()}
         for cat, metrics_map in sorted(by_task.items())

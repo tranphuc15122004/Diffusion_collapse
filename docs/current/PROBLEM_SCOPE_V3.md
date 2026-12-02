@@ -1,8 +1,8 @@
 # Diffusion Collapse — Frozen Problem Scope & Paper Blueprint (v3 — Post-Phase A.5 Revalidation)
 
 > **Target Venue:** ACL 2027 Main Conference — Special Theme Track (*Homogenization and Knowledge Collapse in LLMs*)
-> **Status:** **READY FOR GATE 4 SIGN-OFF** (Supersedes [PROBLEM_SCOPE_V2.md](PROBLEM_SCOPE_V2.md); built strictly on verified `Native BF16 + FP32` data in [PHASE_A5_REVALIDATION_REPORT.md](PHASE_A5_REVALIDATION_REPORT.md))
-> **Frozen Protocol:** [configs/r6_protocol.yaml](../../configs/r6_protocol.yaml) (`seed=42`, `445` frozen questions in `data/frozen/`, `Mistral-7B-v0.3` Corpus GeoMean PPL, `BAAI/bge-m3` `VS_0.5`)
+> **Status:** **SUPERSEDED BY [PROBLEM_SCOPE_V3.1.md](PROBLEM_SCOPE_V3.1.md) (Gate 4B Closed — Scenario A/B: Strong Conditional GO)** (Archived V3 blueprint; originally built on [PHASE_A5_REVALIDATION_REPORT.md](PHASE_A5_REVALIDATION_REPORT.md) and superseded after Phase A.5+ in [PHASE_A5_PLUS_REPORT.md](PHASE_A5_PLUS_REPORT.md))
+> **Frozen Protocol:** [configs/r6_protocol.yaml](../configs/r6_protocol.yaml) (`seed=42`, `445` frozen questions in `data/frozen/`, `Mistral-7B-v0.3` Corpus GeoMean PPL, `BAAI/bge-m3` `VS_0.5`)
 
 ---
 
