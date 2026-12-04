@@ -88,6 +88,15 @@ def _extract_run_row(
         "valid_pair_div_clean": _ci("valid_pair_div_clean")["mean"],
         "valid_vs05_clean_m4": m4["mean"],
         "valid_vs05_clean_m4_n": int(m4["n"]),
+        "sym_clean_rate": _ci("sym_clean_rate")["mean"],
+        "valid_pair_frac_sym": _ci("valid_pair_frac_sym")["mean"],
+        "cond_dissim_sym": _ci("cond_dissim_sym")["mean"],
+        "valid_pair_div_sym": _ci("valid_pair_div_sym")["mean"],
+        "valid_vs05_sym_m4": _ci("valid_vs05_sym_m4")["mean"],
+        "valid_vs05_sym_m4_n": int(_ci("valid_vs05_sym_m4")["n"]),
+        "short_output_rate": _ci("short_output_rate")["mean"],
+        "short_actlen_rate": _ci("short_actlen_rate")["mean"],
+        "punct_cutoff_prose_rate": _ci("punct_cutoff_prose_rate")["mean"],
         "prefix_vs05_w32_all": _ci("prefix_vs05_w32_all")["mean"],
         "mean_words": _ci("mean_words")["mean"],
         "mean_rep4": _ci("mean_rep4")["mean"],
@@ -110,8 +119,8 @@ def _fmt(val: float, dec: int = 3) -> str:
 
 
 def _render_table(rows: list[dict[str, Any]], include_h_pi: bool = False) -> list[str]:
-    hdr = "| Run | `Uncond VS` | `Clean%` | `ValidPair` | `ValidVS m=4 (n)` | `Prefix W=32` | `Rep4%` | `ActLen` | `Trunc` | `MacroGeoPPL` | `InfNFE` |"
-    sep = "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |"
+    hdr = "| Run | `Uncond VS` | `SymClean%` | `PairFrac` | `CondDissim` | `SymValidPair` | `SymVS m=4 (n)` | `LegacyValidPair` | `Short<12w` | `ShortAct<16` | `PunctCut` | `Rep4%` | `ActLen` | `MacroGeoPPL` | `InfNFE` |"
+    sep = "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |"
     if include_h_pi:
         hdr += " `H_tilde_pi` |"
         sep += " :---: |"
@@ -119,11 +128,13 @@ def _render_table(rows: list[dict[str, Any]], include_h_pi: bool = False) -> lis
     sep += " :---: | :---: |"
     lines = [hdr, sep]
     for r in rows:
-        m4_str = f"{_fmt(r['valid_vs05_clean_m4'])} ({r['valid_vs05_clean_m4_n']})"
+        sm4_str = f"{_fmt(r['valid_vs05_sym_m4'])} ({r['valid_vs05_sym_m4_n']})"
         row = (
-            f"| `{r['run_name']}` | {_fmt(r['uncond_vs_05'])} | {_fmt(r['clean_valid_rate'])} | "
-            f"**{_fmt(r['valid_pair_div_clean'])}** | {m4_str} | {_fmt(r['prefix_vs05_w32_all'])} | "
-            f"{_fmt(r['mean_rep4'])} | {_fmt(r['act_len'], 1)} | {_fmt(r['trunc_rate'])} | "
+            f"| `{r['run_name']}` | {_fmt(r['uncond_vs_05'])} | {_fmt(r['sym_clean_rate'])} | "
+            f"{_fmt(r['valid_pair_frac_sym'])} | {_fmt(r['cond_dissim_sym'])} | **{_fmt(r['valid_pair_div_sym'])}** | "
+            f"{sm4_str} | {_fmt(r['valid_pair_div_clean'])} | {_fmt(r['short_output_rate'])} | "
+            f"{_fmt(r['short_actlen_rate'])} | {_fmt(r['punct_cutoff_prose_rate'])} | "
+            f"{_fmt(r['mean_rep4'])} | {_fmt(r['act_len'], 1)} | "
             f"{_fmt(r['prompt_macro_geoppl'], 2)} | {_fmt(r['mean_nfe_infchat'], 1)} |"
         )
         if include_h_pi:
@@ -326,7 +337,7 @@ def main() -> None:
             "| :--- | :--- | :---: | :---: | :---: | :---: | :---: |",
         ])
         for c_label, c_map in fam.items():
-            for metric in ["uncond_vs_05", "valid_pair_div_clean", "valid_vs05_clean_m4", "mean_rep4", "clean_valid_rate", "covqa_norm_recall"]:
+            for metric in ["uncond_vs_05", "valid_pair_div_sym", "valid_pair_frac_sym", "cond_dissim_sym", "valid_vs05_sym_m4", "sym_clean_rate", "valid_pair_div_clean", "valid_vs05_clean_m4", "mean_rep4", "clean_valid_rate", "covqa_norm_recall"]:
                 c = c_map[metric]
                 ci_str = f"{c['diff_mean']:+.3f} [{c['diff_ci_low']:+.3f}, {c['diff_ci_high']:+.3f}]" if np.isfinite(c["diff_mean"]) else "—"
                 ab_str = f"{c['mean_a']:.3f} -> {c['mean_b']:.3f}" if np.isfinite(c["mean_a"]) else "—"

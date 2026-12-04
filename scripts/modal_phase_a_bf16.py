@@ -83,6 +83,17 @@ class BenchTask:
     steps_ratio: float | None = None
     eos_suppress_frac: float = 0.0
     log_sel_entropy: bool = False
+    eoser_min_gamma: float = 1.0
+    eoser_mode: str = "linear"
+    taps_sigma: float = 0.0
+    taps_psi: float = 0.90
+    taps_start: float = 0.10
+    taps_until: float = 0.70
+    use_ass_schedule: bool = False
+    forbid_stop_at_pos0: bool = False
+    seed: int | None = None
+    start_chunk: int = 0
+    merge_prefix_relpath: str | None = None
     prompt_mode: str = "unified_fewshot"
     open_prompt_mode: str | None = None
     run_lem: bool = False
@@ -139,6 +150,25 @@ class BenchTask:
             cmd.extend(["--eos-suppress-frac", str(self.eos_suppress_frac)])
         if self.log_sel_entropy:
             cmd.append("--log-sel-entropy")
+        if self.eoser_min_gamma < 1.0:
+            cmd.extend(["--eoser-min-gamma", str(self.eoser_min_gamma), "--eoser-mode", self.eoser_mode])
+        if self.taps_sigma > 0.0:
+            cmd.extend([
+                "--taps-sigma", str(self.taps_sigma),
+                "--taps-psi", str(self.taps_psi),
+                "--taps-start", str(self.taps_start),
+                "--taps-until", str(self.taps_until),
+            ])
+        if self.use_ass_schedule:
+            cmd.append("--use-ass-schedule")
+        if self.forbid_stop_at_pos0:
+            cmd.append("--forbid-stop-at-pos0")
+        if self.seed is not None:
+            cmd.extend(["--seed", str(self.seed)])
+        if self.start_chunk > 0:
+            cmd.extend(["--start-chunk", str(self.start_chunk)])
+        if self.merge_prefix_relpath:
+            cmd.extend(["--merge-prefix-dir", str(CACHE_MOUNT / self.merge_prefix_relpath)])
         if self.run_lem:
             cmd.append("--run-lem")
         if self.max_new_tokens is not None:
@@ -1054,6 +1084,116 @@ SUITES: dict[str, list[BenchTask]] = {
             open_prompt_mode="chat_template",
         ),
     ],
+    "ws5_s1_dream": [
+        BenchTask(name="ws5_dream_c00_tfull", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="coverageqa,infinity_chat100", split="fm4_30", alg="maskgit_plus", log_sel_entropy=True, open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_dream_c01_taps_tfull", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="coverageqa,infinity_chat100", split="fm4_30", alg="maskgit_plus", taps_sigma=0.20, log_sel_entropy=True, open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_dream_c10_eoser_tfull", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="coverageqa,infinity_chat100", split="fm4_30", alg="maskgit_plus", eoser_min_gamma=0.4, log_sel_entropy=True, open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_dream_c11_combo_tfull", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="coverageqa,infinity_chat100", split="fm4_30", alg="maskgit_plus", eoser_min_gamma=0.4, taps_sigma=0.20, log_sel_entropy=True, open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_dream_c00_thalf", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="coverageqa,infinity_chat100", split="fm4_30", alg="maskgit_plus", steps_ratio=0.5, log_sel_entropy=True, open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_dream_c01_taps_thalf", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="coverageqa,infinity_chat100", split="fm4_30", alg="maskgit_plus", steps_ratio=0.5, taps_sigma=0.20, log_sel_entropy=True, open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_dream_c10_eoser_thalf", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="coverageqa,infinity_chat100", split="fm4_30", alg="maskgit_plus", steps_ratio=0.5, eoser_min_gamma=0.4, log_sel_entropy=True, open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_dream_c11_combo_thalf", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="coverageqa,infinity_chat100", split="fm4_30", alg="maskgit_plus", steps_ratio=0.5, eoser_min_gamma=0.4, taps_sigma=0.20, log_sel_entropy=True, open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_dream_taps_origin_tfull", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="coverageqa,infinity_chat100", split="fm4_30", alg="origin", taps_sigma=0.20, log_sel_entropy=True, open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_dream_eoser_ass", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="coverageqa,infinity_chat100", split="fm4_30", alg="maskgit_plus", eoser_min_gamma=0.01, eoser_mode="ass", use_ass_schedule=True, log_sel_entropy=True, open_prompt_mode="chat_template"),
+    ],
+    "ws5_s1_llada": [
+        BenchTask(name="ws5_llada_c00_tfull", model="GSAI-ML/LLaDA-8B-Instruct", arch="llada", datasets="coverageqa,infinity_chat100", split="fm4_30", alg="maskgit_plus", open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_llada_c01_taps_tfull", model="GSAI-ML/LLaDA-8B-Instruct", arch="llada", datasets="coverageqa,infinity_chat100", split="fm4_30", alg="maskgit_plus", taps_sigma=0.20, open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_llada_c10_eoser_tfull", model="GSAI-ML/LLaDA-8B-Instruct", arch="llada", datasets="coverageqa,infinity_chat100", split="fm4_30", alg="maskgit_plus", eoser_min_gamma=0.4, open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_llada_c11_combo_tfull", model="GSAI-ML/LLaDA-8B-Instruct", arch="llada", datasets="coverageqa,infinity_chat100", split="fm4_30", alg="maskgit_plus", eoser_min_gamma=0.4, taps_sigma=0.20, open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_llada_c00_thalf", model="GSAI-ML/LLaDA-8B-Instruct", arch="llada", datasets="coverageqa,infinity_chat100", split="fm4_30", alg="maskgit_plus", steps_ratio=0.5, open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_llada_c01_taps_thalf", model="GSAI-ML/LLaDA-8B-Instruct", arch="llada", datasets="coverageqa,infinity_chat100", split="fm4_30", alg="maskgit_plus", steps_ratio=0.5, taps_sigma=0.20, open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_llada_c10_eoser_thalf", model="GSAI-ML/LLaDA-8B-Instruct", arch="llada", datasets="coverageqa,infinity_chat100", split="fm4_30", alg="maskgit_plus", steps_ratio=0.5, eoser_min_gamma=0.4, open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_llada_c11_combo_thalf", model="GSAI-ML/LLaDA-8B-Instruct", arch="llada", datasets="coverageqa,infinity_chat100", split="fm4_30", alg="maskgit_plus", steps_ratio=0.5, eoser_min_gamma=0.4, taps_sigma=0.20, open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_llada_eoser_ass", model="GSAI-ML/LLaDA-8B-Instruct", arch="llada", datasets="coverageqa,infinity_chat100", split="fm4_30", alg="maskgit_plus", eoser_min_gamma=0.01, eoser_mode="ass", use_ass_schedule=True, open_prompt_mode="chat_template"),
+    ],
+    "ws5_s2_dream": [
+        BenchTask(name="ws5_val_dream_c00_thalf", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="coverageqa,infinity_chat100", split="val_unseen", alg="maskgit_plus", steps_ratio=0.5, log_sel_entropy=True, open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_val_dream_c11_thalf", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="coverageqa,infinity_chat100", split="val_unseen", alg="maskgit_plus", steps_ratio=0.5, eoser_min_gamma=0.4, taps_sigma=0.20, log_sel_entropy=True, open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_val_dream_c11_tfull", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="coverageqa,infinity_chat100", split="val_unseen", alg="maskgit_plus", eoser_min_gamma=0.4, taps_sigma=0.20, log_sel_entropy=True, open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_val_dream_on_on_thalf", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="coverageqa,infinity_chat100", split="val_unseen", alg="entropy", steps_ratio=0.5, eos_suppress_frac=0.35, alg_temp=1.0, log_sel_entropy=True, open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_val_dream_const05_tfull", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="coverageqa,infinity_chat100", split="val_unseen", alg="entropy", eos_suppress_frac=0.35, alg_temp=0.5, log_sel_entropy=True, open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_val_dream_daedal", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="coverageqa,infinity_chat100", split="val_unseen", alg="daedal", open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_val_dream_ltr_thalf", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="coverageqa,infinity_chat100", split="val_unseen", alg="explicit_ltr", steps_ratio=0.5, log_sel_entropy=True, open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_val_qwen_ar_t10", model="Qwen/Qwen2.5-7B-Instruct", arch="ar", datasets="coverageqa,infinity_chat100", split="val_unseen", alg="ar", temperature=1.0, open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_short_dream_c00_thalf", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="short_suite", split="short_suite", alg="maskgit_plus", steps_ratio=0.5, log_sel_entropy=True, open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_short_dream_c11_thalf", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="short_suite", split="short_suite", alg="maskgit_plus", steps_ratio=0.5, eoser_min_gamma=0.4, taps_sigma=0.20, log_sel_entropy=True, open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_short_dream_on_on_thalf", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="short_suite", split="short_suite", alg="entropy", steps_ratio=0.5, eos_suppress_frac=0.35, alg_temp=1.0, log_sel_entropy=True, open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_short_dream_const05_tfull", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="short_suite", split="short_suite", alg="entropy", eos_suppress_frac=0.35, alg_temp=0.5, log_sel_entropy=True, open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_short_dream_daedal", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="short_suite", split="short_suite", alg="daedal", open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_short_qwen_ar_t10", model="Qwen/Qwen2.5-7B-Instruct", arch="ar", datasets="short_suite", split="short_suite", alg="ar", temperature=1.0, open_prompt_mode="chat_template"),
+    ],
+    "ws5_s2_llada": [
+        BenchTask(name="ws5_val_llada_c00_thalf", model="GSAI-ML/LLaDA-8B-Instruct", arch="llada", datasets="coverageqa,infinity_chat100", split="val_unseen", alg="maskgit_plus", steps_ratio=0.5, open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_val_llada_c11_thalf", model="GSAI-ML/LLaDA-8B-Instruct", arch="llada", datasets="coverageqa,infinity_chat100", split="val_unseen", alg="maskgit_plus", steps_ratio=0.5, eoser_min_gamma=0.4, taps_sigma=0.20, open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_val_llada_c11_tfull", model="GSAI-ML/LLaDA-8B-Instruct", arch="llada", datasets="coverageqa,infinity_chat100", split="val_unseen", alg="maskgit_plus", eoser_min_gamma=0.4, taps_sigma=0.20, open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_val_llada_on_on_thalf", model="GSAI-ML/LLaDA-8B-Instruct", arch="llada", datasets="coverageqa,infinity_chat100", split="val_unseen", alg="entropy", steps_ratio=0.5, eos_suppress_frac=0.35, alg_temp=1.0, open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_val_llada_const05_tfull", model="GSAI-ML/LLaDA-8B-Instruct", arch="llada", datasets="coverageqa,infinity_chat100", split="val_unseen", alg="entropy", eos_suppress_frac=0.35, alg_temp=0.5, open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_val_llada_daedal", model="GSAI-ML/LLaDA-8B-Instruct", arch="llada", datasets="coverageqa,infinity_chat100", split="val_unseen", alg="daedal", open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_val_llada_ltr_thalf", model="GSAI-ML/LLaDA-8B-Instruct", arch="llada", datasets="coverageqa,infinity_chat100", split="val_unseen", alg="explicit_ltr", steps_ratio=0.5, open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_val_llama_ar_t10", model="meta-llama/Llama-3.1-8B-Instruct", arch="ar", datasets="coverageqa,infinity_chat100", split="val_unseen", alg="ar", temperature=1.0, open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_short_llada_c00_thalf", model="GSAI-ML/LLaDA-8B-Instruct", arch="llada", datasets="short_suite", split="short_suite", alg="maskgit_plus", steps_ratio=0.5, open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_short_llada_c11_thalf", model="GSAI-ML/LLaDA-8B-Instruct", arch="llada", datasets="short_suite", split="short_suite", alg="maskgit_plus", steps_ratio=0.5, eoser_min_gamma=0.4, taps_sigma=0.20, open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_short_llada_on_on_thalf", model="GSAI-ML/LLaDA-8B-Instruct", arch="llada", datasets="short_suite", split="short_suite", alg="entropy", steps_ratio=0.5, eos_suppress_frac=0.35, alg_temp=1.0, open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_short_llada_const05_tfull", model="GSAI-ML/LLaDA-8B-Instruct", arch="llada", datasets="short_suite", split="short_suite", alg="entropy", eos_suppress_frac=0.35, alg_temp=0.5, open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_short_llada_daedal", model="GSAI-ML/LLaDA-8B-Instruct", arch="llada", datasets="short_suite", split="short_suite", alg="daedal", open_prompt_mode="chat_template"),
+        BenchTask(name="ws5_short_llama_ar_t10", model="meta-llama/Llama-3.1-8B-Instruct", arch="ar", datasets="short_suite", split="short_suite", alg="ar", temperature=1.0, open_prompt_mode="chat_template"),
+    ],
+    "b0_s2_llada": [
+        BenchTask(name="b0_val_llada_c00_tfull", model="GSAI-ML/LLaDA-8B-Instruct", arch="llada", datasets="coverageqa,infinity_chat100", split="val_unseen", alg="maskgit_plus", open_prompt_mode="chat_template"),
+        BenchTask(name="b0_val_llada_c01_thalf", model="GSAI-ML/LLaDA-8B-Instruct", arch="llada", datasets="coverageqa,infinity_chat100", split="val_unseen", alg="maskgit_plus", steps_ratio=0.5, taps_sigma=0.20, open_prompt_mode="chat_template"),
+        BenchTask(name="b0_val_llada_c01_tfull", model="GSAI-ML/LLaDA-8B-Instruct", arch="llada", datasets="coverageqa,infinity_chat100", split="val_unseen", alg="maskgit_plus", taps_sigma=0.20, open_prompt_mode="chat_template"),
+        BenchTask(name="b0_val_llada_c10_thalf", model="GSAI-ML/LLaDA-8B-Instruct", arch="llada", datasets="coverageqa,infinity_chat100", split="val_unseen", alg="maskgit_plus", steps_ratio=0.5, eoser_min_gamma=0.4, open_prompt_mode="chat_template"),
+        BenchTask(name="b0_val_llada_c10_tfull", model="GSAI-ML/LLaDA-8B-Instruct", arch="llada", datasets="coverageqa,infinity_chat100", split="val_unseen", alg="maskgit_plus", eoser_min_gamma=0.4, open_prompt_mode="chat_template"),
+        BenchTask(name="b0_short_llada_c01_thalf", model="GSAI-ML/LLaDA-8B-Instruct", arch="llada", datasets="short_suite", split="short_suite", alg="maskgit_plus", steps_ratio=0.5, taps_sigma=0.20, open_prompt_mode="chat_template"),
+        BenchTask(name="b0_short_llada_c10_thalf", model="GSAI-ML/LLaDA-8B-Instruct", arch="llada", datasets="short_suite", split="short_suite", alg="maskgit_plus", steps_ratio=0.5, eoser_min_gamma=0.4, open_prompt_mode="chat_template"),
+        BenchTask(name="b0_val_llada_base_c00_thalf", model="GSAI-ML/LLaDA-8B-Base", arch="llada", datasets="coverageqa,infinity_chat100", split="val_unseen", alg="maskgit_plus", steps_ratio=0.5, prompt_mode="unified_fewshot"),
+        BenchTask(name="b0_val_llama_base_ar_t10", model="meta-llama/Meta-Llama-3.1-8B", arch="ar", datasets="coverageqa,infinity_chat100", split="val_unseen", alg="ar", temperature=1.0, prompt_mode="unified_fewshot"),
+    ],
+    "b0_s3_llada": [
+        BenchTask(name="b0_e2_llada_c11_s005", model="GSAI-ML/LLaDA-8B-Instruct", arch="llada", datasets="coverageqa", split="val_unseen", alg="maskgit_plus", steps_ratio=0.5, eoser_min_gamma=0.4, taps_sigma=0.05),
+        BenchTask(name="b0_e2_llada_c11_s010", model="GSAI-ML/LLaDA-8B-Instruct", arch="llada", datasets="coverageqa", split="val_unseen", alg="maskgit_plus", steps_ratio=0.5, eoser_min_gamma=0.4, taps_sigma=0.10),
+        BenchTask(name="b0_e2_llada_c11_s030", model="GSAI-ML/LLaDA-8B-Instruct", arch="llada", datasets="coverageqa", split="val_unseen", alg="maskgit_plus", steps_ratio=0.5, eoser_min_gamma=0.4, taps_sigma=0.30),
+        BenchTask(name="b0_e2_llada_c10_g02", model="GSAI-ML/LLaDA-8B-Instruct", arch="llada", datasets="coverageqa", split="val_unseen", alg="maskgit_plus", steps_ratio=0.5, eoser_min_gamma=0.2),
+        BenchTask(name="b0_e2_llada_c10_g06", model="GSAI-ML/LLaDA-8B-Instruct", arch="llada", datasets="coverageqa", split="val_unseen", alg="maskgit_plus", steps_ratio=0.5, eoser_min_gamma=0.6),
+        BenchTask(name="b0_e2_llada_c10_g08", model="GSAI-ML/LLaDA-8B-Instruct", arch="llada", datasets="coverageqa", split="val_unseen", alg="maskgit_plus", steps_ratio=0.5, eoser_min_gamma=0.8),
+        BenchTask(name="b0_e58_llada_c00_k32", model="GSAI-ML/LLaDA-8B-Instruct", arch="llada", datasets="coverageqa", split="val_unseen", k=32, alg="maskgit_plus", steps_ratio=0.5, start_chunk=1, merge_prefix_relpath="results/ws5_s2_llada/ws5_val_llada_c00_thalf"),
+        BenchTask(name="b0_e58_llada_c11_k32", model="GSAI-ML/LLaDA-8B-Instruct", arch="llada", datasets="coverageqa", split="val_unseen", k=32, alg="maskgit_plus", steps_ratio=0.5, eoser_min_gamma=0.4, taps_sigma=0.20, start_chunk=1, merge_prefix_relpath="results/ws5_s2_llada/ws5_val_llada_c11_thalf"),
+        BenchTask(name="b0_e58_llada_const05_k32", model="GSAI-ML/LLaDA-8B-Instruct", arch="llada", datasets="coverageqa", split="val_unseen", k=32, alg="entropy", eos_suppress_frac=0.35, alg_temp=0.5, start_chunk=1, merge_prefix_relpath="results/ws5_s2_llada/ws5_val_llada_const05_tfull"),
+        BenchTask(name="b0_e58_llama_ar_k32", model="meta-llama/Llama-3.1-8B-Instruct", arch="ar", datasets="coverageqa", split="val_unseen", k=32, alg="ar", temperature=1.0, start_chunk=1, merge_prefix_relpath="results/ws5_s2_llada/ws5_val_llama_ar_t10"),
+    ],
+    "b0_s2_dream": [
+        # E3 veto runs (CovQA val_unseen, T=L/2)
+        BenchTask(name="b0_e3_dream_c01_veto", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="coverageqa", split="val_unseen", alg="maskgit_plus", steps_ratio=0.5, taps_sigma=0.20, log_sel_entropy=True, forbid_stop_at_pos0=True),
+        BenchTask(name="b0_e3_dream_c11_veto", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="coverageqa", split="val_unseen", alg="maskgit_plus", steps_ratio=0.5, eoser_min_gamma=0.4, taps_sigma=0.20, log_sel_entropy=True, forbid_stop_at_pos0=True),
+        # E1-Dream: Complete 2x2 on val_unseen + short_suite
+        BenchTask(name="b0_val_dream_c00_tfull", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="coverageqa,infinity_chat100", split="val_unseen", alg="maskgit_plus", log_sel_entropy=True, open_prompt_mode="chat_template"),
+        BenchTask(name="b0_val_dream_c01_thalf", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="coverageqa,infinity_chat100", split="val_unseen", alg="maskgit_plus", steps_ratio=0.5, taps_sigma=0.20, log_sel_entropy=True, open_prompt_mode="chat_template"),
+        BenchTask(name="b0_val_dream_c01_tfull", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="coverageqa,infinity_chat100", split="val_unseen", alg="maskgit_plus", taps_sigma=0.20, log_sel_entropy=True, open_prompt_mode="chat_template"),
+        BenchTask(name="b0_val_dream_c10_thalf", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="coverageqa,infinity_chat100", split="val_unseen", alg="maskgit_plus", steps_ratio=0.5, eoser_min_gamma=0.4, log_sel_entropy=True, open_prompt_mode="chat_template"),
+        BenchTask(name="b0_val_dream_c10_tfull", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="coverageqa,infinity_chat100", split="val_unseen", alg="maskgit_plus", eoser_min_gamma=0.4, log_sel_entropy=True, open_prompt_mode="chat_template"),
+        BenchTask(name="b0_short_dream_c01_thalf", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="short_suite", split="short_suite", alg="maskgit_plus", steps_ratio=0.5, taps_sigma=0.20, log_sel_entropy=True, open_prompt_mode="chat_template"),
+        BenchTask(name="b0_short_dream_c10_thalf", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="short_suite", split="short_suite", alg="maskgit_plus", steps_ratio=0.5, eoser_min_gamma=0.4, log_sel_entropy=True, open_prompt_mode="chat_template"),
+        # E4: Dream-7B-Base & Qwen2.5-7B-Base on val_unseen
+        BenchTask(name="b0_val_dream_base_c00_thalf", model="Dream-org/Dream-v0-Base-7B", arch="dream", datasets="coverageqa,infinity_chat100", split="val_unseen", alg="maskgit_plus", steps_ratio=0.5, prompt_mode="unified_fewshot", log_sel_entropy=True),
+        BenchTask(name="b0_val_qwen_base_ar_t10", model="Qwen/Qwen2.5-7B", arch="ar", datasets="coverageqa,infinity_chat100", split="val_unseen", alg="ar", temperature=1.0, prompt_mode="unified_fewshot"),
+    ],
+    "b0_s3_dream": [
+        # E2-Dream: Hyperparameter sweep (CovQA val_unseen, T=L/2, K=8)
+        BenchTask(name="b0_e2_dream_c01_s005", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="coverageqa", split="val_unseen", alg="maskgit_plus", steps_ratio=0.5, taps_sigma=0.05, log_sel_entropy=True),
+        BenchTask(name="b0_e2_dream_c01_s010", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="coverageqa", split="val_unseen", alg="maskgit_plus", steps_ratio=0.5, taps_sigma=0.10, log_sel_entropy=True),
+        BenchTask(name="b0_e2_dream_c01_s030", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="coverageqa", split="val_unseen", alg="maskgit_plus", steps_ratio=0.5, taps_sigma=0.30, log_sel_entropy=True),
+        BenchTask(name="b0_e2_dream_c11_s005", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="coverageqa", split="val_unseen", alg="maskgit_plus", steps_ratio=0.5, eoser_min_gamma=0.4, taps_sigma=0.05, log_sel_entropy=True),
+        BenchTask(name="b0_e2_dream_c11_s010", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="coverageqa", split="val_unseen", alg="maskgit_plus", steps_ratio=0.5, eoser_min_gamma=0.4, taps_sigma=0.10, log_sel_entropy=True),
+        BenchTask(name="b0_e2_dream_c11_s030", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="coverageqa", split="val_unseen", alg="maskgit_plus", steps_ratio=0.5, eoser_min_gamma=0.4, taps_sigma=0.30, log_sel_entropy=True),
+        BenchTask(name="b0_e2_dream_c10_g02", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="coverageqa", split="val_unseen", alg="maskgit_plus", steps_ratio=0.5, eoser_min_gamma=0.2, log_sel_entropy=True),
+        BenchTask(name="b0_e2_dream_c10_g06", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="coverageqa", split="val_unseen", alg="maskgit_plus", steps_ratio=0.5, eoser_min_gamma=0.6, log_sel_entropy=True),
+        BenchTask(name="b0_e2_dream_c10_g08", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="coverageqa", split="val_unseen", alg="maskgit_plus", steps_ratio=0.5, eoser_min_gamma=0.8, log_sel_entropy=True),
+        # Unified E5 + E8: K=32 (--start-chunk 1, bsz=8) reusing WS-5 chunk 0
+        BenchTask(name="b0_e58_dream_c00_k32", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="coverageqa", split="val_unseen", k=32, alg="maskgit_plus", steps_ratio=0.5, log_sel_entropy=True, start_chunk=1, merge_prefix_relpath="results/ws5_s2_dream/ws5_val_dream_c00_thalf"),
+        BenchTask(name="b0_e58_dream_c11_k32", model="Dream-org/Dream-v0-Instruct-7B", arch="dream", datasets="coverageqa", split="val_unseen", k=32, alg="maskgit_plus", steps_ratio=0.5, eoser_min_gamma=0.4, taps_sigma=0.20, log_sel_entropy=True, start_chunk=1, merge_prefix_relpath="results/ws5_s2_dream/ws5_val_dream_c11_thalf"),
+        BenchTask(name="b0_e58_qwen_ar_k32", model="Qwen/Qwen2.5-7B-Instruct", arch="ar", datasets="coverageqa", split="val_unseen", k=32, alg="ar", temperature=1.0, start_chunk=1, merge_prefix_relpath="results/ws5_s2_dream/ws5_val_qwen_ar_t10"),
+    ],
 }
 
 
@@ -1185,7 +1325,9 @@ def run_eval_remote(
     VOLUME.reload()
     base_dir = CACHE_MOUNT / results_relpath
     run_dirs = sorted(
-        p for p in base_dir.iterdir() if p.is_dir() and (p / "predictions.jsonl").exists()
+        p
+        for p in base_dir.iterdir()
+        if p.is_dir() and (p / "predictions.jsonl").exists() and ("_short_" not in p.name)
     )
     if not run_dirs:
         raise RuntimeError(f"No completed run directories found under {base_dir}")
@@ -1213,20 +1355,125 @@ def run_eval_remote(
     print(json.dumps({"event": "eval_start", "n_runs": len(run_dirs), "base_dir": str(base_dir)}), flush=True)
     subprocess.run(eval_cmd, cwd=REMOTE_ROOT, check=True)
 
-    analyze_cmd = [
-        sys.executable,
-        "-u",
-        str(REMOTE_ROOT / "scripts/analyze_phase_a.py"),
-        "--eval-json",
-        str(out_json),
-        "--out-dir",
-        str(base_dir),
-        "--run-dirs",
-        *[str(p) for p in run_dirs],
-    ]
-    subprocess.run(analyze_cmd, cwd=REMOTE_ROOT, check=True)
+    if not results_relpath.startswith("results/ws5_"):
+        analyze_cmd = [
+            sys.executable,
+            "-u",
+            str(REMOTE_ROOT / "scripts/analyze_phase_a.py"),
+            "--eval-json",
+            str(out_json),
+            "--out-dir",
+            str(base_dir),
+            "--run-dirs",
+            *[str(p) for p in run_dirs],
+        ]
+        subprocess.run(analyze_cmd, cwd=REMOTE_ROOT, check=True)
     VOLUME.commit()
     return {"n_runs": len(run_dirs), "out_json": str(out_json), "base_dir": str(base_dir)}
+
+
+@app.function(
+    image=image,
+    gpu=MODAL_GPU,
+    cpu=4,
+    memory=32768,
+    timeout=4 * 60 * 60,
+    retries=0,
+    volumes={str(CACHE_MOUNT): VOLUME},
+    secrets=SECRETS,
+)
+def run_ws3_bf16_remote(
+    out_subdir: str = "ws5_ws3_bf16",
+    dataset: str = "infinity_chat100",
+    scan_incidence: bool = False,
+) -> dict[str, Any]:
+    """Replicate WS-3 3-branch EOS intervention in Native BF16 across both Dream and LLaDA."""
+    os.chdir(REMOTE_ROOT)
+    out_dir = CACHE_MOUNT / "results" / out_subdir
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for arch in ("dream", "llada"):
+        cmd = [
+            sys.executable,
+            "-u",
+            str(REMOTE_ROOT / "scripts/run_ws3_eos_intervention.py"),
+            "--arch",
+            arch,
+            "--dataset",
+            dataset,
+            "--precision",
+            "bf16",
+            "--split",
+            "val_unseen",
+            "--max-prompts",
+            "15",
+            "--out-dir",
+            str(out_dir),
+        ]
+        if scan_incidence:
+            cmd.append("--scan-incidence")
+        subprocess.run(cmd, cwd=REMOTE_ROOT, check=True)
+        VOLUME.commit()
+    return {"out_dir": str(out_dir), "arches": ["dream", "llada"], "dataset": dataset, "scan_incidence": scan_incidence}
+
+
+@app.function(
+    image=image,
+    gpu=MODAL_GPU,
+    cpu=4,
+    memory=32768,
+    timeout=2 * 60 * 60,
+    retries=0,
+    volumes={str(CACHE_MOUNT): VOLUME},
+    secrets=SECRETS,
+)
+def run_e3_onset_remote(out_subdir: str = "b0_e3_onset") -> dict[str, Any]:
+    """Run E3 Dream exact TAPS-onset step-s* logit margin & pos-0 probability diagnostic."""
+    os.chdir(REMOTE_ROOT)
+    out_dir = CACHE_MOUNT / "results" / out_subdir
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_json = out_dir / "e3_dream_taps_onset.json"
+    cmd = [
+        sys.executable, "-u", str(REMOTE_ROOT / "scripts/diag_dream_taps_onset.py"),
+        "--precision", "bf16",
+        "--steps-list", "32,64",
+        "--sigmas", "0.0,0.05,0.10,0.20,0.30",
+        "--out-json", str(out_json),
+    ]
+    subprocess.run(cmd, cwd=REMOTE_ROOT, check=True)
+    VOLUME.commit()
+    return {"out_json": str(out_json)}
+
+
+@app.function(
+    image=image,
+    gpu=MODAL_GPU,
+    cpu=4,
+    memory=32768,
+    timeout=3 * 60 * 60,
+    retries=0,
+    volumes={str(CACHE_MOUNT): VOLUME},
+    secrets=SECRETS,
+)
+def run_e6_t3_mistral_remote(
+    roots_relpaths: str = "results/ws5_s2_dream,results/b0_s2_dream",
+    out_subdir: str = "b0_e6_t3",
+) -> dict[str, Any]:
+    """Run E6 V2 Tier 3 third-family Mistral-7B-Instruct-v0.3 judge + >=90% adversarial gate."""
+    os.chdir(REMOTE_ROOT)
+    out_dir = CACHE_MOUNT / "results" / out_subdir
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_json = out_dir / "e6_v2_tier3_mistral.json"
+    roots = ",".join(str(CACHE_MOUNT / p.strip()) for p in roots_relpaths.split(",") if p.strip())
+    cmd = [
+        sys.executable, "-u", str(REMOTE_ROOT / "scripts/audit_covqa_e6_v2.py"),
+        "--roots", roots,
+        "--tiers", "3",
+        "--judge-precision", "bf16",
+        "--out-json", str(out_json),
+    ]
+    subprocess.run(cmd, cwd=REMOTE_ROOT, check=True)
+    VOLUME.commit()
+    return {"out_json": str(out_json)}
 
 
 @app.local_entrypoint()
@@ -1238,6 +1485,8 @@ def main(
     eval_relpath: str = "results/phase_a_bf16_all",
     out_json_name: str = "phase_a_bf16_eval.json",
     compute_ppl: bool = True,
+    dataset: str = "infinity_chat100",
+    scan_incidence: bool = False,
     spawn: bool = False,
 ) -> None:
     if mode == "bench":
@@ -1260,6 +1509,27 @@ def main(
             out_json_name=out_json_name,
             compute_ppl=compute_ppl,
         )
+    elif mode == "ws3":
+        if spawn:
+            fc = run_ws3_bf16_remote.spawn(
+                out_subdir=out_subdir or "ws5_ws3_bf16",
+                dataset=dataset,
+                scan_incidence=scan_incidence,
+            )
+            print(json.dumps({"spawned": True, "mode": mode, "out_subdir": out_subdir, "dataset": dataset, "object_id": fc.object_id}, indent=2))
+            return
+        res = run_ws3_bf16_remote.remote(
+            out_subdir=out_subdir or "ws5_ws3_bf16",
+            dataset=dataset,
+            scan_incidence=scan_incidence,
+        )
+    elif mode == "e3":
+        res = run_e3_onset_remote.remote(out_subdir=out_subdir or "b0_e3_onset")
+    elif mode == "e6t3":
+        res = run_e6_t3_mistral_remote.remote(
+            roots_relpaths=eval_relpath or "results/ws5_s2_dream,results/b0_s2_dream",
+            out_subdir=out_subdir or "b0_e6_t3",
+        )
     else:
-        raise ValueError(f"Unknown mode '{mode}'. Use 'bench' or 'eval'.")
+        raise ValueError(f"Unknown mode '{mode}'. Use 'bench', 'eval', 'ws3', 'e3', or 'e6t3'.")
     print(json.dumps(res, indent=2))

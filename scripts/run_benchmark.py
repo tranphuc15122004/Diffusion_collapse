@@ -70,6 +70,22 @@ def select_items(datasets: list[str], split: str) -> list[dict]:
             items.extend(pool[ds])
         return items
 
+    if split == "val_unseen":
+        manifest = json.loads((ROOT / "configs" / "split_manifest.json").read_text(encoding="utf-8"))
+        val_splits = manifest["splits"]
+        for ds in datasets:
+            if ds in val_splits:
+                keep = set(val_splits[ds].get("val_unseen", []))
+                items.extend(r for r in load_frozen_dataset(ds, pilot_only=False) if r["id"] in keep)
+        return items
+
+    if split == "short_suite":
+        short_path = ROOT / "data" / "short_answer_suite.jsonl"
+        for line in short_path.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                items.append(json.loads(line))
+        return items
+
     pilot_only = split == "pilot"
     for ds in datasets:
         items.extend(load_frozen_dataset(ds, pilot_only=pilot_only))
@@ -91,10 +107,15 @@ def load_completed_ids(pred_path: Path) -> set[str]:
 
 
 def compute_item_seed(base_seed: int, item_id: str, chunk_idx: int) -> int:
-    """Deterministic per-item, per-chunk seed invariant to resume order."""
+    """Deterministic per-item, per-chunk seed invariant to resume order.
+
+    Preserves exact legacy seeds for `base_seed == 42`, while separating alternative
+    `base_seed` values by 10_000_000 so `--seed 43` never collides with `seed=42, chunk_idx=1`.
+    """
     digest = hashlib.sha256(item_id.encode("utf-8")).digest()
     item_offset = int.from_bytes(digest[:4], "big") % 100_000
-    return int(base_seed + item_offset * 100 + chunk_idx)
+    seed_block = (int(base_seed) - 42) * 10_000_000 if int(base_seed) != 42 else 0
+    return int(42 + seed_block + item_offset * 100 + chunk_idx)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -103,7 +124,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--model", required=True)
     parser.add_argument("--arch", choices=["dream", "llada", "ar"], required=True)
     parser.add_argument("--datasets", default="coverageqa,popqa_stratified,infinity_chat100")
-    parser.add_argument("--split", choices=["smoke10", "fm4_30", "pilot", "full"], default="pilot")
+    parser.add_argument("--split", choices=["smoke10", "fm4_30", "val_unseen", "short_suite", "pilot", "full"], default="pilot")
     parser.add_argument("--k", type=int, default=8)
     parser.add_argument("--steps", type=int, default=0, help="Denoising steps; 0 = auto match dataset max_new_tokens")
     parser.add_argument("--steps-ratio", type=float, default=None, help="Optional fraction of max_new_tokens when --steps == 0")
@@ -119,6 +140,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="Position-selection noise schedule across denoising steps",
     )
     parser.add_argument("--eos-suppress-frac", type=float, default=0.0, help="Fraction of early steps [0..1] suppressing EOS logits")
+    parser.add_argument("--eoser-min-gamma", type=float, default=1.0, help="EOSER minimum confidence scaling gamma (<1 enables EOSER)")
+    parser.add_argument("--eoser-mode", choices=["linear", "ass"], default="linear", help="EOSER restoration schedule")
+    parser.add_argument("--taps-sigma", type=float, default=0.0, help="TAPS peak Gaussian perturbation sigma (>0 enables TAPS)")
+    parser.add_argument("--taps-psi", type=float, default=0.90, help="TAPS clean-mix weight psi")
+    parser.add_argument("--taps-start", type=float, default=0.10, help="TAPS window start fraction")
+    parser.add_argument("--taps-until", type=float, default=0.70, help="TAPS window end fraction")
+    parser.add_argument("--use-ass-schedule", action="store_true", help="Use Ascending Step-Size (ASS) power-of-2 schedule")
+    parser.add_argument("--forbid-stop-at-pos0", action="store_true", help="Mask stop tokens at generation pos 0 while masked (E3 causal veto)")
+    parser.add_argument("--seed", type=int, default=None, help="Override base RNG seed from protocol yaml")
+    parser.add_argument("--start-chunk", type=int, default=0, help="Skip generating chunks < start_chunk (reused from --merge-prefix-dir)")
+    parser.add_argument("--merge-prefix-dir", default=None, help="Existing run directory supplying chunks [0..start_chunk-1] for K-scaling")
     parser.add_argument("--log-sel-entropy", action="store_true", help="Use unified custom Dream loop to log normalized selection entropy")
     parser.add_argument("--precision", choices=["nf4", "bf16"], default=None, help="Quantization/dtype profile")
     parser.add_argument("--prompt-mode", choices=["unified_fewshot", "chat_template"], default="unified_fewshot")
@@ -178,8 +210,23 @@ def main() -> None:
 
     bp_tokens = proto["metrics"]["eblr_boilerplate_tokens"]
     early_frac = float(proto["metrics"]["early_phase_frac"])
-    base_seed = int(proto["seed"])
+    base_seed = int(args.seed) if args.seed is not None else int(proto["seed"])
     stop_ids = tuple(int(x) for x in model_spec.get("stop_token_ids", (151643, 151645)))
+
+    prefix_preds_map: dict[str, dict[str, Any]] = {}
+    prefix_dir = Path(args.merge_prefix_dir) if args.merge_prefix_dir else None
+    if args.start_chunk > 0:
+        if prefix_dir is None or not (prefix_dir / "predictions.jsonl").exists():
+            raise FileNotFoundError(
+                f"--start-chunk={args.start_chunk} requires valid --merge-prefix-dir with predictions.jsonl"
+            )
+        with open(prefix_dir / "predictions.jsonl", "r", encoding="utf-8") as pf:
+            for line in pf:
+                line = line.strip()
+                if not line:
+                    continue
+                rec_p = json.loads(line)
+                prefix_preds_map[rec_p["id"]] = rec_p
     shift_logits = bool(model_spec.get("shift_logits", args.arch == "dream"))
     lem_attn = str(model_spec.get("lem_attention_mask", "full" if args.arch == "dream" else "none"))
 
@@ -202,15 +249,16 @@ def main() -> None:
     with open(pred_path, "a", encoding="utf-8") as fout:
         for idx, item in enumerate(pending):
             ds_name = item["dataset"]
-            max_new = int(args.max_new_tokens) if args.max_new_tokens is not None else int(proto["datasets"][ds_name]["max_new_tokens"])
+            default_max_new = int(proto["datasets"].get(ds_name, {}).get("max_new_tokens", 128))
+            max_new = int(args.max_new_tokens) if args.max_new_tokens is not None else default_max_new
             if args.steps > 0:
                 cur_steps = args.steps
             elif args.steps_ratio is not None:
                 cur_steps = max(1, int(round(max_new * float(args.steps_ratio))))
             else:
                 cur_steps = max_new
-            bsz = batch_size_open if ds_name == "infinity_chat100" else batch_size_qa
-            pmode = (args.open_prompt_mode or args.prompt_mode) if ds_name == "infinity_chat100" else args.prompt_mode
+            bsz = batch_size_open if ds_name in ("infinity_chat100", "short_suite") else batch_size_qa
+            pmode = (args.open_prompt_mode or args.prompt_mode) if ds_name in ("infinity_chat100", "short_suite") else args.prompt_mode
             prompt = format_prompt(item, proto, mode=pmode, tokenizer=tok)
 
             raw_texts: list[str] = []
@@ -222,8 +270,34 @@ def main() -> None:
             sel_ent_chunks: list[np.ndarray] = []
             lem_records: list[dict[str, Any]] = []
 
-            rem = args.k
-            chunk_idx = 0
+            chunk_idx = int(args.start_chunk)
+            if chunk_idx > 0:
+                if item["id"] not in prefix_preds_map:
+                    raise KeyError(f"Item {item['id']} missing from --merge-prefix-dir {prefix_dir}")
+                p_rec = prefix_preds_map[item["id"]]
+                expected_pref = chunk_idx * bsz
+                pref_preds = list(p_rec["predictions"])
+                if len(pref_preds) != expected_pref:
+                    raise ValueError(
+                        f"Prefix predictions for {item['id']} have len={len(pref_preds)}, expected {expected_pref} "
+                        f"(start_chunk={chunk_idx}, bsz={bsz})"
+                    )
+                clean_texts.extend(pref_preds)
+                raw_texts.extend(pref_preds)
+                lem_records.extend(list(p_rec.get("lem_records", [])))
+                if is_diff and prefix_dir is not None:
+                    p_npz_path = prefix_dir / "trajectories" / f"{item['id']}.npz"
+                    if p_npz_path.exists():
+                        with np.load(p_npz_path) as p_npz:
+                            gen_ids_chunks.append(p_npz["gen_ids"].astype(np.int64))
+                            ustep_chunks.append(p_npz["unmask_steps"].astype(np.int32))
+                            uprob_chunks.append(p_npz["unmask_probs"].astype(np.float32))
+                            ent_chunks.append(p_npz["step_mask_entropy"].astype(np.float32))
+                            if "step_sel_entropy" in p_npz:
+                                sel_ent_chunks.append(p_npz["step_sel_entropy"].astype(np.float32))
+            rem = args.k - len(clean_texts)
+            if rem < 0:
+                raise ValueError(f"Prefix already has {len(clean_texts)} draws > k={args.k}")
             while rem > 0:
                 cur_n = min(bsz, rem)
                 seed = compute_item_seed(base_seed, item["id"], chunk_idx)
@@ -277,6 +351,14 @@ def main() -> None:
                             stop_token_ids=stop_ids,
                             eos_suppress_frac=eos_suppress_frac,
                             log_sel_entropy=args.log_sel_entropy,
+                            eoser_min_gamma=args.eoser_min_gamma,
+                            eoser_mode=args.eoser_mode,
+                            taps_sigma=args.taps_sigma,
+                            taps_psi=args.taps_psi,
+                            taps_start=args.taps_start,
+                            taps_until=args.taps_until,
+                            use_ass_schedule=args.use_ass_schedule,
+                            forbid_stop_at_pos0=args.forbid_stop_at_pos0,
                         )
                 elif args.arch == "llada":
                     out = generate_llada_batch(
@@ -295,6 +377,14 @@ def main() -> None:
                         mask_token_id=mask_tok_id,
                         stop_token_ids=stop_ids,
                         eos_suppress_frac=eos_suppress_frac,
+                        eoser_min_gamma=args.eoser_min_gamma,
+                        eoser_mode=args.eoser_mode,
+                        taps_sigma=args.taps_sigma,
+                        taps_psi=args.taps_psi,
+                        taps_start=args.taps_start,
+                        taps_until=args.taps_until,
+                        use_ass_schedule=args.use_ass_schedule,
+                        forbid_stop_at_pos0=args.forbid_stop_at_pos0,
                     )
                 else:
                     out = generate_ar_batch(
@@ -426,6 +516,16 @@ def main() -> None:
         "alg_temp": alg_temp if is_diff else None,
         "alg_temp_schedule": args.alg_temp_schedule if is_diff else None,
         "eos_suppress_frac": eos_suppress_frac if is_diff else None,
+        "eoser_min_gamma": float(args.eoser_min_gamma) if is_diff else None,
+        "eoser_mode": args.eoser_mode if is_diff else None,
+        "taps_sigma": float(args.taps_sigma) if is_diff else None,
+        "taps_psi": float(args.taps_psi) if is_diff else None,
+        "taps_window": [float(args.taps_start), float(args.taps_until)] if is_diff else None,
+        "use_ass_schedule": bool(args.use_ass_schedule) if is_diff else None,
+        "forbid_stop_at_pos0": bool(args.forbid_stop_at_pos0) if is_diff else None,
+        "seed": base_seed,
+        "start_chunk": int(args.start_chunk),
+        "merge_prefix_dir": args.merge_prefix_dir,
         "mean_nfe": round(float(np.mean(nfe_records)), 2) if nfe_records else None,
         "block_length": semi_ar_blk if args.alg == "semi_ar_b32" else args.block_length,
         "prompt_mode": args.prompt_mode,

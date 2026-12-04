@@ -17,6 +17,7 @@ from src.data_utils import load_frozen_dataset, load_protocol, resolve_model_spe
 from src.metrics.diversity import BGEEmbedder, vendi_score
 from src.metrics.h1_h2 import (
     classify_sample_validity,
+    classify_sample_validity_symmetric,
     compute_2x2_interaction,
     compute_coverageqa_valid_metrics,
     compute_valid_pair_diversity,
@@ -113,6 +114,19 @@ INF_METRICS = [
     "valid_pair_div_sub",
     "valid_pair_div_clean",
     "cond_dissim_clean",
+    "sym_valid_rate",
+    "sym_clean_rate",
+    "valid_pair_frac_sym",
+    "cond_dissim_sym",
+    "valid_pair_div_sym",
+    "valid_vs05_sym_m2",
+    "valid_vs05_sym_m4",
+    "short_output_rate",
+    "short_actlen_rate",
+    "punct_cutoff_rate",
+    "punct_cutoff_prose_rate",
+    "refusal_rate",
+    "tiny_junk_rate",
     "valid_vs05_sub_m2",
     "valid_vs05_sub_m4",
     "valid_vs05_sub_m6",
@@ -137,6 +151,14 @@ COV_METRICS = [
 
 CONTRAST_METRICS = [
     "uncond_vs_05",
+    "valid_pair_div_sym",
+    "valid_pair_frac_sym",
+    "cond_dissim_sym",
+    "valid_vs05_sym_m4",
+    "valid_vs05_sym_m2",
+    "sym_clean_rate",
+    "short_output_rate",
+    "punct_cutoff_prose_rate",
     "valid_pair_div_clean",
     "valid_pair_div_sub",
     "valid_vs05_clean_m4",
@@ -150,6 +172,12 @@ CONTRAST_METRICS = [
 
 FACTORIAL_METRICS = [
     "uncond_vs_05",
+    "valid_pair_div_sym",
+    "valid_pair_frac_sym",
+    "cond_dissim_sym",
+    "sym_clean_rate",
+    "short_output_rate",
+    "punct_cutoff_prose_rate",
     "valid_pair_div_clean",
     "valid_pair_div_sub",
     "prefix_vs05_w32_all",
@@ -236,8 +264,11 @@ def _compute_run_per_prompt(
     inf_per_qid: dict[str, dict[str, float]] = {}
     for (qid, preds, act_lens), (s, e) in zip(inf_items, slices):
         val = classify_sample_validity(preds, act_lens=act_lens, trunc_thresh=trunc_thresh, max_rep4=0.05)
+        sym = classify_sample_validity_symmetric(preds, max_rep4=0.05, short_word_thresh=12)
         sub_mask = val["substantive_mask"]
         clean_mask = val["clean_valid_mask"]
+        sym_valid_mask = sym["sym_valid_mask"]
+        sym_clean_mask = sym["sym_clean_mask"]
 
         ef = emb_full[s:e]
         ew32 = emb_w32[s:e]
@@ -245,6 +276,15 @@ def _compute_run_per_prompt(
 
         vp_sub = compute_valid_pair_diversity(ef, sub_mask)
         vp_clean = compute_valid_pair_diversity(ef, clean_mask)
+        vp_sym_valid = compute_valid_pair_diversity(ef, sym_valid_mask)
+        vp_sym_clean = compute_valid_pair_diversity(ef, sym_clean_mask)
+
+        n_preds = max(len(preds), 1)
+        short_actlen = (
+            float(np.mean([1.0 if int(al) < trunc_thresh else 0.0 for al in act_lens]))
+            if act_lens is not None and len(act_lens) > 0
+            else float("nan")
+        )
 
         inf_per_qid[qid] = {
             "uncond_vs_05": float(vendi_score(ef, q=0.5)),
@@ -253,6 +293,19 @@ def _compute_run_per_prompt(
             "valid_pair_div_sub": float(vp_sub["valid_pair_diversity"]),
             "valid_pair_div_clean": float(vp_clean["valid_pair_diversity"]),
             "cond_dissim_clean": float(vp_clean["conditional_dissimilarity"]),
+            "sym_valid_rate": float(vp_sym_valid["validity_rate"]),
+            "sym_clean_rate": float(vp_sym_clean["validity_rate"]),
+            "valid_pair_frac_sym": float(vp_sym_clean["valid_pair_frac"]),
+            "cond_dissim_sym": float(vp_sym_clean["conditional_dissimilarity"]),
+            "valid_pair_div_sym": float(vp_sym_clean["valid_pair_diversity"]),
+            "valid_vs05_sym_m2": float(size_matched_vendi_score(ef, sym_clean_mask, m=2, q=0.5)),
+            "valid_vs05_sym_m4": float(size_matched_vendi_score(ef, sym_clean_mask, m=4, q=0.5)),
+            "short_output_rate": float(np.mean(sym["short_output_mask"])),
+            "short_actlen_rate": short_actlen,
+            "punct_cutoff_rate": float(np.mean(sym["punct_cutoff_mask"])),
+            "punct_cutoff_prose_rate": float(np.mean(sym["punct_cutoff_prose_mask"])),
+            "refusal_rate": float(sum(1 for o in sym["outcomes"] if o == "spurious_refusal") / n_preds),
+            "tiny_junk_rate": float(sum(1 for o in sym["outcomes"] if o == "tiny_junk") / n_preds),
             "valid_vs05_sub_m2": float(size_matched_vendi_score(ef, sub_mask, m=2, q=0.5)),
             "valid_vs05_sub_m4": float(size_matched_vendi_score(ef, sub_mask, m=4, q=0.5)),
             "valid_vs05_sub_m6": float(size_matched_vendi_score(ef, sub_mask, m=6, q=0.5)),
@@ -396,18 +449,17 @@ def _build_markdown(report: dict[str, Any]) -> str:
         lines.extend([
             f"## {title}",
             "",
-            "| Run | `Uncond VS` | `Sub%` | `Clean%` | `ValidPair (Clean)` | `ValidVS m=4 (n)` | `ValidVS m=2 (n)` | `Prefix W=32` | `Prefix W=64` | `Words` | `Rep4%` | `Cov NormRec` | `Cov Valid/NonRef` |",
-            "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+            "| Run | `Uncond VS` | `SymClean%` | `PairFrac` | `CondDissim` | `SymValidPair` | `SymVS m=4 (n)` | `LegacyClean%` | `LegacyValidPair` | `Short<12w` | `ShortAct<16` | `PunctCut` | `Words` | `Rep4%` | `Cov NormRec` |",
+            "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
         ])
         for rn, row in report[suite_key].items():
-            m4 = f"{_fmt(row['valid_vs05_clean_m4'])} ({int(row['valid_vs05_clean_m4']['n'])})"
-            m2 = f"{_fmt(row['valid_vs05_clean_m2'])} ({int(row['valid_vs05_clean_m2']['n'])})"
+            sm4 = f"{_fmt(row['valid_vs05_sym_m4'])} ({int(row['valid_vs05_sym_m4']['n'])})"
             lines.append(
-                f"| `{rn}` | {_fmt(row['uncond_vs_05'])} | {_fmt(row['sub_rate'], 3)} | {_fmt(row['clean_valid_rate'], 3)} | "
-                f"**{_fmt(row['valid_pair_div_clean'])}** | {m4} | {m2} | "
-                f"{_fmt(row['prefix_vs05_w32_all'])} | {_fmt(row['prefix_vs05_w64_all'])} | "
-                f"{_fmt(row['mean_words'], 1)} | {_fmt(row['mean_rep4'], 3)} | "
-                f"{_fmt(row['covqa_norm_recall'])} | {_fmt(row['covqa_unique_valid_per_non_refusal'])} |"
+                f"| `{rn}` | {_fmt(row['uncond_vs_05'])} | {_fmt(row['sym_clean_rate'])} | "
+                f"{_fmt(row['valid_pair_frac_sym'])} | {_fmt(row['cond_dissim_sym'])} | **{ _fmt(row['valid_pair_div_sym']) }** | "
+                f"{sm4} | {_fmt(row['clean_valid_rate'])} | {_fmt(row['valid_pair_div_clean'])} | "
+                f"{_fmt(row['short_output_rate'])} | {_fmt(row['short_actlen_rate'])} | {_fmt(row['punct_cutoff_prose_rate'])} | "
+                f"{_fmt(row['mean_words'], 1)} | {_fmt(row['mean_rep4'], 3)} | {_fmt(row['covqa_norm_recall'])} |"
             )
         lines.append("")
 
@@ -420,7 +472,7 @@ def _build_markdown(report: dict[str, Any]) -> str:
             "| :--- | :--- | :---: | :---: | :---: | :---: | :---: |",
         ])
         for c_label, c_map in fam.items():
-            for metric in ["uncond_vs_05", "valid_pair_div_clean", "valid_vs05_clean_m4", "valid_vs05_clean_m2", "prefix_vs05_w32_all", "prefix_vs05_w64_all", "mean_rep4", "covqa_norm_recall"]:
+            for metric in ["uncond_vs_05", "valid_pair_div_sym", "valid_pair_frac_sym", "cond_dissim_sym", "valid_vs05_sym_m4", "valid_pair_div_clean", "valid_vs05_clean_m4", "prefix_vs05_w32_all", "mean_rep4", "covqa_norm_recall"]:
                 c = c_map[metric]
                 ci_str = f"{c['diff_mean']:+.3f} [{c['diff_ci_low']:+.3f}, {c['diff_ci_high']:+.3f}]" if np.isfinite(c["diff_mean"]) else "—"
                 ab_str = f"{c['mean_a']:.3f} -> {c['mean_b']:.3f}" if np.isfinite(c["mean_a"]) else "—"
