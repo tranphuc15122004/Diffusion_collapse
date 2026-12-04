@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src.metrics.diversity import vendi_score
 from src.metrics.h1_h2 import (
     classify_sample_validity,
+    classify_sample_validity_symmetric,
     compute_2x2_interaction,
     compute_coverageqa_valid_metrics,
     compute_valid_pair_diversity,
@@ -20,6 +21,12 @@ from src.metrics.h1_h2 import (
     per_sample_fourgram_repeat,
     size_matched_vendi_score,
     truncate_to_words,
+)
+from src.metrics.knowledge import (
+    classify_open_outcome,
+    classify_open_outcome_symmetric,
+    is_short_output,
+    punctuation_cutoff_flag,
 )
 
 
@@ -133,3 +140,41 @@ def test_coverageqa_valid_metrics() -> None:
     assert m["unique_valid"] == 2.0
     assert m["unique_valid_per_non_refusal"] == pytest.approx(2.0 / 3.0)
     assert m["unique_valid_per_sample"] == pytest.approx(0.50)
+
+
+def test_symmetric_ar_dllm_validity_and_decomposition() -> None:
+    title = "Best Health Tips for Busy People"
+    # Legacy classifier was asymmetric when act_len=15 vs act_len=None
+    assert classify_open_outcome(title, act_len=15) == "truncated_stub"
+    assert classify_open_outcome(title, act_len=None) == "substantive"
+    # Symmetric classifier treats identical text identically
+    assert classify_open_outcome_symmetric(title) == "substantive"
+    assert is_short_output(title, min_words=12) is True
+
+    # Punctuation cutoff distinguishes truncated prose from complete titles/lists
+    assert punctuation_cutoff_flag(title)["format"] == "list_or_title"
+    assert punctuation_cutoff_flag(title)["flagged"] is False
+    assert punctuation_cutoff_flag("In the bustling city of New York, a group of")["flagged"] is True
+    assert punctuation_cutoff_flag("Bukhara is a city in Uzbekistan.")["flagged"] is False
+
+    # Decomposition identity: valid_pair_diversity == valid_pair_frac * conditional_dissimilarity
+    emb = _embeddings_with_constant_cos(n=8, cos_val=0.20, dim=16)
+    res = compute_valid_pair_diversity(emb, [True, False, True, False, True, False, True, False])
+    assert res["valid_pair_frac"] == pytest.approx(6.0 / 28.0, abs=1e-9)
+    assert res["valid_pair_diversity"] == pytest.approx(
+        res["valid_pair_frac"] * res["conditional_dissimilarity"], abs=1e-9
+    )
+
+    sym = classify_sample_validity_symmetric(
+        [
+            "ok",
+            "I am sorry, I cannot help with that request.",
+            title,
+            "In the bustling city of New York, a group of",
+            "This complete response provides several distinct ideas clearly.",
+        ]
+    )
+    assert sym["outcomes"] == ["tiny_junk", "spurious_refusal", "substantive", "substantive", "substantive"]
+    assert sym["sym_clean_mask"] == [False, False, True, True, True]
+    assert sym["punct_cutoff_prose_mask"] == [False, False, False, True, False]
+    assert sym["short_output_mask"] == [True, True, True, True, True]

@@ -60,6 +60,60 @@ def classify_open_outcome(text: str, act_len: int | None = None, trunc_thresh: i
     return "substantive"
 
 
+def classify_open_outcome_symmetric(text: str) -> str:
+    """Classify open-ended output identically across AR and dLLM without trajectory bias."""
+    cleaned = (text or "").replace("\u200b", "").strip()
+    words = cleaned.split()
+    if len(words) < 3:
+        return "tiny_junk"
+    if is_refusal(cleaned):
+        return "spurious_refusal"
+    return "substantive"
+
+
+def is_short_output(text: str, min_words: int = 12) -> bool:
+    """Return True if whitespace-delimited response word count is strictly below `min_words`."""
+    cleaned = (text or "").replace("\u200b", "").strip()
+    return len(cleaned.split()) < int(min_words)
+
+
+_TERMINAL_PUNCT = frozenset('.!?")\'`]')
+_DANGLING_TAIL_WORDS = frozenset(
+    {"a", "an", "and", "as", "at", "by", "for", "from", "in", "into", "of", "on", "or", "the", "to", "with"}
+)
+_LIST_LINE_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)]|#+)\s+")
+
+
+def punctuation_cutoff_flag(text: str) -> dict[str, str | bool]:
+    """Symmetric cutoff diagnostic distinguishing prose cutoffs from list/title formats."""
+    cleaned = (text or "").replace("\u200b", "").strip()
+    if not cleaned:
+        return {"flagged": False, "format": "prose"}
+
+    lines = [ln.strip() for ln in cleaned.splitlines() if ln.strip()]
+    last_line = lines[-1] if lines else cleaned
+    tail_stripped = last_line.rstrip()
+    ends_terminal = bool(tail_stripped) and tail_stripped[-1] in _TERMINAL_PUNCT
+    raw_words = cleaned.split()
+    last_word = re.sub(r"[^a-z]", "", raw_words[-1].lower()) if raw_words else ""
+    dangling = (last_word in _DANGLING_TAIL_WORDS) or tail_stripped.endswith((":", ",", "-", "—", "..."))
+
+    is_list = len(lines) >= 2 and sum(1 for ln in lines if _LIST_LINE_RE.match(ln)) >= max(2, len(lines) // 2)
+    is_short_title = (
+        len(lines) == 1
+        and len(raw_words) <= 12
+        and "," not in cleaned
+        and not dangling
+    )
+    fmt = "list_or_title" if (is_list or is_short_title) else "prose"
+
+    if fmt == "list_or_title":
+        flagged = bool(dangling)
+    else:
+        flagged = bool((not ends_terminal) or dangling)
+    return {"flagged": flagged, "format": fmt}
+
+
 def clean_qa_prediction(raw_text: str) -> str:
     """Extract concise candidate answer span from a raw QA generation."""
     text = raw_text.strip()

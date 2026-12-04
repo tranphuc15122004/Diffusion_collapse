@@ -10,7 +10,15 @@ from typing import Any, Mapping, Sequence
 import numpy as np
 
 from src.metrics.diversity import _l2_normalize, vendi_score
-from src.metrics.knowledge import clean_qa_prediction, classify_open_outcome, compute_coverageqa_metrics, is_refusal
+from src.metrics.knowledge import (
+    clean_qa_prediction,
+    classify_open_outcome,
+    classify_open_outcome_symmetric,
+    compute_coverageqa_metrics,
+    is_refusal,
+    is_short_output,
+    punctuation_cutoff_flag,
+)
 from src.metrics.stats import holm_bonferroni, paired_permutation_test
 
 _WORD_RE = re.compile(r"[A-Za-z0-9']+")
@@ -79,6 +87,52 @@ def classify_sample_validity(
     }
 
 
+def classify_sample_validity_symmetric(
+    preds: Sequence[str],
+    max_rep4: float = 0.05,
+    short_word_thresh: int = 12,
+) -> dict[str, Any]:
+    """Classify per-response validity symmetrically across AR and dLLM outputs."""
+    outcomes: list[str] = []
+    sym_valid_mask: list[bool] = []
+    sym_clean_mask: list[bool] = []
+    short_output_mask: list[bool] = []
+    punct_cutoff_mask: list[bool] = []
+    punct_cutoff_prose_mask: list[bool] = []
+    rep4_per_sample: list[float] = []
+    word_lens: list[int] = []
+
+    for pred in preds:
+        outcome = classify_open_outcome_symmetric(pred)
+        rep4 = per_sample_fourgram_repeat(pred, n=4)
+        wlen = len((pred or "").replace("\u200b", "").strip().split())
+        is_sub = outcome == "substantive"
+        pflag = punctuation_cutoff_flag(pred)
+        flagged = bool(pflag["flagged"])
+        prose_flagged = flagged and (pflag["format"] == "prose")
+        is_short = is_short_output(pred, min_words=short_word_thresh)
+
+        outcomes.append(outcome)
+        sym_valid_mask.append(is_sub)
+        sym_clean_mask.append(is_sub and (rep4 < max_rep4))
+        short_output_mask.append(is_short)
+        punct_cutoff_mask.append(flagged)
+        punct_cutoff_prose_mask.append(prose_flagged)
+        rep4_per_sample.append(rep4)
+        word_lens.append(wlen)
+
+    return {
+        "outcomes": outcomes,
+        "sym_valid_mask": sym_valid_mask,
+        "sym_clean_mask": sym_clean_mask,
+        "short_output_mask": short_output_mask,
+        "punct_cutoff_mask": punct_cutoff_mask,
+        "punct_cutoff_prose_mask": punct_cutoff_prose_mask,
+        "rep4_per_sample": rep4_per_sample,
+        "word_lens": word_lens,
+    }
+
+
 def compute_valid_pair_diversity(
     embeddings: np.ndarray,
     valid_mask: Sequence[bool],
@@ -95,6 +149,7 @@ def compute_valid_pair_diversity(
     if k < 2:
         return {
             "valid_pair_diversity": 0.0,
+            "valid_pair_frac": 0.0,
             "conditional_dissimilarity": float("nan"),
             "validity_rate": validity_rate,
             "n_valid": float(n_valid),
@@ -107,10 +162,12 @@ def compute_valid_pair_diversity(
     pair_dissim = dissim[iu]
 
     total_pairs = k * (k - 1) / 2.0
+    valid_pair_frac = float(np.sum(pair_valid) / total_pairs) if total_pairs > 0 else 0.0
     valid_pair_div = float(np.sum(pair_dissim[pair_valid]) / total_pairs) if np.any(pair_valid) else 0.0
     cond_dissim = float(np.mean(pair_dissim[pair_valid])) if np.any(pair_valid) else float("nan")
     return {
         "valid_pair_diversity": valid_pair_div,
+        "valid_pair_frac": valid_pair_frac,
         "conditional_dissimilarity": cond_dissim,
         "validity_rate": validity_rate,
         "n_valid": float(n_valid),
