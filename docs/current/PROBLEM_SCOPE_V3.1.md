@@ -1,136 +1,126 @@
-# Beyond Premature Termination: Problem Scope, Insights & Paper Blueprint (`V3.1`)
+# Beyond Premature Termination: Problem Scope, Symmetric Insights & Paper Blueprint (`V3.1 — P0 Audited`)
 
 > **Target Venue:** ACL 2027 Main Conference — Special Theme Track (*Homogenization and Knowledge Collapse in LLMs*)
-> **Status:** **FROZEN & SIGNED OFF — GATE 4B CLOSED (`2026-12-02`)** | **Verdict:** **SCENARIO A/B — STRONG CONDITIONAL GO**
-> **Evidence & Execution Docs:** [PHASE_A5_PLUS_REPORT.md](PHASE_A5_PLUS_REPORT.md) | [PHASE_A5_REVALIDATION_REPORT.md](PHASE_A5_REVALIDATION_REPORT.md) | [MASTER_EXECUTION_ROADMAP.md](MASTER_EXECUTION_ROADMAP.md) | [PROBLEM_SCOPE_V3.md](PROBLEM_SCOPE_V3.md) *(superseded)*
+> **Status:** **P0 AUDITED & RECALIBRATED (`2026-12-02`)** | **Gate 4B Decision:** **SCENARIO A/B — CONDITIONAL GO TO `WS-5` FALSIFICATION**
+> **Governing Docs:** [LITERATURE_SURVEY_2025_2026.md](LITERATURE_SURVEY_2025_2026.md) *(22 audited papers)* | [SPLIT_MANIFEST.json](SPLIT_MANIFEST.json) *(3-tier leak-free splits)* | [PHASE_A5_WS5_SPEC.md](PHASE_A5_WS5_SPEC.md) | [PHASE_A5_PLUS_REPORT.md](PHASE_A5_PLUS_REPORT.md) | [MASTER_EXECUTION_ROADMAP.md](MASTER_EXECUTION_ROADMAP.md) | [CODEX_GPT61_REVIEW_V31.md](CODEX_GPT61_REVIEW_V31.md)
 
 ---
 
 ## TL;DR — The Whole Paper in 30 Seconds
 
-1. **The Apparent Paradox:** Under default deterministic samplers (`entropy`, `maskgit+`, `topk_margin`, `Semi-AR B=32`), post-trained discrete diffusion LLMs (`Dream-7B`, `LLaDA-8B`) **homogenize *worse* than their autoregressive (AR) twins** (`Qwen2.5-7B`, `Llama-3.1-8B`)—yet position-stochastic decoding (`origin` / `alg_temp=1.0`) proves their weights still retain **higher** latent diversity than AR `T=1.0`.
-2. **The Real Problem (*Failure Transmutation*):** Existing inference fixes do not cure this collapse; they **trade one failure mode for another** across a 3-corner triangle—**Premature Truncation (`H1`)** ↔ **Forced-Length Saturation & 4-gram Repetition** ↔ **Valid Diversity Compression (`H2`) / Parallel Breakdown (`T=L/2`)**.
-3. **Why It Happens & What We Build:** Three-branch causal interventions show a single early `<eos>` commitment spikes prefix `<eos>` probability by **`+66.8 pp`** (`1–4` tokens ahead), while matched-mean temperature scheduling proves early *multi-step* position exploration (`high_to_low`) strictly beats `low_to_high` and single-step noise (`first_step`). We turn these insights into a **training-free, strict iso-NFE (`forwards == T`) commitment controller** effective at both `T=L` and parallel `T=L/2`.
+1. **Decoding-Accessible Diversity:** Under default deterministic confidence/entropy samplers (`entropy`, `maskgit+`, `topk_margin`, `Semi-AR B=32`), post-trained discrete diffusion LLMs (`Dream-7B-Inst`, `LLaDA-8B-Inst`) exhibit sharp semantic homogenization relative to autoregressive (AR) reference curves (`Qwen2.5-7B-Inst`, `Llama-3.1-8B-Inst`). Changing only the sampler (`alg_temp=1.0`, `origin`) recovers substantial diversity on the tested checkpoints and prompts without updating model weights (contrasting boundedly with OLMo 3 AR post-training loss in `arXiv:2604.16027`).
+2. **The Real Problem (*Empirical Failure Transmutation*):** Simple inference interventions rotate errors across a three-way trade-off on tested configs rather than resolving all constraints simultaneously: **short/unfulfilled stubs & premature cutoffs (`H1`)** ↔ **forced-length canvas saturation & 4-gram loops (`(ON, ON)`)** ↔ **persistent semantic compression (`Semi-AR B=32`) or parallel quality degradation (`Explicit LTR` at `T=L/2`)**.
+3. **Rigorous Next Step (`WS-5 -> Conditional Phase B`):** Symmetric AR/dLLM re-evaluation reveals that text-only `SymValidPair` is easily inflated by short unfulfilled stubs in non-`eos35` baselines (`EGI (OFF)` `0.261` despite `47.5%` outputs `<12` words). Before designing any new Phase B method, [PHASE_A5_WS5_SPEC.md](PHASE_A5_WS5_SPEC.md) runs a pre-registered `2×2` factorial test of **`EOSER × TAPS` (NeurIPS 2026)** on **truly untouched validation prompts (`val_unseen`, `40q`)** plus a verifiable **Short-Answer Constraint Suite (`20–30q`)** and **`BF16` `WS-3` replication**.
 
 ---
 
-## 1. The Problem: Why Do Discrete Diffusion LLMs Collapse at Inference Time?
+## 1. The Problem: Symmetric Evaluation & Empirical Failure Patterns
 
-Under $K=8$ sampling with frozen protocol (`seed=42`, `BF16 + FP32`, `BAAI/bge-m3`, `Mistral-7B-v0.3`), post-trained dLLMs look trapped inside **The Failure Transmutation Triangle**:
+Evaluating $K=8$ generations symmetrically across dLLMs (`Dream-7B`, `LLaDA-8B`) and AR reference models (`Qwen2.5-7B`, `Llama-3.1-8B`) under `configs/r6_protocol.yaml` (`seed=42`, `BAAI/bge-m3`, `Mistral-7B-v0.3`) exposes why naïve interventions stall inside a three-way trade-off:
 
 ```mermaid
 flowchart TD
-    S["Post-Trained dLLM Weights (Rich Latent Diversity Preserved)"] --> D["Default Deterministic Decoding (entropy, maskgit+, TPP)"]
-    D --> C1["Corner 1: Premature Termination H1 (Trunc 69%-95%, ActLen 13-36, ValidPair 0.005-0.045)"]
-    C1 -- "Fix A: Suppress EOS (eos35) / Length Padding" --> C2["Corner 2: Forced-Length Saturation and Loops (ActLen ~126, Rep4 9%-23%)"]
-    C1 -- "Fix B: Semi-AR B=32 / EGI / DAEDAL / LTR" --> C3["Corner 3: Persistent H2 or T=L/2 Breakdown (ValidPair 0.033-0.097, Rep4 12.8% at T=L/2)"]
-    C2 -. "Still misses valid diversity gap" .-> GOAL["Target Zone: Valid Semantic Diversity Recovery (ValidPair >= 0.15, Rep4 < 2%, Trunc < 5% at Iso-NFE)"]
-    C3 -. "All 2026 baselines fail to reach" .-> GOAL
+    S["Post-Trained dLLM Checkpoint (Decoder-Accessible Diversity Preserved)"] --> D["Default Deterministic Samplers (entropy, maskgit+, TPP)"]
+    D --> C1["Corner 1: Short Outputs, Refusals, and Unfulfilled Stubs (Short<12w 47%-91%)"]
+    C1 -- "Fix A: Fixed EOS Block (eos35) / Time Suppression" --> C2["Corner 2: Forced-Length Saturation and 4-gram Loops (ActLen ~126, Rep4 5%-23%)"]
+    C1 -- "Fix B: Semi-AR B=32 / Dynamic DAEDAL / LTR" --> C3["Corner 3: Persistent Compression H2 (Semi-AR SymVP 0.070 vs 0.160) or T=L/2 Breakdown"]
+    C2 -. "Still loops on short prompts & lowers SymValidPair (0.081-0.119)" .-> GOAL["Target Zone: Complete Diverse Responses Across Short & Open Prompts (Rep4 < 2%, Compliance >= 85%, High SymValidPair)"]
+    C3 -. "Compressed diversity / lower CovQA / T=L/2 loops" .-> GOAL
 ```
 
 ### Central Research Question (RQ)
-> *Across matched twin dLLM–AR controls (`Dream-7B/Qwen2.5-7B` and `LLaDA-8B/Llama-3.1-8B`), how much of inference-time homogenization comes from premature truncation (`H1`) vs. direct sampler-induced diversity compression (`H2`); why do existing 2026 length-control and arbitrary-order baselines fail to break **Failure Transmutation**; and can a **training-free, strict iso-NFE commitment controller** recover valid semantic diversity and multi-answer coverage at both full-step (`T=L`) and parallel (`T=L/2`) budgets?*
+> *Across `Dream-7B-Inst` (vs. `Qwen2.5-7B-Inst` reference) and `LLaDA-8B-Inst` (vs. `Llama-3.1-8B-Inst` reference) evaluated symmetrically, how much decoding-time homogenization stems from short/truncated validity loss (`H1`) vs. direct semantic compression (`H2`); why do existing baselines rotate among short-output/stubbing failure, forced-length repetition, and parallel `T=L/2` degradation; and does combining state-of-the-art 2026 baselines (`EOSER × TAPS`) resolve this trade-off on unseen validation prompts—or does a reproducible gap remain requiring state-dependent commitment control?*
 
 ---
 
-## 2. Four Verified Empirical Insights (`BF16 + FP32` Evidence)
+## 2. Four Audited Empirical Insights (Symmetric `BF16 + FP32` Recompute)
 
-### Insight 1 — Collapse Combines Truncation (`H1`) and Direct Compression (`H2`), and Is Purely Inference-Time
-* **Plain takeaway:** Raw `entropy (OFF, OFF)` homogenization is driven mainly by heavy truncation (`H1`). However, once length/termination is matched or preserved, a genuine diversity gap (`H2`) remains—while unlocking position stochasticity proves post-trained dLLM weights have *not* lost diversity.
+### Insight 1 — Symmetric `H1` vs. `H2` Disentanglement (with `SymValidPair` Decomposition)
+Fixing the `classify_open_outcome` asymmetry (`analyze_h1_h2_homogenization.py` previously passed `act_len` only on dLLM trajectories, unfairly marking valid `<16`-token AR titles/sentences `substantive` and identical dLLM outputs `truncated_stub`) and decomposing `SymValidPair = PairFrac × CondDissim` clarifies `H1` vs. `H2`:
 
-| Evidence Regime | What Is Compared | Key Verified Finding (`p_holm`) | Interpretation |
+| Regime & Split | Comparison | Exact Symmetric Finding (`p_holm`, prompt-level) | Calibrated Interpretation |
 | :--- | :--- | :--- | :--- |
-| **Default `entropy` (`pilot 30q`)** | Valid common prompts (`m=4`, `n=6` Dream / `n=8` LLaDA; `Clean%=19.2% / 29.6%`) | `ValidVS m=4` matches AR (`2.208 vs 2.221` Qwen `T=1.0`, `1.754 vs 1.767` Llama `T=0.6`, `p_holm=1.0`) | Raw `entropy` collapse is largely **`H1` (truncation)** |
-| **`LLaDA Semi-AR B=32` (`pilot 30q`)** | `Clean%=65.0%` (`n=21` common at `m=4`) vs `Llama T=1.0` | Trails on `ValidVS m=4` (`1.771 vs 2.080`), `ValidPair` (`0.041 vs 0.160`), `CovQA` (`0.167 vs 0.338`, all **`p_holm < 0.0001`**) | Persistent **`H2` (direct compression)** |
-| **Matched Termination `(ON, OFF) -> (ON, ON)` (`fm4_30`)** | Equal `Words ~ 92–98`, `Trunc ~ 0%` on `MaskGIT+` | Position noise lifts `ValidPair Clean` (`0.036 -> 0.119`, `p_holm=0.012` Dream; `0.039 -> 0.114`, `p_holm=0.0072` LLaDA) | Position determinism directly causes **`H2`** |
-| **Length OLS & `2×2` Factorial (`WS-1`)** | `uncond_vs_05 ~ log1p(mean_words)` & `I_AB` on `mean_rep4` | Length explains almost zero variance (`R² = 0.048` Dream, `0.005` LLaDA); `I_AB` on `VS` is *complementary* and cuts `Rep4` (`-0.137, p=0.0128` Dream `maskgit+`; `-0.091, p=0.0248` LLaDA `maskgit+`) | Both axes are needed, yet naive `(ON, ON)` still leaves residual `Rep4` |
-
-*(Methodological caveat: post-treatment conditioning on observed validity/length is reported strictly alongside experimental `(ON, OFF)` vs `(ON, ON)` contrasts.)*
+| **Default `entropy` (`pilot 30q`)** | `Dream-Inst` vs `Qwen T=1.0` | `SymValidPair 0.089 vs 0.143` (`p_holm=0.0108`), `PairFrac 0.613 vs 0.957` (`p_holm=0.0032`), while `CondDissim (n=20) = 0.150 vs 0.150` (`p_holm=1.0`) & `SymVS m=4 = 2.104 vs 2.192` (`p_holm=0.7800`) | Raw `entropy` collapse is **predominantly `H1` (`PairFrac` / short-stub loss)** *(note: `p_holm=1.0` reflects matched sample point estimates, not formal equivalence margin)*. |
+| **`LLaDA Semi-AR B=32` (`pilot 30q`)** | `SymClean%=0.850` vs `Llama T=1.0` | Trails across ALL symmetric metrics: `SymValidPair 0.070 vs 0.160`, **`CondDissim 0.084 vs 0.156` (`n=27`)**, **`SymVS m=4 1.792 vs 2.230`**, **`CovQA 0.167 vs 0.338`** (all **`p_holm < 0.0001`**) | **Persistent `H2`** even when validity (`85%`) and length (`Words=57.9`) are largely intact. |
+| **Matched Termination `(ON, OFF) -> (ON, ON)` (`fm4_30`)** | Equal `Words ~ 92–98`, `ShortAct<16 ~ 0%` | Adding `alg_temp=1.0` lifts `MaskGIT+ SymValidPair` (`0.036 -> 0.119`, `p_holm=0.0120` Dream; `0.039 -> 0.114`, `p_holm=0.0072` LLaDA) and `Prefix W=32` (`2.781 -> 4.557` Dream; `2.725 -> 4.223` LLaDA, `p_holm=0.0072`) | Removing deterministic order determinism directly raises semantic diversity when termination is matched. |
+| **Length OLS & `2×2` Factorial (`WS-1`)** | `uncond_vs_05 ~ log1p(mean_words)` & $I_{AB}$ | OLS $R^2 = 0.048$ (Dream) / $0.005$ (LLaDA); $I_{AB}$ on `VS` is *complementary* and reduces `Rep4` (`-0.137, p=0.0128` Dream `maskgit+`; `-0.091, p=0.0248` LLaDA `maskgit+`) | Both termination control and order exploration help, yet fixed `(ON, ON)` leaves `4.6%–9.7%` repetition. |
 
 ---
 
-### Insight 2 — Every Existing 2026 Baseline Remains Trapped in Failure Transmutation
-* **Plain takeaway:** No 2026 baseline—whether select-then-sample (`TPP`), entropy-guided initialization (`EGI`), dynamic length expansion (`DAEDAL`, ICLR'26), `Semi-AR B=32`, fixed `(ON, ON)`, or `Explicit LTR`—simultaneously prevents truncation, eliminates repetition, and approaches the `AR T=1.0` valid-diversity ceiling (`ValidPair = 0.205–0.210`). Crucially, sequential `Explicit LTR` looks strong at `T=L` **only to break sharply in parallel `T=L/2`**.
+### Insight 2 — Recomputed Baseline Scorecard Reveals Both Failure Transmutation AND a Stub-Validity Confound
+Under **symmetric** evaluation (`results/phase_a5_plus/WS2_COMPLETE_ANALYSIS.md`), removing the `act_len < 16` penalty causes non-`eos35` methods (`EGI (OFF)`, `origin`, `Dream DAEDAL`, `Explicit LTR`) to jump sharply on raw `SymValidPair`—exposing an essential methodological lesson:
 
-| Method & Budget (`fm4_30`, `Dream / LLaDA`) | `Mean NFE` *(Cov+Inf)* | `TruncRate` | `Rep4%` | `ActLen` | `Clean%` | `ValidPair (Clean)` | `CovQA NormRec` | `Macro GeoPPL` | Verdict |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| **`entropy (OFF, OFF)` (`T=L`)** | `96.0 / 96.0` | `80.0% / 67.5%` | `0.0% / 0.2%` | `19.7 / 35.8` | `20.0% / 32.5%` | `0.045 / 0.018` | `0.212 / 0.237` | `17.42 / 20.38` | **Truncates (`H1`)** |
-| **`tpp (OFF, OFF)` (`T=L`)** | `96.0 / 96.0` | **`87.5% / 68.8%`** | `0.0% / 0.2%` | `18.7 / 34.5` | `12.5% / 31.2%` | `0.014 / 0.026` | `0.212 / 0.250` | `16.62 / 21.02` | **Still Truncates** |
-| **`tpp + eos35` (`T=L`)** | `96.0 / 96.0` | `0.0% / 0.0%` | **`20.6% / 10.2%`** | `127.3 / 126.1` | `56.2% / 63.7%` | `0.066 / 0.079` | `0.237 / 0.237` | `3.36 / 3.72` *(loop)* | **Transmutes -> Loops** |
-| **`egi (OFF, OFF)` (`T=L`)** | `96.0 / 96.0` | **`45.0% / 27.5%`** | `0.2% / 0.3%` | `29.4 / 51.3` | `52.5% / 65.0%` | `0.084 / 0.071` | `0.263 / 0.250` | `18.02 / 11.40` | **Truncates (~1/3–1/2)** |
-| **`egi + eos35` (`T=L`)** | `96.0 / 96.0` | `0.0% / 0.0%` | **`9.7% / 9.4%`** | `126.5 / 125.9` | `62.5% / 63.7%` | `0.080 / 0.077` | `0.250 / 0.263` | `4.00 / 3.82` *(loop)* | **Transmutes -> Loops** |
-| **`daedal` (ICLR'26 port, dynamic)** | `56.5 / 39.6` | **`31.2% / 40.0%`** | `0.3% / 0.3%` | `79.5 / 65.0` | `68.8% / 58.8%` | **`0.090 / 0.039`** | **`0.212 / 0.212`** | `8.53 / 18.18` | **Truncates + Low Diversity** |
-| **`Fixed maskgit+ (ON, ON)` (`T=L`)** | `96.0 / 96.0` | `0.0% / 0.0%` | **`9.6% / 4.6%`** | **`125.9 / 125.7`** | `71.3% / 78.7%` | `0.119 / 0.114` | `0.263 / 0.375` | `5.00 / 5.31` | **Saturates + Repeat Gap** |
-| **`explicit_ltr` (`T=L`)** | `96.0 / 96.0` | `10.0% / 18.8%` | `0.8% / 3.7%` | `88.0 / 81.9` | `85.0% / 76.2%` | `0.155 / 0.104` | `0.263 / 0.250` | `5.93 / 6.65` | **Strong only at `T=L`** |
-| **`explicit_ltr` (`T=L/2`, Parallel)** | `48.0 / 48.0` | **`15.0% / 15.0%`** | **`12.8% / 5.1%`** | `81.6 / 80.4` | `61.3% / 67.5%` | `0.096 / 0.097` | `0.263 / 0.225` | **`21.87 / 21.29`** | **Breaks at `T=L/2` (`16x` Rep4 Dream)** |
-| **`(ON, ON)` (`T=L/2`, Parallel)** | `48.0 / 48.0` | **`2.5% / 0.0%`** | `9.2% / 7.3%` | `124.5 / 126.7` | `70.0% / 70.0%` | `0.107 / 0.081` | **`0.325 / 0.325`** | `5.38 / 5.18` | **Beats LTR at `T=L/2`, still loops** |
-| **`AR T=1.0` (`Qwen / Llama` Ref.)** | — | — | `0.1% / 0.1%` | — | `100% / 100%` | **`0.205 / 0.210`** | `0.263 / 0.475` | — | **Valid-Diversity Ceiling** |
+| Method & Budget (`fm4_30`: `10 CovQA + 10 InfChat`, `Dream / LLaDA`) | `InfNFE` *(frontier)* | `SymClean%` | `PairFrac` | `CondDissim` | **`SymValidPair`** | `Short<12w` | `Rep4%` | `ActLen` | `CovQA NormRec` | `Macro GeoPPL` | Honest Diagnosis |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **`entropy (OFF, OFF)` (`T=L`)** | `128 / 128` | `67.5% / 71.3%` | `0.654 / 0.700` | `0.198 / 0.163` | `0.122 / 0.114` | **`80.0% / 67.5%`** | `0.0% / 0.2%` | `19.7 / 35.8` | `0.212 / 0.237` | — | Heavy short-output & refusal loss |
+| **`tpp (OFF, OFF)` (`T=L`)** | `96 / 96` | `70.0% / 71.3%` | `0.700 / 0.700` | `0.202 / 0.160` | `0.141 / 0.112` | **`87.5% / 68.8%`** | `0.0% / 0.2%` | `18.7 / 34.5` | `0.212 / 0.250` | `16.62 / 21.02` | `30%` spurious refusals + short stubs |
+| **`tpp + eos35` (`T=L`)** | `96 / 96` | `56.2% / 63.7%` | `0.450 / 0.604` | `0.181 / 0.145` | `0.066 / 0.079` | `3.7% / 0.0%` | **`20.6% / 10.2%`** | `127.3 / 126.1` | `0.237 / 0.237` | `3.36 / 3.72` *(loop)* | **Transmutes into severe loops** |
+| **`egi (OFF, OFF)` (`T=L`)** | `96 / 96` | `91.2% / 83.8%` | `0.843 / 0.789` | `0.316 / 0.193` | **`0.261 / 0.155`** | **`47.5% / 27.5%`** | `0.2% / 0.3%` | `29.4 / 51.3` | `0.263 / 0.250` | `18.02 / 11.40` | **High text-only `SymVP` inflated by unfulfilled stubs!** |
+| **`egi + eos35` (`T=L`)** | `96 / 96` | `62.5% / 63.7%` | `0.446 / 0.525` | `0.234 / 0.177` | `0.080 / 0.077` | `0.0% / 0.0%` | **`9.7% / 9.4%`** | `126.5 / 125.9` | `0.250 / 0.263` | `4.00 / 3.82` *(loop)* | **Transmutes into loops + saturation** |
+| **`daedal` (ICLR'26 port, dynamic NFE)** | `56.5 / 39.6` | `96.3% / 76.2%` | `0.929 / 0.725` | `0.180 / 0.151` | **`0.160 / 0.099`** | **`31.2% / 40.0%`** | `0.3% / 0.3%` | `79.5 / 65.0` | **`0.212 / 0.212`** | `8.53 / 18.18` | Cheap NFE; weak on LLaDA & `CovQA` |
+| **`Fixed maskgit+ (ON, ON)` (`T=L`)** | `128 / 128` | `71.3% / 78.7%` | `0.571 / 0.682` | `0.252 / 0.215` | `0.119 / 0.114` | `1.3% / 1.3%` | **`9.6% / 4.6%`** | `125.9 / 125.7` | `0.263 / 0.375` | `5.00 / 5.31` | High `CovQA`; saturates & loops |
+| **`explicit_ltr` (`T=L`)** | `128 / 96` | `95.0% / 85.0%` | `0.904 / 0.811` | `0.258 / 0.199` | **`0.226 / 0.150`** | `11.3% / 20.0%` | `0.8% / 3.7%` | `88.0 / 81.9` | `0.263 / 0.250` | `5.93 / 6.65` | Strong sequential baseline at `T=L` |
+| **`explicit_ltr` (`T=L/2`, Parallel)** | `48 / 48` | `76.2% / 77.5%` | `0.586 / 0.643` | `0.296 / 0.235` | `0.171 / 0.137` | `13.8% / 16.3%` | **`12.8% / 5.1%`** | `81.6 / 80.4` | `0.263 / 0.225` | **`21.87 / 21.29`** | **Breaks on Dream (`16x` Rep4, high PPL)** |
+| **`(ON, ON)` (`T=L/2`, Parallel)** | `48 / 48` | `71.3% / 70.0%` | `0.589 / 0.593` | `0.209 / 0.175` | `0.108 / 0.081` | `2.5% / 0.0%` | **`9.2% / 7.3%`** | `124.5 / 126.7` | **`0.325 / 0.325`** | `5.38 / 5.18` | High `CovQA`, saturates & loops |
+| **`AR T=1.0` (`Qwen / Llama` Ref.)** | — | `100% / 100%` | `1.000 / 1.000` | `0.205 / 0.210` | **`0.205 / 0.210`** | `10.0% / 17.5%` | `0.1% / 0.1%` | — | `0.263 / 0.475` | — | AR reference (notes: 128-tok cap clips prose) |
 
----
-
-### Insight 3 — Two Mechanistic Root Causes Explain *Why* This Happens
-1. **Asymmetric Backward EOS Spillover (`WS-3`, 3-branch same-position intervention on `Dream-Inst`, `T4`):**
-   - Holding early decoding state $x_t$ ($t \le 7$) and exact position $i^*$ fixed, comparing **Branch A (`commit <eos>`)** vs. **Branch B (`keep [MASK]`)** and **Branch C (`commit top non-EOS content`)**:
-   - Committing `<eos>` instead of content (`A - C`) spikes prefix $P_{\text{EOS}}$ by **`+0.6678`** (`1–4` tokens ahead), **`+0.2522`** (`5–16` ahead), and **`+0.2562`** (`17–64` ahead)—while distant prefix (`>64`) barely moves (`+0.0152`).
-   - Downstream (`K=4` matched-NFE rollouts): flipping just that single early `<eos>` decision drops open-ended truncation from **`0.75–1.00 -> 0.00`** (`infchat_001, 017, 031`) while short prompts (`infchat_032, 035`) still finish naturally at `ActLen = 15.0`.
-2. **Multi-Step Early Exploration Asymmetry (`WS-2d`, `entropy + eos35` at matched mean `alg_temp = 0.5` with $\widetilde{H}_\pi$):**
-   - **`first_step`** (stochasticity only on step 1, $\widetilde{H}_\pi = 0.007$) fails (`Dream Rep4 = 21.3%`, `ValidPair = 0.065`, $p_{\text{holm}}=0.0372$ vs `const05`).
-   - **`high_to_low` (`1.0 -> 0.0`, $\widetilde{H}_\pi = 0.660 / 0.685$)** strictly outperforms time-reversed **`low_to_high` (`0.0 -> 1.0`, $\widetilde{H}_\pi = 0.610 / 0.605$)** on both dLLMs (`VS: 4.114 vs 3.790` Dream, `3.880 vs 3.448` LLaDA; `Rep4: 10.0% vs 14.8%` Dream, `5.5% vs 9.5%` LLaDA; `ValidPair: 0.081 vs 0.068` Dream, `0.100 vs 0.087` LLaDA, with LLaDA `ValidVS m=4 = 2.404`).
+**Crucial Audit Discovery:** Inspection of `ws2_dream_egi_off` shows why raw text-only `SymClean%` (`words >= 3 && not refusal && rep4 < 0.05`) gives `0.261`: `EGI (OFF)` emits many **unfulfilled preambles and 4-word stubs** (e.g., cover letter -> `"Your cover letter is ready. Copy and paste here."`, movie plot -> `"Sure, here's the plot..."`, story -> `"The world was silent."`). Neither asymmetric `act_len < 16` (which mislabels genuine short answers like `infchat_032, 035` in AR vs dLLM) nor length-blind text heuristics suffice on their own—motivating prompt-aware compliance + early human completeness calibration in `WS-5`.
 
 ---
 
-### Insight 4 — Honest Negative Controls (What We Explicitly Ruled Out)
+### Insight 3 — Mechanistic Probes (Exact Provenance & Honest Limits)
+1. **Local Counterfactual `<eos>` Spillover (`WS-3` — `NF4` `Tesla T4` Pilot Probe):**
+   - On `5` InfChat prompts (`Dream-7B-Inst`, `precision="nf4"`, candidate EOS states found across seeds `42–44` where top non-EOS tokens were punctuation `"`, `.`, `!`), committing `<eos>` vs top non-EOS token at the exact same early state $x_t$ and position $i^*$ spikes prefix $P_{\text{EOS}}$ (`1–4` ahead: `+0.6678`, `5–16`: `+0.2522`, `17–64`: `+0.2562`, `>64`: `+0.0152`), shifting `K=4` open-ended short-stop rates on `infchat_001, 017, 031` from `0.75–1.00 -> 0.00` (with two shifting to `ActLen = 127–128`).
+   - **Planned P1 upgrade ([PHASE_A5_WS5_SPEC.md](PHASE_A5_WS5_SPEC.md)):** Replicate in **`BF16` across BOTH `Dream-7B-Inst` and `LLaDA-8B-Inst`**, pre-registered state selection, substantive non-EOS content controls, bidirectional distances, prompt-level CIs, and completion correctness checks.
+2. **Noise-Timing Schedule Asymmetry (`WS-2d`, `entropy + eos35`, mean `alg_temp = 0.5`):**
+   - Consistent with the temporal division of labor shown by *TAPS* (NeurIPS 2026, `arXiv:2601.22629`), **`high_to_low` (`1.0 -> 0.0`, $\widetilde{H}_\pi = 0.660 / 0.685$)** outperforms time-reversed **`low_to_high` (`0.0 -> 1.0`, $\widetilde{H}_\pi = 0.610 / 0.605$)** (`VS: 4.114 vs 3.790` / `3.880 vs 3.448`, `Rep4: 10.0% vs 14.8%` / `5.5% vs 9.5%`), while `first_step` ($\widetilde{H}_\pi = 0.007$) fails (`21.3%` Dream repeat).
+   - **Honest comparison with `const05`:** Under `const05` (constant `0.5`, $\widetilde{H}_\pi = 0.692 / 0.712$), Dream `const05` achieves **`SymValidPair = 0.100, Rep4 = 7.5%`** vs `high_to_low` `0.081, 10.0%` (differences not statistically significant on `n=10`), and LLaDA `const05` achieves `0.098, 8.1%` vs `0.100, 5.5%`. Thus `const05` remains a mandatory baseline alongside `high_to_low` and `TAPS`, and annealing alone does not prevent `5.5%–10.0%` loops under `eos35`.
 
-| Retracted / Negative Hypothesis | Verified BF16 + FP32 Evidence | Paper Treatment |
+---
+
+### Insight 4 — Explicit Negative Controls
+| Retracted / Negative Claim | Verified Evidence | Paper Treatment |
 | :--- | :--- | :--- |
-| **`FM-3` PopQA Tail Collapse under step compression** | `PopQA Full 200q` (`T=64->16`): `R-THR = 0.990 [0.837, 1.124]` (`p=0.874` Dream); `1.092 [0.930, 1.298]` (`p=0.746` LLaDA) | **Dropped** from core claims; reported briefly as clean negative control |
-| **`AR-init vs From-scratch` architectural dichotomy** | `Dream` and `LLaDA` suffer the same Failure Transmutation family; legacy Dream `AR-lock` came from `fp16 NaN` (`A3 = A0`, `A2 = A1`) | **Retracted**; forensic `fp16 NaN` lesson reported concisely |
-| **dLLM post-training resistance on `CovQA`** | Paired `Base -> Inst` DiD vs AR twins: `p_holm = 0.3312–1.0000` | **Retracted**; no overclaiming on `CovQA` resistance |
-| **Hard PPL target & universal NF4 invariance** | Loop-heavy runs deflate `GeoPPL` (`3.11–3.76`); NF4 pilot check `|ΔTrunc|=0.012` on `fm4_30` only | **`Prompt-Macro GeoPPL`** used strictly as guardrail; no universal quantization extrapolation |
+| **`FM-3` PopQA Tail Collapse under step compression** | `PopQA Full 200q` (`BF16`, `T=64->16`): `R-THR = 0.990 [0.837, 1.124]` (`p=0.874` Dream); `1.092 [0.930, 1.298]` (`p=0.746` LLaDA) | **Dropped** from core claims; concise negative control |
+| **Absolute `AR-init vs From-scratch` dichotomy** | Both `Dream` & `LLaDA` exhibit Failure Transmutation; legacy Dream `AR-lock` came from `fp16 NaN` (`A3=A0`, `A2=A1`) | **Retracted**; forensic `fp16 NaN` lesson reported |
+| **dLLM post-training resistance on `CovQA`** | Paired `Base -> Inst` DiD vs AR twins: `p_holm = 0.3312–1.0000` | **Retracted** |
+| **Hard PPL target & sweeping "weights lost vs intact"** | Loop-heavy runs deflate `GeoPPL` (`3.11–3.76`); AR `2604.16027` only tested OLMo 3; `non-fm4_30` had prior `pilot 30q`/`PopQA` exposure | **`Prompt-Macro GeoPPL`** diagnostic only; strict 3-tier [SPLIT_MANIFEST.json](SPLIT_MANIFEST.json) |
 
 ---
 
-## 3. Phase B Method Direction & Locked Acceptance Criteria
+## 3. Pre-Phase B Falsification (`WS-5`) & Unified Gate B Criteria
 
-### 3.1. Method Direction (Candidate Mechanism, Data-Driven, Strict Iso-NFE)
-To break out of all three corners of the Failure Transmutation Triangle **without training or extra forward passes (`forwards == T`)**, Phase B pairs two mechanisms directly motivated by `WS-3` and `WS-2d`:
+### 3.1. Stage Gate Before Phase B (`WS-5`: `2×2 EOSER × TAPS`)
+Phase B controller development (`Step B1–B3`) is **explicitly conditional on Decision State 4** in [PHASE_A5_WS5_SPEC.md](PHASE_A5_WS5_SPEC.md):
+- Run a faithful `2×2` factorial port of **`EOSER`** (`c_i <- gamma_s * c_i` ranking) and **`TAPS`** (NeurIPS 2026 prompt-span perturbation + norm projection) on shared base sampler `entropy` at `T=L` and `T=L/2`, validate on **`val_unseen` (`40q`) + `20–30` Verifiable Short-Answer Constraint Suite**, and replicate `WS-3` in `BF16` across both Dream and LLaDA.
+- Only if `EOSER × TAPS` and `const05` / `Explicit LTR` reproducibly leave an unresolved gap on `val_unseen` do we proceed to a **state-dependent iso-NFE controller** (which must prove state-sensitivity at fixed decoding step $t$ and predict quality on unseen prompts). Otherwise (Decision State 3), we deliver a clean ACL 2027 **Diagnosis + Symmetric Recovery Conditions** paper without forcing an unnecessary algorithm.
 
-```mermaid
-flowchart LR
-    X["State x_t at Step t (Budget T = L or L/2)"] --> G["1. State-Dependent Termination Gate (Asymmetric EOS vs Content Utility)"]
-    G --> E["2. Multi-Step Early Exploration Schedule (High to Low + Refinement)"]
-    E --> C["Commit k_t Tokens at Strictly Iso-NFE (forwards == T)"]
-    C --> OUT["Short Prompts Stop Cleanly + Open Prompts Stay Diverse Without Loops"]
-```
-
-1. **State-Dependent Termination Gating (Not Fixed `eos35`):** Prevent premature backward `<eos>` cascades early only while content commitment risk remains unresolved, releasing `<eos>` naturally once prefix completion is warranted—eliminating both `Trunc = 70%–95%` and forced `ActLen = 126` saturation on short prompts (`infchat_032, 035`).
-2. **Early Multi-Step Position Exploration (`High -> Low`):** Spread structural exploration across early steps (avoiding `first_step` brittleness) and anneal smoothly into confident late refinement—preserving parallel `T=L/2` diversity without `Explicit LTR` degradation or repetition loops.
-
-### 3.2. Five Locked Gate B Exit Criteria (At BOTH `T = L` and Parallel `T = L/2`)
-Evaluated on **both `Dream-7B-Inst` and `LLaDA-8B-Inst`** at strict **iso-NFE (`forwards == T`)** against `Semi-AR B=32`, `TPP`, `EGI`, `DAEDAL`, `Fixed (ON, ON)`, and `Explicit LTR`:
-
-| Criterion | Locked Target | Why It Matters |
-| :--- | :--- | :--- |
-| **1. Stop Premature Termination** | `TruncRate < 0.05`, `SpuriousRefusal <= 0.05` | Eliminates `H1` & false refusals |
-| **2. Stop Saturation & Loops** | `4-gram Repeat < 0.02`, `CleanValid% >= 0.85`, break `ActLen=126` on short prompts | Proves we did not just transmute `H1` into padding loops |
-| **3. Close Valid-Diversity Gap** | **`ValidPair (Clean) >= 0.15`**, common-support `ValidVS m=4 >= AR T=1.0` | Beats all 2026 baselines (`0.039–0.119`) toward AR ceiling (`0.205–0.210`) |
-| **4. Multi-Answer Coverage** | **`CovQA NormRecall@8 >= 0.27`** (`Dream`), **`>= 0.32`** (`LLaDA`) | Preserves/beats factual breadth at both `T=L` and `T=L/2` |
-| **5. Fluency Guardrail & Human Audit** | `Distinct-2 >= 0.60`, report `Prompt-Macro GeoPPL` (guardrail), Phase C Dual-Annotator Human Audit ($\alpha \ge 0.70$) | Prevents gaming; verifies real idea diversity (`Set-Level`) |
+### 3.2. Unified Gate B Criteria (1 Primary Outcome + Mandatory Non-Skippable Constraints)
+Evaluated symmetrically on **both `Dream-7B-Inst` and `LLaDA-8B-Inst`** at both `T = L` and parallel `T = L/2` (prompt-level bootstrap CIs on `val_unseen` + Short-Answer Suite; explicit cost–quality frontier reporting):
+1. **Primary Outcome (`SymValidPair`):** Maximize joint **`SymValidPair = PairFrac × CondDissim`** (strictly beating `(ON, ON)`, `const05`, `DAEDAL`, and `Parallel Explicit LTR`, and matching/exceeding AR reference within a pre-specified margin), with `ValidVS m=4` reported alongside decomposed `PairFrac` and `CondDissim`.
+2. **Mandatory Non-Skippable Quality & Completeness Constraints (ALL must pass; no `4/5` rule):**
+   - `4-gram Repeat < 0.02` (hard fail if `>= 0.05`) and `SpuriousRefusal <= 0.05`,
+   - **`SymClean% >= 0.85`** and `Distinct-2 >= 0.60`,
+   - **Non-Stubbing & Constraint Compliance:** Short-Answer Constraint Compliance **`>= 0.85`**, elaborative-prompt `Short<12w` bounded near AR reference (preventing `EGI`-style unfulfilled stubs), early `PunctCutoff` (`words < 60`) checked on non-capped prose, plus early human completeness audit,
+   - **`CovQA NormRecall@8 >= 0.27`** (`Dream`) and **`>= 0.32`** (`LLaDA`), with per-response `CovQA` correctness verified beyond substring alias matching.
+3. **Diagnostic Guardrails:** Report **`Prompt-Macro GeoPPL`**, **`BGE-M3 Prompt–Response Alignment`** (synthetic-drift calibrated), `Mean NFE`, wall-clock latency, and canvas length.
 
 ---
 
-## 4. Positioning in Literature & ACL 2027 Paper Blueprint
+## 4. Positioning Across 22 Verified 2025–Dec 2026 Papers (ACL 2027 Special Theme)
 
-### 4.1. Direct Comparison vs. 9 Verified 2025–2026 Papers
+*(Full citation table, corrected arXiv IDs, and claim audit in [LITERATURE_SURVEY_2025_2026.md](LITERATURE_SURVEY_2025_2026.md).)*
 
-| Literature Cluster | Key 2025–2026 Works | What They Solve | How Our ACL 2027 Paper Differs |
+| Literature Cluster | Audited 2025–2026 Works | What They Address | Distinct Contribution of Our ACL 2027 Paper |
 | :--- | :--- | :--- | :--- |
-| **EOS Overflow & Dynamic Length** | *Rainbow Padding* (ICLR'26), *DAEDAL* (ICLR'26), *Survival-Guided* (EMNLP'26), *LR-DLLM* (02/26) | Single-sample `pass@1` & speed; *Rainbow Padding* needs LoRA fine-tuning. | First **training-free $K=8$ Distributional Homogenization & `CovQA` diagnosis**; proves faithful `DAEDAL` still suffers `31%–40%` truncation, low `ValidPair` (`0.039–0.090`), and `CovQA = 0.212`. |
-| **Sampler Bias & Arbitrary Order** | *Flexibility Trap* (ICML'26), *LCR Traps Flexibility* (09/26), *Who Gets Unmasked?* (10/26), *Sampler Correctness* (ICML'26) | Token-selection bias (LCR), peeking bias, stereotype / reasoning rollouts. | Shows `select-then-sample` (`entropy`, `TPP`) & `EGI` **still trigger Failure Transmutation**; isolates **`+66.8 pp` same-position EOS spillover** and **`T=L/2` `Explicit LTR` breakdown**. |
-| **Post-Hoc Confidence Remasking** | *ReMDM* (2025), *Re-evaluating Confidence Remasking* (06/26) | Post-hoc remask repair loops (extra NFEs or stochastic diversity loss). | Controls **initial commitment at strict `iso-NFE` (`forwards == T`)** without extra remasking passes. |
+| **1. `<eos>` Overflow & Length Control** | *Rainbow Padding* (ICLR'26, `2510.03680`), *VoidPadding* (`2606.17999`), *EOSER* (`2509.23924`), *DAEDAL* (ICLR'26), *LR-DLLM* (`2602.07546`), *Survival-Guided* (EMNLP'26, `2608.26374`) | Training-time padding (*Rainbow/Void*), step-decayed `EOSER`, or `pass@1`/speed length control. | Evaluates dynamic/EOS control under **symmetric $K=8$ homogenization & `CovQA`**; reveals `DAEDAL` cost–quality trade-off (`56.5/39.6` NFE, `CovQA=0.212`, LLaDA `SymVP=0.099`) and tests `EOSER` under strict `2×2` controls. |
+| **2. Diversity-Oriented dLLM Samplers** | *TAPS* (NeurIPS'26, `2601.22629`), *Locally Confident* (COLM'26, `2604.00375`), *SAKE* (ICML'26, `2608.00024`), *Self-Repulsive `SR`* (`2609.39560`) | Conditioning annealing (*TAPS*), `IMH` (`pass@k`), kernel Rényi guidance (*SAKE*), batch-coupled repulsion (*SR*). | Focuses on **i.i.d. single-sample decoding** under strict length/completeness constraints; empirically tests `TAPS` × `EOSER` and shows annealing (`const05` / `high_to_low`) alone still loops under fixed `eos35`. |
+| **3. Sampler Bias & Parallel Reliability** | *Flexibility Trap* (ICML'26, `2601.15165`), *Sampler Correctness* (ICML'26, `2602.19619`), *LCR/TPP/EGI* (`2609.34509`), *Fork-dLLM* (`2609.39859`), *RPD* (`2609.36452`), *Who Gets Unmasked?* (`2610.24795`) | LCR filtering bias, peeking/fork order, layerwise stability (*RPD*), stereotype fairness (*FFS*). | Uncovers the **stub-validity confound in `EGI (OFF)`**, documents **`T=L/2` `Explicit LTR` degradation** (`Dream Rep4=12.8%`), and complements counterfactual `<eos>` spillover (`WS-3`). |
+| **4. Post-Hoc Confidence Remasking** | *ReMDM* (`2503.00307`), *Re-evaluating Confidence Remasking* (NeurIPS'26, `2606.12232`) | Iterative remasking loops; `2606.12232` finds remasking can worsen stochastic diversity collapse. | Targets **initial forward commitment** at controlled NFE without post-hoc remasking loops. |
+| **5. LLM Homogenization (ACL'27 Theme)** | Sourati (`2508.01491`), Wright (`2510.04226`), Rios-Sialer (`2601.06116`), *Post-Training Diversity Collapse* (`2604.16027`) | Epistemic collapse & OLMo 3 post-training loss in **AR LLMs**. | Provides **symmetric `dLLM` + AR reference diagnosis** (`H1` vs `H2`, `CovQA`, set-level human audit), quantifying how much diversity remains decoder-accessible on `Dream-7B` & `LLaDA-8B` vs OLMo 3 AR findings. |
 
-### 4.2. Four Core Paper Contributions & Scope Governance
-- **C1 — Controlled Twin Diagnosis (`H1` vs `H2`):** Disentangles truncation-driven collapse (`H1`) from persistent sampler compression (`H2`) across matched `Dream/Qwen2.5` and `LLaDA/Llama-3.1` twins (`ValidVS m=4`, `ValidPair Clean`, `CovQA NormRecall@8`).
-- **C2 — Formalizing *Failure Transmutation* Across 2026 Baselines:** Shows across `TPP`, `EGI`, `DAEDAL`, `Semi-AR`, `Fixed (ON, ON)`, and `Parallel Explicit LTR (T=L/2)` why naive fixes rotate failures instead of recovering valid semantic diversity.
-- **C3 — Mechanistic Root Causes:** Quantifies 3-branch same-position EOS spillover (`+66.8 pp` at `1–4` distance) and matched-mean noise-timing asymmetry (`high_to_low > low_to_high >> first_step`).
-- **C4 — Iso-NFE Controller & Held-Out + Human Validation:** Delivers a training-free controller (`T=L` & `T=L/2`) confirmed on the **unseen held-out `non-fm4_30` split** of `445q` (`data/frozen/`) alongside a **Dual-Annotator Set-Level Human Audit** (explicitly keeping SFT/LoRA padding, multi-pass remasking `> T`, and `FM-3` tail-collapse claims out of scope).
+### Four Core Paper Contributions & Split Governance (`SPLIT_MANIFEST.json`)
+- **C1 — Symmetric `H1` vs `H2` Homogenization Audit:** Eliminates AR/dLLM trajectory validity bias, decomposes `SymValidPair = PairFrac × CondDissim`, exposes the unfulfilled-stub confound in naive text filters, and proves persistent `H2` compression in `Semi-AR B=32` (`p_holm < 0.0001`).
+- **C2 — Empirical Failure Pattern & Cost–Quality Frontier (`T=L` and `T=L/2`):** Benchmarks `TPP`, `EGI`, `DAEDAL`, `Fixed (ON, ON)`, `Explicit LTR`, and `2×2` `EOSER × TAPS` across symmetric diversity, short-answer compliance, repetition, and NFE cost.
+- **C3 — Counterfactual `<eos>` Spillover & Timing Controls:** `WS-3` (`NF4` pilot + planned `BF16` Dream/LLaDA replication) alongside `const05` vs `high_to_low` / `low_to_high` / `first_step`.
+- **C4 — Verified `test_unseen` Confirmation & Set-Level Human Audit:** Strictly separates `dev_touched` (`30 CovQA + 30 InfChat + 200 PopQA`), `val_unseen` (`40q`), and **`test_unseen` (`145q`: `95 CovQA + 50 InfChat`)** for Phase C final confirmation alongside dual-annotator human completeness and set-level idea diversity auditing.
