@@ -1,4 +1,4 @@
-"""Resumable benchmark runner for Dream-7B / LLaDA-8B / AR baselines across frozen datasets.
+"""Resumable benchmark runner for full-canvas, block diffusion, and AR models on frozen datasets.
 
 Saves:
   - <out_dir>/run_meta.json         (args, model, hardware precision, timing, peak VRAM)
@@ -13,6 +13,7 @@ import hashlib
 import json
 import sys
 import time
+from importlib.metadata import version
 from pathlib import Path
 from typing import Any
 
@@ -31,6 +32,7 @@ from src.data_utils import (
     strip_generation_text,
 )
 from src.daedal_sampler import generate_daedal_batch
+from src.block_order_sampler import BLOCK_ARCHS, generate_block_order_batch
 from src.llada_sampler import generate_llada_batch
 from src.metrics.knowledge import match_popqa
 from src.metrics.trajectory import (
@@ -70,12 +72,12 @@ def select_items(datasets: list[str], split: str) -> list[dict]:
             items.extend(pool[ds])
         return items
 
-    if split == "val_unseen":
+    if split in ("val_unseen", "test_unseen"):
         manifest = json.loads((ROOT / "configs" / "split_manifest.json").read_text(encoding="utf-8"))
-        val_splits = manifest["splits"]
+        splits = manifest["splits"]
         for ds in datasets:
-            if ds in val_splits:
-                keep = set(val_splits[ds].get("val_unseen", []))
+            if ds in splits:
+                keep = set(splits[ds][split])
                 items.extend(r for r in load_frozen_dataset(ds, pilot_only=False) if r["id"] in keep)
         return items
 
@@ -122,9 +124,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser()
     parser.add_argument("--protocol", default="configs/r6_protocol.yaml")
     parser.add_argument("--model", required=True)
-    parser.add_argument("--arch", choices=["dream", "llada", "ar"], required=True)
+    parser.add_argument("--revision", help="Hugging Face revision shared by weights, model code, and tokenizer")
+    parser.add_argument("--arch", choices=("dream", "llada", *BLOCK_ARCHS, "ar"), required=True)
     parser.add_argument("--datasets", default="coverageqa,popqa_stratified,infinity_chat100")
-    parser.add_argument("--split", choices=["smoke10", "fm4_30", "val_unseen", "short_suite", "pilot", "full"], default="pilot")
+    parser.add_argument("--split", choices=["smoke10", "fm4_30", "val_unseen", "test_unseen", "short_suite", "pilot", "full"], default="pilot")
     parser.add_argument("--k", type=int, default=8)
     parser.add_argument("--steps", type=int, default=0, help="Denoising steps; 0 = auto match dataset max_new_tokens")
     parser.add_argument("--steps-ratio", type=float, default=None, help="Optional fraction of max_new_tokens when --steps == 0")
@@ -133,6 +136,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--block-length", type=int, default=None, help="Block length for Semi-AR decoding (default 32)")
     parser.add_argument("--temperature", type=float, default=None, help="Override decoding temperature")
     parser.add_argument("--alg-temp", type=float, default=None, help="Override position-selection Gumbel temperature")
+    parser.add_argument(
+        "--preserve-stop-commitments", action="store_true",
+        help="Keep deterministic top-k stop decisions and sample the remaining non-stop positions with a separate RNG",
+    )
     parser.add_argument(
         "--alg-temp-schedule",
         choices=["constant", "high_to_low", "low_to_high", "first_step"],
@@ -166,6 +173,15 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> None:
     parser = build_parser()
     args = parser.parse_args()
+    if args.preserve_stop_commitments and (args.arch == "ar" or args.alg != "maskgit_plus"):
+        parser.error("--preserve-stop-commitments requires a diffusion model and --alg maskgit_plus")
+    is_block = args.arch in BLOCK_ARCHS
+    if is_block and not (
+        args.block_length and args.preserve_stop_commitments and args.alg_temp_schedule == "constant"
+        and args.eoser_min_gamma == 1.0 and args.taps_sigma == args.eos_suppress_frac == 0.0
+        and not (args.run_lem or args.use_ass_schedule or args.forbid_stop_at_pos0)
+    ):
+        parser.error("Block order decoding requires fixed blocks with unchanged stop rules and TAPS off")
 
     proto = load_protocol(args.protocol)
     hw = get_hardware_profile(proto, precision=args.precision)
@@ -200,7 +216,7 @@ def main() -> None:
         print("Nothing pending — already complete.")
         return
 
-    is_diff = args.arch in ("dream", "llada")
+    is_diff = args.arch != "ar"
     top_p = float(proto["decoding"]["top_p"])
     eps = float(proto["decoding"]["eps"])
     alg_temp = float(args.alg_temp) if args.alg_temp is not None else float(proto["decoding"]["alg_temp"])
@@ -233,7 +249,10 @@ def main() -> None:
     if torch.cuda.is_available():
         torch.cuda.reset_peak_memory_stats()
     t_load0 = time.perf_counter()
-    model, tok = load_model_and_tokenizer(args.model, proto, is_diffusion=is_diff, precision=args.precision)
+    model, tok = load_model_and_tokenizer(
+        args.model, proto, is_diffusion=is_diff, precision=args.precision, revision=args.revision,
+        block_diffusion=is_block,
+    )
     load_sec = time.perf_counter() - t_load0
 
     mask_tok_id = int(
@@ -302,7 +321,13 @@ def main() -> None:
                 cur_n = min(bsz, rem)
                 seed = compute_item_seed(base_seed, item["id"], chunk_idx)
                 prompts_batch = [prompt] * cur_n
-                if is_diff and args.alg == "daedal":
+                if is_block:
+                    out = generate_block_order_batch(
+                        model, tok, prompts_batch, arch=args.arch, max_new_tokens=max_new, steps=cur_steps,
+                        block_length=args.block_length, temperature=temp, top_p=top_p, alg_temp=alg_temp,
+                        seed=seed, mask_token_id=mask_tok_id, stop_token_ids=stop_ids,
+                    )
+                elif is_diff and args.alg == "daedal":
                     out = generate_daedal_batch(
                         model=model,
                         tokenizer=tok,
@@ -359,6 +384,7 @@ def main() -> None:
                             taps_until=args.taps_until,
                             use_ass_schedule=args.use_ass_schedule,
                             forbid_stop_at_pos0=args.forbid_stop_at_pos0,
+                            preserve_stop_commitments=args.preserve_stop_commitments,
                         )
                 elif args.arch == "llada":
                     out = generate_llada_batch(
@@ -385,6 +411,7 @@ def main() -> None:
                         taps_until=args.taps_until,
                         use_ass_schedule=args.use_ass_schedule,
                         forbid_stop_at_pos0=args.forbid_stop_at_pos0,
+                        preserve_stop_commitments=args.preserve_stop_commitments,
                     )
                 else:
                     out = generate_ar_batch(
@@ -506,6 +533,7 @@ def main() -> None:
     meta_path = out_dir / "run_meta.json"
     meta = {
         "model": args.model,
+        "revision": args.revision,
         "arch": args.arch,
         "precision": precision_used,
         "alg": args.alg if is_diff else "ar",
@@ -513,7 +541,9 @@ def main() -> None:
         "steps_ratio": args.steps_ratio if is_diff else None,
         "max_new_tokens": args.max_new_tokens,
         "temperature": temp,
+        "top_p": top_p,
         "alg_temp": alg_temp if is_diff else None,
+        "preserve_stop_commitments": bool(args.preserve_stop_commitments) if is_diff else None,
         "alg_temp_schedule": args.alg_temp_schedule if is_diff else None,
         "eos_suppress_frac": eos_suppress_frac if is_diff else None,
         "eoser_min_gamma": float(args.eoser_min_gamma) if is_diff else None,
@@ -529,11 +559,17 @@ def main() -> None:
         "mean_nfe": round(float(np.mean(nfe_records)), 2) if nfe_records else None,
         "block_length": semi_ar_blk if args.alg == "semi_ar_b32" else args.block_length,
         "prompt_mode": args.prompt_mode,
+        "batch_size_qa": batch_size_qa,
         "open_prompt_mode": args.open_prompt_mode or args.prompt_mode,
         "stop_token_ids": list(stop_ids),
         "shift_logits": shift_logits if is_diff else False,
         "split": args.split,
         "k": args.k,
+        "runtime": {
+            "torch": str(torch.__version__),
+            "transformers": version("transformers"),
+            "gpu": torch.cuda.get_device_name() if torch.cuda.is_available() else None,
+        },
         "processed_in_last_invocation": processed_now,
         "load_sec": round(load_sec, 2),
         "run_sec": round(total_wall, 2),

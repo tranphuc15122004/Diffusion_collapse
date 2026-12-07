@@ -51,7 +51,7 @@ def paired_permutation_test(
     rng = np.random.default_rng(seed)
     signs = rng.choice([-1.0, 1.0], size=(n_perm, diff.size))
     perm_means = (signs * diff[None, :]).mean(axis=1)
-    p_val = float((np.abs(perm_means) >= abs(obs) - 1e-12).mean())
+    p_val = float((int(np.sum(np.abs(perm_means) >= abs(obs) - 1e-12)) + 1) / (n_perm + 1))
     ci = bootstrap_ci(diff, n_boot=1000, seed=seed)
     return {
         "diff_mean": obs,
@@ -152,7 +152,7 @@ def paired_did_permutation_test(
     rng = np.random.default_rng(seed)
     signs = rng.choice([-1.0, 1.0], size=(n_perm, did.size))
     perm_means = (signs * did[None, :]).mean(axis=1)
-    p_val = float((np.abs(perm_means) >= abs(obs) - 1e-12).mean())
+    p_val = float((int(np.sum(np.abs(perm_means) >= abs(obs) - 1e-12)) + 1) / (n_perm + 1))
     ci = bootstrap_ci(did, n_boot=1000, seed=seed)
     return {
         "did_mean": obs,
@@ -191,7 +191,7 @@ def unpaired_diff_permutation_test(
     for i in range(n_perm):
         perm = rng.permutation(pooled)
         diffs[i] = perm[na:].mean() - perm[:na].mean()
-    p_val = float((np.abs(diffs) >= abs(obs) - 1e-12).mean())
+    p_val = float((int(np.sum(np.abs(diffs) >= abs(obs) - 1e-12)) + 1) / (n_perm + 1))
     return {
         "diff_mean": obs,
         "mean_a": float(a.mean()),

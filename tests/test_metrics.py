@@ -170,6 +170,10 @@ def test_mask_tau_active_pre_eos_and_bootstrap():
     assert ci["ci_low"] <= ci["mean"] <= ci["ci_high"]
     perm = paired_permutation_test([1.0, 1.0, 1.0, 1.0], [3.0, 3.0, 3.0, 3.0], n_perm=500, seed=42)
     assert perm["diff_mean"] == 2.0 and perm["p_value"] < 0.2
+    # Monte Carlo (b + 1) / (B + 1) floor guarantees p_value is strictly positive (never 0.0)
+    extreme = paired_permutation_test([0.0] * 20, [10.0] * 20, n_perm=1000, seed=42)
+    assert extreme["p_value"] >= 1.0 / 1001.0
+    assert extreme["p_value"] == pytest.approx(1.0 / 1001.0)
 
 
 def test_pairwise_cross_and_claim_clustering():

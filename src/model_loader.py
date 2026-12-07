@@ -14,6 +14,7 @@ from src.llada_sampler import (
     _top_p_logits,
     compute_normalized_selection_entropy,
     compute_step_alg_temp,
+    select_nonstop_positions,
 )
 from src.trajectory_logger import DreamTrajectoryLogger
 from src.ws5_samplers import (
@@ -42,6 +43,8 @@ def load_model_and_tokenizer(
     is_diffusion: bool,
     device_index: int = 0,
     precision: str | None = None,
+    revision: str | None = None,
+    block_diffusion: bool = False,
 ) -> tuple[Any, Any]:
     """Load Dream/LLaDA (AutoModel) or AR (AutoModelForCausalLM) in 4-bit NF4 or native BF16."""
     hw = get_hardware_profile(protocol, precision=precision)
@@ -49,16 +52,17 @@ def load_model_and_tokenizer(
     attn_impl = hw.get("attn_implementation", "sdpa")
     use_4bit = bool(hw.get("quantization", {}).get("load_in_4bit", False))
 
-    tokenizer = AutoTokenizer.from_pretrained(model_id, trust_remote_code=is_diffusion)
+    tokenizer = AutoTokenizer.from_pretrained(model_id, trust_remote_code=is_diffusion, revision=revision)
     tokenizer.padding_side = "left"
     if tokenizer.pad_token_id is None:
         tokenizer.pad_token_id = tokenizer.eos_token_id
 
-    auto_cls = AutoModel if is_diffusion else AutoModelForCausalLM
+    auto_cls = AutoModel if is_diffusion and not block_diffusion else AutoModelForCausalLM
     kwargs: dict[str, Any] = {
         "torch_dtype": torch_dtype,
         "device_map": {"": device_index},
         "trust_remote_code": is_diffusion,
+        "revision": revision,
     }
     if use_4bit:
         kwargs["quantization_config"] = build_bnb_config(protocol, precision=precision)
@@ -104,6 +108,7 @@ def generate_dream_batch(
     use_ass_schedule: bool = False,
     noise_seed: int | None = None,
     forbid_stop_at_pos0: bool = False,
+    preserve_stop_commitments: bool = False,
 ) -> dict[str, Any]:
     """Run Dream diffusion_generate on a left-padded batch with online trajectory logging."""
     torch.manual_seed(seed)
@@ -134,6 +139,7 @@ def generate_dream_batch(
         or float(taps_sigma) > 0.0
         or use_ass_schedule
         or forbid_stop_at_pos0
+        or preserve_stop_commitments
     ):
         return _generate_dream_custom_batch(
             model=model,
@@ -159,6 +165,10 @@ def generate_dream_batch(
             ass_counts=ass_counts,
             noise_seed=(seed + 7919) if noise_seed is None else int(noise_seed),
             forbid_stop_at_pos0=forbid_stop_at_pos0,
+            position_rng=(
+                torch.Generator(device=input_ids.device).manual_seed(seed ^ 0x6A09E667)
+                if preserve_stop_commitments and alg_temp > 0.0 else None
+            ),
         )
 
     out = model.diffusion_generate(
@@ -217,6 +227,7 @@ def _generate_dream_custom_batch(
     ass_counts: list[int] | None = None,
     noise_seed: int = 7961,
     forbid_stop_at_pos0: bool = False,
+    position_rng: torch.Generator | None = None,
 ) -> dict[str, Any]:
     """Unified custom Dream reverse-diffusion loop for TPP, EGI, explicit_ltr, EOSER, ASS, and TAPS."""
     prompt_len = input_ids.shape[1]
@@ -326,6 +337,10 @@ def _generate_dream_custom_batch(
 
             cur_alg_temp = compute_step_alg_temp(alg_temp, alg_temp_schedule, i, steps)
             is_stochastic = cur_alg_temp > 0.0 and alg not in ("origin", "explicit_ltr") and (not use_egi_init)
+            stop_candidates = (
+                torch.isin(x0, x0.new_tensor(stop_token_ids))
+                if is_stochastic and position_rng is not None else None
+            )
 
             sel_ent_row = torch.zeros((bsz,), dtype=torch.float32)
             masked_scores = pos_scores.masked_fill(~gen_mask, float("-inf"))
@@ -333,6 +348,14 @@ def _generate_dream_custom_batch(
             for r in range(bsz):
                 n_masked_r = int(gen_mask[r].sum().item())
                 k_tok = min(n_transfer, n_masked_r)
+                if stop_candidates is not None:
+                    if k_tok:
+                        selected, sel_ent_row[r] = select_nonstop_positions(
+                            pos_scores[r], gen_mask[r], stop_candidates[r], k_tok,
+                            cur_alg_temp, position_rng,
+                        )
+                        transfer[r, selected] = True
+                    continue
                 sel_ent_row[r] = compute_normalized_selection_entropy(
                     pos_scores[r],
                     gen_mask[r],

@@ -115,6 +115,25 @@ models:
     role: "instruct"
     stop_token_ids: [128001, 128008, 128009]
 
+  sdar_instruct:
+    id: "JetLM/SDAR-8B-Chat-b32"
+    arch: "sdar"
+    mask_token_id: 151669
+    stop_token_ids: [151645, 151643]
+    shift_logits: false
+  llada2_mini:
+    id: "inclusionAI/LLaDA2.0-mini"
+    arch: "llada2"
+    mask_token_id: 156895
+    stop_token_ids: [156892]
+    shift_logits: false
+  llada2_flash:
+    id: "inclusionAI/LLaDA2.0-flash"
+    arch: "llada2"
+    mask_token_id: 156895
+    stop_token_ids: [156892]
+    shift_logits: false
+
   # Independent Neutral Evaluators (outside both Qwen/Dream and Llama/LLaDA families)
   evaluator:
     embedder: "BAAI/bge-m3"

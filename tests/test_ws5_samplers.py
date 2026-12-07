@@ -57,7 +57,7 @@ class _EmbedModel(nn.Module):
     def get_input_embeddings(self) -> nn.Module:
         return self.embed
 
-    def forward(self, input_ids, attention_mask=None, tok_idx=None, use_cache: bool = False):
+    def forward(self, input_ids, attention_mask=None, tok_idx=None, use_cache: bool = False, position_ids=None):
         self.calls += 1
         h = self.embed(input_ids)
         self.recorded_embeds.append(h.detach().clone())
@@ -71,6 +71,110 @@ class _EmbedModel(nn.Module):
             raw[:, :-1, :] = logits[:, 1:, :]
             logits = raw
         return SimpleNamespace(logits=logits)
+
+
+def test_nonstop_position_sampling_preserves_c10_stop_decisions_and_token_rng() -> None:
+    from src.llada_sampler import select_nonstop_positions
+
+    scores = torch.tensor([0.99, 0.90, 0.70, 0.69, 0.68, 0.67])
+    active = torch.tensor([True, False, True, True, True, True])
+    stop = torch.tensor([True, False, False, False, False, True])
+    generator = torch.Generator().manual_seed(42)
+    token_rng = torch.get_rng_state()
+    picks = [select_nonstop_positions(scores, active, stop, 3, 0.2, generator)[0] for _ in range(16)]
+
+    assert torch.equal(torch.get_rng_state(), token_rng)
+    assert all(len(set(pick.tolist())) == 3 for pick in picks)
+    assert all(set(pick[stop[pick]].tolist()) == {0} and 1 not in pick for pick in picks)
+    assert len({tuple(sorted(pick.tolist())) for pick in picks}) > 1
+
+
+@pytest.mark.parametrize("is_dream", [False, True])
+def test_order_control_reuses_c10_and_keeps_forward_budget(is_dream: bool) -> None:
+    tok = _LeftPadMockTok()
+    generate = generate_dream_batch if is_dream else generate_llada_batch
+    arch_options = {"log_sel_entropy": True} if is_dream else {"mask_token_id": 63}
+    args = dict(
+        prompts=["p1", "p2"], max_new_tokens=8, steps=4, alg="maskgit_plus",
+        temperature=0.6, top_p=0.95, eoser_min_gamma=0.4, taps_sigma=0.0,
+        seed=42, stop_token_ids=(60, 61), **arch_options,
+    )
+    baseline = generate(_EmbedModel(is_dream), tok, alg_temp=0.0, **args)
+    controlled = generate(
+        _EmbedModel(is_dream), tok, alg_temp=0.0, preserve_stop_commitments=True, **args,
+    )
+    model = _EmbedModel(is_dream)
+    sampled = generate(model, tok, alg_temp=0.2, preserve_stop_commitments=True, **args)
+    assert torch.equal(baseline["gen_ids"], controlled["gen_ids"])
+    assert torch.equal(baseline["unmask_steps"], controlled["unmask_steps"])
+    assert sampled["nfe"] == controlled["nfe"] == model.calls == 4
+    assert not torch.equal(controlled["unmask_steps"], sampled["unmask_steps"])
+
+
+@pytest.mark.parametrize("arch", ["sdar", "llada2"])
+def test_block_order_control_uses_block_causal_attention_and_fixed_nfe(arch: str) -> None:
+    from src.block_order_sampler import generate_block_order_batch
+
+    class BlockModel(_EmbedModel):
+        def forward(self, input_ids, attention_mask=None, position_ids=None, use_cache=False):
+            assert attention_mask.ndim == 4
+            q_len = input_ids.shape[1]
+            assert q_len == (12 if self.calls < 2 else 16)
+            allowed = attention_mask if arch == "sdar" else attention_mask == 0
+            assert allowed[0, 0, -2, -1]  # Bidirectional inside the current block.
+            assert not allowed[0, 0, -5, -1]  # Earlier blocks cannot see it.
+            assert not allowed[0, 0, -1, 0]  # Left padding is hidden.
+            return super().forward(input_ids, use_cache=use_cache)
+
+    options = dict(
+        arch=arch, max_new_tokens=8, steps=4, block_length=4, temperature=0.6,
+        top_p=0.95, seed=42, mask_token_id=63, stop_token_ids=(60, 61),
+    )
+    tok = _LeftPadMockTok()
+    control = generate_block_order_batch(BlockModel(False), tok, ["p1", "p2"], alg_temp=0.0, **options)
+    model = BlockModel(False)
+    changed = generate_block_order_batch(model, tok, ["p1", "p2"], alg_temp=0.2, **options)
+    assert control["nfe"] == changed["nfe"] == model.calls == 4
+    assert torch.all(changed["unmask_steps"][:, :4] <= 2)
+    assert torch.all(changed["unmask_steps"][:, 4:] > 2)
+    assert not torch.equal(control["unmask_steps"], changed["unmask_steps"])
+
+
+def test_order_control_runner_writes_paired_report_with_tiny_models(tmp_path, monkeypatch) -> None:
+    from scripts import run_benchmark, run_order_control
+
+    monkeypatch.setattr(run_order_control, "CANVAS", 8)
+    monkeypatch.setattr(run_order_control, "STEPS", 4)
+    monkeypatch.setattr(run_order_control, "DRAWS", 8)
+    monkeypatch.setattr(run_order_control, "BLOCK_LENGTHS", {"sdar": 4, "llada2": 4})
+    checks = iter([True])
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: next(checks, False))
+    monkeypatch.setattr(torch.cuda, "is_bf16_supported", lambda **_: True)
+    monkeypatch.setattr(run_order_control, "find_spec", lambda _: object())
+
+    def load_fake_model(model_id, *args, **kwargs):
+        return _EmbedModel(is_dream=model_id.startswith("Dream-org/")), _LeftPadMockTok()
+
+    def run_in_process(command, **kwargs):
+        with monkeypatch.context() as nested:
+            nested.setattr(sys, "argv", command[2:])
+            run_benchmark.main()
+
+    monkeypatch.setattr(run_benchmark, "load_model_and_tokenizer", load_fake_model)
+    monkeypatch.setattr(run_order_control.subprocess, "run", run_in_process)
+    monkeypatch.setattr(sys, "argv", ["run_order_control.py", "--out-root", str(tmp_path)])
+    run_order_control.main()
+
+    path = tmp_path / "val_unseen" / "order_control_report.json"
+    report = json.loads(path.read_text())
+    assert report["n_prompts"] == 20
+    assert set(report["models"]) == {"dream", "llada", "sdar", "llada2"}
+    assert all(model["fraction_positions_with_changed_commit_step"] > 0 for model in report["models"].values())
+    original = path.read_bytes()
+    with monkeypatch.context() as nested:
+        nested.setattr(sys, "argv", ["run_order_control.py", "--out-root", str(tmp_path), "--evaluate-only"])
+        run_order_control.main()
+    assert path.read_bytes() == original
 
 
 def test_eoser_gamma_schedule_and_identity() -> None:

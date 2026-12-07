@@ -63,6 +63,31 @@ def compute_normalized_selection_entropy(
     return float(max(0.0, min(1.0, ent / math.log(n_masked))))
 
 
+def select_nonstop_positions(
+    scores: torch.Tensor,
+    masked: torch.Tensor,
+    stop_candidates: torch.Tensor,
+    k: int,
+    temperature: float,
+    generator: torch.Generator,
+) -> tuple[torch.Tensor, float]:
+    """Keep the deterministic top-k stop decisions, then sample the other slots."""
+    deterministic = torch.topk(scores.masked_fill(~masked, -torch.inf), k=k).indices
+    selected_stops = deterministic[stop_candidates[deterministic]]
+    remaining = k - selected_stops.numel()
+    if remaining == 0:
+        return selected_stops, 0.0
+
+    eligible = masked & ~stop_candidates
+    positions = torch.where(eligible)[0]
+    if remaining == positions.numel():
+        return torch.cat((selected_stops, positions)), 0.0
+    probs = F.softmax(scores[positions].float() / temperature, dim=-1).clamp_min(1e-12)
+    sampled = torch.multinomial(probs, remaining, replacement=False, generator=generator)
+    entropy = compute_normalized_selection_entropy(scores, eligible, temperature)
+    return torch.cat((selected_stops, positions[sampled])), entropy
+
+
 def get_num_transfer_tokens(mask_index: torch.Tensor, steps: int) -> torch.Tensor:
     """Compute exact per-step token unmask budgets matching LLaDA's uniform transfer schedule."""
     if steps < 1:
@@ -149,6 +174,7 @@ def generate_llada_batch(
     use_ass_schedule: bool = False,
     noise_seed: int | None = None,
     forbid_stop_at_pos0: bool = False,
+    preserve_stop_commitments: bool = False,
 ) -> dict[str, Any]:
     """Run LLaDA discrete diffusion sampling with online white-box trajectory logging.
 
@@ -166,6 +192,10 @@ def generate_llada_batch(
     bsz, prompt_len = input_ids.shape
 
     x = torch.full((bsz, prompt_len + max_new_tokens), mask_token_id, dtype=torch.long, device=model.device)
+    position_rng = (
+        torch.Generator(device=x.device).manual_seed(seed ^ 0x6A09E667)
+        if preserve_stop_commitments and alg_temp > 0.0 else None
+    )
     x[:, :prompt_len] = input_ids
     full_attn_mask = torch.cat(
         [prompt_mask, torch.ones((bsz, max_new_tokens), dtype=prompt_mask.dtype, device=model.device)],
@@ -304,6 +334,10 @@ def generate_llada_batch(
                 is_stochastic = cur_alg_temp > 0.0 and remasking not in ("origin", "explicit_ltr")
                 if remasking == "egi" and global_step == 1:
                     is_stochastic = False
+                stop_candidates = (
+                    torch.isin(block_x0, block_x0.new_tensor(stop_ids_tuple))
+                    if is_stochastic and position_rng is not None else None
+                )
 
                 sel_ent_row = torch.zeros((bsz,), dtype=torch.float32)
                 conf_block_masked = conf_block.masked_fill(~block_mask, float("-inf"))
@@ -311,6 +345,14 @@ def generate_llada_batch(
                 for r in range(bsz):
                     n_masked_r = int(block_mask[r].sum().item())
                     k_tok = min(int(num_transfer[r, local_step].item()), n_masked_r)
+                    if stop_candidates is not None:
+                        if k_tok:
+                            selected, sel_ent_row[r] = select_nonstop_positions(
+                                conf_block[r], block_mask[r], stop_candidates[r], k_tok,
+                                cur_alg_temp, position_rng,
+                            )
+                            transfer_block[r, selected] = True
+                        continue
                     sel_ent_row[r] = compute_normalized_selection_entropy(
                         conf_block[r],
                         block_mask[r],
