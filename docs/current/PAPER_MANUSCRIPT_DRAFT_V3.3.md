@@ -12,7 +12,7 @@
 - **Core Phenomenon:** Even under **fixed weights**, discrete diffusion language models (`Dream-7B-Inst`, `LLaDA-8B-Inst`) lose valid answer breadth across repeated independent queries through **two orthogonal decoding bottlenecks**:
   1. **When to Commit `<eos>` (Usable Yield):** Prompt-embedding noise (`TAPS`) collapses `Dream` into empty pos-0 `<eos>` outputs (`74–96/160`, triggered by a `>110×` probability spike at exact onset step $s^\star$), whereas blind `<eos>` blocking (`const05` / `ON+ON`) destroys short-answer compliance (`0.005–0.141`) and causes 4-gram loops (`4.4%–7.0%`).
   2. **What Order to Unmask (Reachability Ceiling):** Time-scheduled stop scaling (`EOSER`, `C10`) cleanly eliminates empty outputs (`0/160`), yet deterministic confidence ordering still traps `LLaDA` inside a hard reachability plateau (`22` groups at $K=32$ vs. `45` identical-weight stochastic ordering and `86` `Llama-3.1-8B-Inst`).
-- **Causal Proof & Design Direction:** Causal interventions across 30 prompts (`40/40` early-`<eos>` incidence) confirm bidirectional `<eos>` spillover yet show stop suppression alone cannot unlock breadth. Fixing homogenization at matched compute requires pairing **State-Aware Stopping (`SAS`)** with **Calibrated Order Exploration (`COE`)** against stand-alone **`EOSER` (`C10`)**.
+- **Causal Proof & Design Hypothesis:** Causal interventions across 30 prompts (`40/40` early-`<eos>` incidence) confirm bidirectional `<eos>` spillover on open-ended prompts and `LLaDA CovQA` yet show stop suppression alone cannot unlock breadth. Whether pairing **State-Aware Stopping (`SAS`)** with **Calibrated Order Exploration (`COE`)**—and isolating pure non-stop order stochasticity under fixed `<eos>`—recovers breadth at matched compute against stand-alone **`EOSER` (`C10`)** is tested in [PHASE_B_SUPPLEMENTARY_EXPERIMENT_PLAN.md](PHASE_B_SUPPLEMENTARY_EXPERIMENT_PLAN.md).
 
 ---
 
@@ -75,7 +75,7 @@
   - *dLLMs:* `Dream-v0-Instruct-7B`, `Dream-v0-Base-7B`, `LLaDA-8B-Instruct`, `LLaDA-8B-Base` ($T = L/2$ primary, $T = L$ robustness).
   - *AR References:* `Qwen2.5-7B-Instruct` / `Base`, `Llama-3.1-8B-Instruct` / `Base` ($T = 1.0$).
 - **Strict Split Governance ([SPLIT_MANIFEST.json](SPLIT_MANIFEST.json)):**
-  - **`val_unseen` ($40q$):** $20$ `CoverageQA` ($L=64, K=8 \to 32$) + $20$ `Infinity-Chat` ($L=256, K=8$).
+  - **`val_unseen` ($40q$):** $20$ `CoverageQA` ($L=64, T=32$ primary / $T=64$ sensitivity, $K=8 \to 32$) + $20$ `Infinity-Chat` ($L=128, T=64$ primary / $T=128$ sensitivity, $K=8$). *(Note: Phase A dLLMs ran at `temperature=0.6` vs. AR references at `temperature=1.0`; matched-temperature controls at both `0.6` and `1.0` are locked in Card 1 of [PHASE_B_SUPPLEMENTARY_EXPERIMENT_PLAN.md](PHASE_B_SUPPLEMENTARY_EXPERIMENT_PLAN.md).)*
   - **`short_suite` ($24q, K=8$):** Concise single-line/single-entity constraints (catches length-inflation cheats).
   - **`test_unseen` ($145q = 95$ `CovQA` $+ 50$ `InfChat`):** **`0` leaked items** across all 42 Phase B0 runs; locked strictly until Phase C.
 - **Core Decomposition Metrics:**
@@ -150,11 +150,13 @@
 - **Universal Early-`<eos>` Incidence (`E7`):** Across all `40 / 40` (`100%`) `val_unseen` prompts under `entropy` (`seed=42`), both `Dream` (median step `2.0–2.5`) and `LLaDA` (median step `1.0–2.0`) hit an early `<eos>` candidate state.
 - **Bidirectional Spillover Across Tasks (`WS-3 + E7`, Figure 4A):** Committing one early `<eos>` at $i^\star$ immediately increases next-step $P_{\text{EOS}}$ on neighboring masked positions on **both sides** before decaying toward zero beyond `64` tokens:
   - *`Infinity-Chat` ($1\text{--}4$ tok `A−B` Prefix / Suffix):* **`+0.522 / +0.563`** (`Dream`), **`+0.224 / +0.274`** (`LLaDA`).
-  - *`CoverageQA` (`E7`, $1\text{--}4$ tok):* **`+0.415 / +0.243`** (`LLaDA`, 95% CIs strictly $>0$); on `Dream`, early `<eos>` hits the right canvas edge $i^\star = 63$ (`15/15` prompts), giving prefix `A−C` spillover **`+0.142 [+0.120, +0.166]`**.
+  - *`CoverageQA` (`E7`, $1\text{--}4$ tok):* **`+0.415 / +0.243`** (`LLaDA`, 95% CIs strictly $>0$). On `Dream`, early `<eos>` lands on the right canvas edge $i^\star = 63$ (`15/15` prompts, no suffix positions), where matched-mask `A−B` is negative across prefix bins (`-0.134`, `-0.182`, `-0.061`) and only lexical-override `A−C` at `1–4` is `+0.142` (`5–16` is `-0.083`); thus positive `A−B` bidirectional spillover is established on `Infinity-Chat` (both models) and `LLaDA CovQA`.
 - **Why Suppressing `<eos>` Alone Fails (`C3`, Figure 4B):**
   - *Single-step lexical override (`Branch C`):* Clears `<12w` stubs on `InfChat` (`66.7%/55.0% → 0%`), yet triggers cutoffs (`28.3%–50.0%`) and `10×` `Rep4` (`0.44% → 4.73%` `LLaDA`); on `CovQA`, inflates `ActLen` (`6.3→27.9` `LLaDA`, `1.3→26.5` `Dream`) while leaving groups flat (`16→18` / `20→18`).
   - *Blind hard blocking (`ON+ON`, `const05`):* Unlocks `CovQA` (`27–34` groups) only by destroying `short_suite` (`0.005–0.141`) and blowing `Rep4` (`4.4%–7.0%`).
-  - *Stand-alone `EOSER` (`C10`):* Best clean baseline (`0` empty, `short_suite 0.875/0.917`), **yet still violates `Rep4 < 2%`** on `Dream` (`0.0643`, $p_{\text{holm}} = 0.0336$) and keeps `LLaDA` narrow (`17–18` groups, `InfChat SVP = 0.069–0.096`, $p_{\text{holm}} < 0.004\text{--}0.037$).
+  - *Stand-alone `EOSER` (`C10`):* Best clean fixed-canvas baseline (`0` empty, `short_suite 0.875/0.917`), **yet still violates `Rep4 < 2%`** on `Dream` (`0.0643`, $p_{\text{holm}} = 0.0336$) and keeps `LLaDA` narrow (`17–18` groups, `InfChat SVP = 0.069–0.096`, $p_{\text{holm}} \le 0.0374$).
+  - *Variable-length `DAEDAL` nuance:* `Dream DAEDAL` avoids empty collapse (`0/160`), reaches `34` `CovQA` groups (`Rep4 = 1.69%`, `short_suite = 0.911`), yet still trails on open-ended `Infinity-Chat` (`SymValidPair = 0.074`, `Short<12w = 45.0%`); `LLaDA DAEDAL` stays narrow on both `CovQA` (`24` groups) and `InfChat` (`0.090`).
+  - *`C11` vs. `const05` Attribution Caveat:* `LLaDA const05` (`45` groups at $K=32$) differs from `C11` (`22` groups) across 4 variables (`alg`, `NFE`, `EOS` rule, `alg_temp`). It demonstrates latent weight breadth; isolating pure commitment-order stochasticity (`TAPS=0`, fixed `<eos>` commits, matched `NFE=32`) across full-canvas and block diffusion checkpoints is tested in **Card 2** ([PHASE_B_ORDER_CONTROL_RUNBOOK.md](PHASE_B_ORDER_CONTROL_RUNBOOK.md)).
 
 ![Figure 7: Verbatim Empirical Examples from val_unseen and short_suite Outputs](./figures/fig7_qualitative_showcase_v33.png)
 
