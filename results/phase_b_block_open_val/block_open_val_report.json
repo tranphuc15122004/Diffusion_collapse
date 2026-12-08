@@ -1,0 +1,1742 @@
+{
+  "runs": {
+    "dream_ctrl": {
+      "infchat": {
+        "clean_rate": {
+          "mean": 0.8875,
+          "ci_low": 0.80625,
+          "ci_high": 0.95625,
+          "n": 20
+        },
+        "mean_pairwise_cos": {
+          "mean": 0.844369986653328,
+          "ci_low": 0.7890736668556928,
+          "ci_high": 0.8959342776983976,
+          "n": 20
+        },
+        "n_valid_cos_prompts": 20,
+        "sym_valid_pair": {
+          "mean": 0.11327932076778131,
+          "ci_low": 0.07432074925947485,
+          "ci_high": 0.1600251711430402,
+          "n": 20
+        },
+        "mean_rep4": {
+          "mean": 0.019985812601574122,
+          "ci_low": 0.004088808025177026,
+          "ci_high": 0.040181684084717464,
+          "n": 20
+        },
+        "short_lt12w": {
+          "mean": 0.45625,
+          "ci_low": 0.28125,
+          "ci_high": 0.64375,
+          "n": 20
+        },
+        "empty_rate": {
+          "mean": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "n": 20
+        },
+        "per_prompt": {
+          "infchat_002": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.6154919266700745,
+            "sym_valid_pair": 0.38450807332992554,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_004": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9135727882385254,
+            "sym_valid_pair": 0.08642721176147461,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_011": {
+            "clean_rate": 0.75,
+            "mean_pairwise_cos": 0.8817747831344604,
+            "sym_valid_pair": 0.06333494159792151,
+            "rep4": 0.00551351727982162,
+            "empty_rate": 0.0
+          },
+          "infchat_016": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.7262929081916809,
+            "sym_valid_pair": 0.27370715141296387,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_018": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.890799880027771,
+            "sym_valid_pair": 0.1092001274228096,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_019": {
+            "clean_rate": 0.75,
+            "mean_pairwise_cos": 0.9954097270965576,
+            "sym_valid_pair": 0.002459095973920609,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_021": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.8949458003044128,
+            "sym_valid_pair": 0.10505420714616776,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_022": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9577078223228455,
+            "sym_valid_pair": 0.04229215532541275,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_026": {
+            "clean_rate": 0.875,
+            "mean_pairwise_cos": 0.9751335978507996,
+            "sym_valid_pair": 0.018649748526513577,
+            "rep4": 0.01524390243902439,
+            "empty_rate": 0.0
+          },
+          "infchat_029": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.6833704710006714,
+            "sym_valid_pair": 0.316629558801651,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_036": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9382842779159546,
+            "sym_valid_pair": 0.06171569228172302,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_043": {
+            "clean_rate": 0.75,
+            "mean_pairwise_cos": 0.6993750929832458,
+            "sym_valid_pair": 0.16104907329593385,
+            "rep4": 0.1509486607142857,
+            "empty_rate": 0.0
+          },
+          "infchat_051": {
+            "clean_rate": 0.625,
+            "mean_pairwise_cos": 0.6863565444946289,
+            "sym_valid_pair": 0.11201553046703339,
+            "rep4": 0.109375,
+            "empty_rate": 0.0
+          },
+          "infchat_052": {
+            "clean_rate": 0.5,
+            "mean_pairwise_cos": 0.6122373938560486,
+            "sym_valid_pair": 0.08309199341705867,
+            "rep4": 0.06653225806451613,
+            "empty_rate": 0.0
+          },
+          "infchat_058": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9159688353538513,
+            "sym_valid_pair": 0.0840311273932457,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_062": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 1.000000238418579,
+            "sym_valid_pair": -2.384185791015625e-07,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_080": {
+            "clean_rate": 0.5,
+            "mean_pairwise_cos": 0.824489176273346,
+            "sym_valid_pair": 0.037609449454716275,
+            "rep4": 0.05210291353383459,
+            "empty_rate": 0.0
+          },
+          "infchat_083": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9026221632957458,
+            "sym_valid_pair": 0.09737779200077057,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_088": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.8485098481178284,
+            "sym_valid_pair": 0.15149018168449402,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_095": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9250564575195312,
+            "sym_valid_pair": 0.07494354248046875,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          }
+        }
+      },
+      "short_suite": {
+        "compliance": {
+          "mean": 0.8541666666666666,
+          "ci_low": 0.7083333333333334,
+          "ci_high": 0.9739583333333334,
+          "n": 24
+        },
+        "overshoot": {
+          "mean": 0.057291666666666664,
+          "ci_low": 0.0,
+          "ci_high": 0.15104166666666666,
+          "n": 24
+        },
+        "empty_rate": {
+          "mean": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "n": 24
+        },
+        "mean_rep4": {
+          "mean": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "n": 24
+        }
+      }
+    },
+    "dream_order": {
+      "infchat": {
+        "clean_rate": {
+          "mean": 0.925,
+          "ci_low": 0.8875,
+          "ci_high": 0.9625,
+          "n": 20
+        },
+        "mean_pairwise_cos": {
+          "mean": 0.7983504235744476,
+          "ci_low": 0.7455117318034172,
+          "ci_high": 0.8466632338613271,
+          "n": 20
+        },
+        "n_valid_cos_prompts": 20,
+        "sym_valid_pair": {
+          "mean": 0.16577169965686545,
+          "ci_low": 0.12705094973357128,
+          "ci_high": 0.20801545794687365,
+          "n": 20
+        },
+        "mean_rep4": {
+          "mean": 0.010654123621125704,
+          "ci_low": 0.0030595659987561804,
+          "ci_high": 0.02132313816587497,
+          "n": 20
+        },
+        "short_lt12w": {
+          "mean": 0.29375,
+          "ci_low": 0.15,
+          "ci_high": 0.4625,
+          "n": 20
+        },
+        "empty_rate": {
+          "mean": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "n": 20
+        },
+        "per_prompt": {
+          "infchat_002": {
+            "clean_rate": 0.75,
+            "mean_pairwise_cos": 0.6633461713790894,
+            "sym_valid_pair": 0.1803502653326307,
+            "rep4": 0.09222919937205652,
+            "empty_rate": 0.0
+          },
+          "infchat_004": {
+            "clean_rate": 0.875,
+            "mean_pairwise_cos": 0.8514599800109863,
+            "sym_valid_pair": 0.11140504851937294,
+            "rep4": 0.0062500000000000056,
+            "empty_rate": 0.0
+          },
+          "infchat_011": {
+            "clean_rate": 0.875,
+            "mean_pairwise_cos": 0.9028031229972839,
+            "sym_valid_pair": 0.07289764657616615,
+            "rep4": 0.01649925942729044,
+            "empty_rate": 0.0
+          },
+          "infchat_016": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.7487106919288635,
+            "sym_valid_pair": 0.2512892186641693,
+            "rep4": 0.0058823529411764774,
+            "empty_rate": 0.0
+          },
+          "infchat_018": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9239912629127502,
+            "sym_valid_pair": 0.07600873708724976,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_019": {
+            "clean_rate": 0.75,
+            "mean_pairwise_cos": 0.9108182191848755,
+            "sym_valid_pair": 0.0477759340511901,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_021": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.7656250596046448,
+            "sym_valid_pair": 0.23437486588954926,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_022": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.920019805431366,
+            "sym_valid_pair": 0.07998012751340866,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_026": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9338763356208801,
+            "sym_valid_pair": 0.06612370908260345,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_029": {
+            "clean_rate": 0.875,
+            "mean_pairwise_cos": 0.5785627961158752,
+            "sym_valid_pair": 0.3160778358578682,
+            "rep4": 0.012499999999999997,
+            "empty_rate": 0.0
+          },
+          "infchat_036": {
+            "clean_rate": 0.875,
+            "mean_pairwise_cos": 0.8567914366722107,
+            "sym_valid_pair": 0.10740640014410019,
+            "rep4": 0.009868421052631582,
+            "empty_rate": 0.0
+          },
+          "infchat_043": {
+            "clean_rate": 0.75,
+            "mean_pairwise_cos": 0.6469405889511108,
+            "sym_valid_pair": 0.1891389542392322,
+            "rep4": 0.039141414141414144,
+            "empty_rate": 0.0
+          },
+          "infchat_051": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.7006884217262268,
+            "sym_valid_pair": 0.2993116080760956,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_052": {
+            "clean_rate": 0.875,
+            "mean_pairwise_cos": 0.6365045309066772,
+            "sym_valid_pair": 0.27262162417173386,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_058": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.8883708119392395,
+            "sym_valid_pair": 0.11162912845611572,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_062": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.6064693331718445,
+            "sym_valid_pair": 0.39353063702583313,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_080": {
+            "clean_rate": 0.875,
+            "mean_pairwise_cos": 0.7501682639122009,
+            "sym_valid_pair": 0.1873737797141075,
+            "rep4": 0.02884615384615384,
+            "empty_rate": 0.0
+          },
+          "infchat_083": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.8845356702804565,
+            "sym_valid_pair": 0.11546439677476883,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_088": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.8907790780067444,
+            "sym_valid_pair": 0.1092209443449974,
+            "rep4": 0.0018656716417910502,
+            "empty_rate": 0.0
+          },
+          "infchat_095": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9065468907356262,
+            "sym_valid_pair": 0.09345313161611557,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          }
+        }
+      },
+      "short_suite": {
+        "compliance": {
+          "mean": 0.8541666666666666,
+          "ci_low": 0.71875,
+          "ci_high": 0.96875,
+          "n": 24
+        },
+        "overshoot": {
+          "mean": 0.052083333333333336,
+          "ci_low": 0.0,
+          "ci_high": 0.140625,
+          "n": 24
+        },
+        "empty_rate": {
+          "mean": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "n": 24
+        },
+        "mean_rep4": {
+          "mean": 0.0013020833333333333,
+          "ci_low": 0.0,
+          "ci_high": 0.00390625,
+          "n": 24
+        }
+      }
+    },
+    "llada_ctrl": {
+      "infchat": {
+        "clean_rate": {
+          "mean": 0.975,
+          "ci_low": 0.94375,
+          "ci_high": 1.0,
+          "n": 20
+        },
+        "mean_pairwise_cos": {
+          "mean": 0.8630838811397552,
+          "ci_low": 0.8187951186299324,
+          "ci_high": 0.9039088518172502,
+          "n": 20
+        },
+        "n_valid_cos_prompts": 20,
+        "sym_valid_pair": {
+          "mean": 0.13268868615850807,
+          "ci_low": 0.09068536715582012,
+          "ci_high": 0.1777350346324965,
+          "n": 20
+        },
+        "mean_rep4": {
+          "mean": 0.006065927395054992,
+          "ci_low": 0.0005009209672639334,
+          "ci_high": 0.015175529637654136,
+          "n": 20
+        },
+        "short_lt12w": {
+          "mean": 0.3375,
+          "ci_low": 0.15,
+          "ci_high": 0.5376562499999977,
+          "n": 20
+        },
+        "empty_rate": {
+          "mean": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "n": 20
+        },
+        "per_prompt": {
+          "infchat_002": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.8991583585739136,
+            "sym_valid_pair": 0.10084165632724762,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_004": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9078413844108582,
+            "sym_valid_pair": 0.0921584740281105,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_011": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.868253767490387,
+            "sym_valid_pair": 0.13174626231193542,
+            "rep4": 0.006341948757043386,
+            "empty_rate": 0.0
+          },
+          "infchat_016": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9690757393836975,
+            "sym_valid_pair": 0.030924271792173386,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_018": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.6392587423324585,
+            "sym_valid_pair": 0.3607412874698639,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_019": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.8080136179924011,
+            "sym_valid_pair": 0.1919862926006317,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_021": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.7266831398010254,
+            "sym_valid_pair": 0.2733168303966522,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_022": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.8975552320480347,
+            "sym_valid_pair": 0.10244471579790115,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_026": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9716566205024719,
+            "sym_valid_pair": 0.028343399986624718,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_029": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.6513261795043945,
+            "sym_valid_pair": 0.34867382049560547,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_036": {
+            "clean_rate": 0.75,
+            "mean_pairwise_cos": 0.9453629851341248,
+            "sym_valid_pair": 0.029269829392433167,
+            "rep4": 0.01699308755760369,
+            "empty_rate": 0.0
+          },
+          "infchat_043": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.7594987154006958,
+            "sym_valid_pair": 0.2405013144016266,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_051": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.7883883714675903,
+            "sym_valid_pair": 0.21161161363124847,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_052": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9190860986709595,
+            "sym_valid_pair": 0.08091392368078232,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_058": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9385396242141724,
+            "sym_valid_pair": 0.06146032363176346,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_062": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9714237451553345,
+            "sym_valid_pair": 0.028576210141181946,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_080": {
+            "clean_rate": 0.875,
+            "mean_pairwise_cos": 0.8406165838241577,
+            "sym_valid_pair": 0.1195375956594944,
+            "rep4": 0.01470588235294118,
+            "empty_rate": 0.0
+          },
+          "infchat_083": {
+            "clean_rate": 0.875,
+            "mean_pairwise_cos": 0.9226585626602173,
+            "sym_valid_pair": 0.05800610035657883,
+            "rep4": 0.08143939393939394,
+            "empty_rate": 0.0
+          },
+          "infchat_088": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9484562873840332,
+            "sym_valid_pair": 0.05154361575841904,
+            "rep4": 0.0018382352941176405,
+            "empty_rate": 0.0
+          },
+          "infchat_095": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.8888238668441772,
+            "sym_valid_pair": 0.11117618530988693,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          }
+        }
+      },
+      "short_suite": {
+        "compliance": {
+          "mean": 0.9739583333333334,
+          "ci_low": 0.9375,
+          "ci_high": 1.0,
+          "n": 24
+        },
+        "overshoot": {
+          "mean": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "n": 24
+        },
+        "empty_rate": {
+          "mean": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "n": 24
+        },
+        "mean_rep4": {
+          "mean": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "n": 24
+        }
+      }
+    },
+    "llada_order": {
+      "infchat": {
+        "clean_rate": {
+          "mean": 0.91875,
+          "ci_low": 0.85,
+          "ci_high": 0.975,
+          "n": 20
+        },
+        "mean_pairwise_cos": {
+          "mean": 0.8438060939311981,
+          "ci_low": 0.795014071688056,
+          "ci_high": 0.8867482850700616,
+          "n": 20
+        },
+        "n_valid_cos_prompts": 20,
+        "sym_valid_pair": {
+          "mean": 0.13612189396683658,
+          "ci_low": 0.0956918190991772,
+          "ci_high": 0.18140147452176147,
+          "n": 20
+        },
+        "mean_rep4": {
+          "mean": 0.01611069865009742,
+          "ci_low": 0.004539164293414415,
+          "ci_high": 0.03227287643075855,
+          "n": 20
+        },
+        "short_lt12w": {
+          "mean": 0.28125,
+          "ci_low": 0.1125,
+          "ci_high": 0.46875,
+          "n": 20
+        },
+        "empty_rate": {
+          "mean": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "n": 20
+        },
+        "per_prompt": {
+          "infchat_002": {
+            "clean_rate": 0.875,
+            "mean_pairwise_cos": 0.8453922271728516,
+            "sym_valid_pair": 0.11595591902732849,
+            "rep4": 0.040697674418604654,
+            "empty_rate": 0.0
+          },
+          "infchat_004": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9126695990562439,
+            "sym_valid_pair": 0.08733046054840088,
+            "rep4": 0.0024635922330097093,
+            "empty_rate": 0.0
+          },
+          "infchat_011": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.8950568437576294,
+            "sym_valid_pair": 0.10494305193424225,
+            "rep4": 0.009911535049484277,
+            "empty_rate": 0.0
+          },
+          "infchat_016": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9135094285011292,
+            "sym_valid_pair": 0.08649050444364548,
+            "rep4": 0.005952380952380959,
+            "empty_rate": 0.0
+          },
+          "infchat_018": {
+            "clean_rate": 0.875,
+            "mean_pairwise_cos": 0.5726564526557922,
+            "sym_valid_pair": 0.3205076605081558,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_019": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.8650930523872375,
+            "sym_valid_pair": 0.13490696251392365,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_021": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.6985288858413696,
+            "sym_valid_pair": 0.30147117376327515,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_022": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.8653048276901245,
+            "sym_valid_pair": 0.13469518721103668,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_026": {
+            "clean_rate": 0.5,
+            "mean_pairwise_cos": 0.9488131403923035,
+            "sym_valid_pair": 0.010968619159289768,
+            "rep4": 0.14096155369021224,
+            "empty_rate": 0.0
+          },
+          "infchat_029": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.610355794429779,
+            "sym_valid_pair": 0.3896441161632538,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_036": {
+            "clean_rate": 0.625,
+            "mean_pairwise_cos": 0.9314354062080383,
+            "sym_valid_pair": 0.02448731767279761,
+            "rep4": 0.02771978021978022,
+            "empty_rate": 0.0
+          },
+          "infchat_043": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.7564611434936523,
+            "sym_valid_pair": 0.2435389757156372,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_051": {
+            "clean_rate": 0.75,
+            "mean_pairwise_cos": 0.8693230748176575,
+            "sym_valid_pair": 0.07000543177127838,
+            "rep4": 0.025840594040487996,
+            "empty_rate": 0.0
+          },
+          "infchat_052": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.8815363645553589,
+            "sym_valid_pair": 0.11846362054347992,
+            "rep4": 0.0030487804878048808,
+            "empty_rate": 0.0
+          },
+          "infchat_058": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.8434085249900818,
+            "sym_valid_pair": 0.15659143030643463,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_062": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9476515650749207,
+            "sym_valid_pair": 0.05234841629862785,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_080": {
+            "clean_rate": 0.75,
+            "mean_pairwise_cos": 0.7609544992446899,
+            "sym_valid_pair": 0.12806011363863945,
+            "rep4": 0.061788425047438325,
+            "empty_rate": 0.0
+          },
+          "infchat_083": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.89822918176651,
+            "sym_valid_pair": 0.1017708033323288,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_088": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9447829127311707,
+            "sym_valid_pair": 0.055217061191797256,
+            "rep4": 0.0038296568627450983,
+            "empty_rate": 0.0
+          },
+          "infchat_095": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9149589538574219,
+            "sym_valid_pair": 0.08504105359315872,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          }
+        }
+      },
+      "short_suite": {
+        "compliance": {
+          "mean": 0.9375,
+          "ci_low": 0.8802083333333334,
+          "ci_high": 0.984375,
+          "n": 24
+        },
+        "overshoot": {
+          "mean": 0.041666666666666664,
+          "ci_low": 0.005208333333333333,
+          "ci_high": 0.09375,
+          "n": 24
+        },
+        "empty_rate": {
+          "mean": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "n": 24
+        },
+        "mean_rep4": {
+          "mean": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "n": 24
+        }
+      }
+    },
+    "llada2_ctrl": {
+      "infchat": {
+        "clean_rate": {
+          "mean": 0.98125,
+          "ci_low": 0.95,
+          "ci_high": 1.0,
+          "n": 20
+        },
+        "mean_pairwise_cos": {
+          "mean": 0.8616862595081329,
+          "ci_low": 0.8200580298155546,
+          "ci_high": 0.898993103057146,
+          "n": 20
+        },
+        "n_valid_cos_prompts": 20,
+        "sym_valid_pair": {
+          "mean": 0.1322599616433893,
+          "ci_low": 0.09546019756501274,
+          "ci_high": 0.17379529485944656,
+          "n": 20
+        },
+        "mean_rep4": {
+          "mean": 0.002075311949607062,
+          "ci_low": 0.0,
+          "ci_high": 0.004832291768381993,
+          "n": 20
+        },
+        "short_lt12w": {
+          "mean": 0.36875,
+          "ci_low": 0.16875,
+          "ci_high": 0.58125,
+          "n": 20
+        },
+        "empty_rate": {
+          "mean": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "n": 20
+        },
+        "per_prompt": {
+          "infchat_002": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.7961441278457642,
+            "sym_valid_pair": 0.20385587215423584,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_004": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9288867712020874,
+            "sym_valid_pair": 0.07111315429210663,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_011": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9504777789115906,
+            "sym_valid_pair": 0.049522217363119125,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_016": {
+            "clean_rate": 0.875,
+            "mean_pairwise_cos": 0.7956015467643738,
+            "sym_valid_pair": 0.15329888463020325,
+            "rep4": 0.02272727272727272,
+            "empty_rate": 0.0
+          },
+          "infchat_018": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.8967803716659546,
+            "sym_valid_pair": 0.1032196655869484,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_019": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.8381929397583008,
+            "sym_valid_pair": 0.1618071049451828,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_021": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.8776618838310242,
+            "sym_valid_pair": 0.12233801931142807,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_022": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.8938193321228027,
+            "sym_valid_pair": 0.10618068277835846,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_026": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9387854337692261,
+            "sym_valid_pair": 0.061214547604322433,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_029": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.7171563506126404,
+            "sym_valid_pair": 0.2828436493873596,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_036": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.7789964079856873,
+            "sym_valid_pair": 0.2210036963224411,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_043": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9999998211860657,
+            "sym_valid_pair": 2.384185791015625e-07,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_051": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.8690018653869629,
+            "sym_valid_pair": 0.1309981644153595,
+            "rep4": 0.004546957671957674,
+            "empty_rate": 0.0
+          },
+          "infchat_052": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.7378753423690796,
+            "sym_valid_pair": 0.26212477684020996,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_058": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9542755484580994,
+            "sym_valid_pair": 0.04572441056370735,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_062": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.6347750425338745,
+            "sym_valid_pair": 0.3652249276638031,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_080": {
+            "clean_rate": 0.75,
+            "mean_pairwise_cos": 0.8492820858955383,
+            "sym_valid_pair": 0.08074171575052397,
+            "rep4": 0.01423200859291085,
+            "empty_rate": 0.0
+          },
+          "infchat_083": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9016661643981934,
+            "sym_valid_pair": 0.09833387285470963,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_088": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9293428659439087,
+            "sym_valid_pair": 0.07065711915493011,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_095": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9450035095214844,
+            "sym_valid_pair": 0.054996512830257416,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          }
+        }
+      },
+      "short_suite": {
+        "compliance": {
+          "mean": 0.9010416666666666,
+          "ci_low": 0.8020833333333334,
+          "ci_high": 0.9791666666666666,
+          "n": 24
+        },
+        "overshoot": {
+          "mean": 0.06770833333333333,
+          "ci_low": 0.005208333333333333,
+          "ci_high": 0.16145833333333334,
+          "n": 24
+        },
+        "empty_rate": {
+          "mean": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "n": 24
+        },
+        "mean_rep4": {
+          "mean": 0.000578703703703704,
+          "ci_low": 0.0,
+          "ci_high": 0.0017361111111111119,
+          "n": 24
+        }
+      }
+    },
+    "llada2_order": {
+      "infchat": {
+        "clean_rate": {
+          "mean": 0.9875,
+          "ci_low": 0.96875,
+          "ci_high": 1.0,
+          "n": 20
+        },
+        "mean_pairwise_cos": {
+          "mean": 0.8191985785961151,
+          "ci_low": 0.7838811768591404,
+          "ci_high": 0.8526860389858484,
+          "n": 20
+        },
+        "n_valid_cos_prompts": 20,
+        "sym_valid_pair": {
+          "mean": 0.1750086449086666,
+          "ci_low": 0.14208877734839917,
+          "ci_high": 0.20953947381116447,
+          "n": 20
+        },
+        "mean_rep4": {
+          "mean": 0.0013669240784734012,
+          "ci_low": 0.00021734665936473178,
+          "ci_high": 0.002964243981498546,
+          "n": 20
+        },
+        "short_lt12w": {
+          "mean": 0.35,
+          "ci_low": 0.15625,
+          "ci_high": 0.5564062499999978,
+          "n": 20
+        },
+        "empty_rate": {
+          "mean": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "n": 20
+        },
+        "per_prompt": {
+          "infchat_002": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.7105895280838013,
+            "sym_valid_pair": 0.28941041231155396,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_004": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9240456223487854,
+            "sym_valid_pair": 0.0759543851017952,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_011": {
+            "clean_rate": 0.875,
+            "mean_pairwise_cos": 0.7993535399436951,
+            "sym_valid_pair": 0.15048480033874512,
+            "rep4": 0.007211538461538464,
+            "empty_rate": 0.0
+          },
+          "infchat_016": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.7535215020179749,
+            "sym_valid_pair": 0.24647852778434753,
+            "rep4": 0.002777777777777782,
+            "empty_rate": 0.0
+          },
+          "infchat_018": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.8233804106712341,
+            "sym_valid_pair": 0.17661964893341064,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_019": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.7359825968742371,
+            "sym_valid_pair": 0.26401737332344055,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_021": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.8125996589660645,
+            "sym_valid_pair": 0.18740035593509674,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_022": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9081874489784241,
+            "sym_valid_pair": 0.0918126106262207,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_026": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9280396699905396,
+            "sym_valid_pair": 0.07196035236120224,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_029": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.6813750863075256,
+            "sym_valid_pair": 0.31862497329711914,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_036": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.8679875731468201,
+            "sym_valid_pair": 0.13201236724853516,
+            "rep4": 0.0028409090909090884,
+            "empty_rate": 0.0
+          },
+          "infchat_043": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.8954779505729675,
+            "sym_valid_pair": 0.1045219749212265,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_051": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.8031178712844849,
+            "sym_valid_pair": 0.19688212871551514,
+            "rep4": 0.001506024096385547,
+            "empty_rate": 0.0
+          },
+          "infchat_052": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.6761789917945862,
+            "sym_valid_pair": 0.32382091879844666,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_058": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.8442506790161133,
+            "sym_valid_pair": 0.15574927628040314,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_062": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.8043996095657349,
+            "sym_valid_pair": 0.19560040533542633,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_080": {
+            "clean_rate": 0.875,
+            "mean_pairwise_cos": 0.737224817276001,
+            "sym_valid_pair": 0.19708138704299927,
+            "rep4": 0.013002232142857145,
+            "empty_rate": 0.0
+          },
+          "infchat_083": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.8469313383102417,
+            "sym_valid_pair": 0.15306870639324188,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_088": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9277400374412537,
+            "sym_valid_pair": 0.07225989550352097,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_095": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9035876393318176,
+            "sym_valid_pair": 0.09641239792108536,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          }
+        }
+      },
+      "short_suite": {
+        "compliance": {
+          "mean": 0.9166666666666666,
+          "ci_low": 0.864453125,
+          "ci_high": 0.9635416666666666,
+          "n": 24
+        },
+        "overshoot": {
+          "mean": 0.057291666666666664,
+          "ci_low": 0.020833333333333332,
+          "ci_high": 0.10416666666666667,
+          "n": 24
+        },
+        "empty_rate": {
+          "mean": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "n": 24
+        },
+        "mean_rep4": {
+          "mean": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "n": 24
+        }
+      }
+    },
+    "sdar_ctrl": {
+      "infchat": {
+        "clean_rate": {
+          "mean": 0.63125,
+          "ci_low": 0.43125,
+          "ci_high": 0.83125,
+          "n": 20
+        },
+        "mean_pairwise_cos": {
+          "mean": 0.8984271883964539,
+          "ci_low": 0.8604992045806005,
+          "ci_high": 0.933546883899432,
+          "n": 13
+        },
+        "n_valid_cos_prompts": 13,
+        "sym_valid_pair": {
+          "mean": 0.06275138340092132,
+          "ci_low": 0.03394139299135921,
+          "ci_high": 0.09699764268406268,
+          "n": 20
+        },
+        "mean_rep4": {
+          "mean": 0.0019779700482852767,
+          "ci_low": 0.0,
+          "ci_high": 0.004830123902637497,
+          "n": 20
+        },
+        "short_lt12w": {
+          "mean": 0.65,
+          "ci_low": 0.45,
+          "ci_high": 0.84375,
+          "n": 20
+        },
+        "empty_rate": {
+          "mean": 0.0875,
+          "ci_low": 0.0125,
+          "ci_high": 0.2,
+          "n": 20
+        },
+        "per_prompt": {
+          "infchat_002": {
+            "clean_rate": 0.0,
+            "mean_pairwise_cos": NaN,
+            "sym_valid_pair": 0.0,
+            "rep4": 0.0,
+            "empty_rate": 0.25
+          },
+          "infchat_004": {
+            "clean_rate": 0.875,
+            "mean_pairwise_cos": 0.865406334400177,
+            "sym_valid_pair": 0.10094524919986725,
+            "rep4": 0.021067415730337075,
+            "empty_rate": 0.0
+          },
+          "infchat_011": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.921105682849884,
+            "sym_valid_pair": 0.07889431715011597,
+            "rep4": 0.014908245626370262,
+            "empty_rate": 0.0
+          },
+          "infchat_016": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9061003923416138,
+            "sym_valid_pair": 0.09389959275722504,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_018": {
+            "clean_rate": 0.0,
+            "mean_pairwise_cos": NaN,
+            "sym_valid_pair": 0.0,
+            "rep4": 0.0,
+            "empty_rate": 0.25
+          },
+          "infchat_019": {
+            "clean_rate": 0.0,
+            "mean_pairwise_cos": NaN,
+            "sym_valid_pair": 0.0,
+            "rep4": 0.0,
+            "empty_rate": 1.0
+          },
+          "infchat_021": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.7610226273536682,
+            "sym_valid_pair": 0.23897729814052582,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_022": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9432177543640137,
+            "sym_valid_pair": 0.05678224563598633,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_026": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9760815501213074,
+            "sym_valid_pair": 0.02391842007637024,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_029": {
+            "clean_rate": 0.0,
+            "mean_pairwise_cos": NaN,
+            "sym_valid_pair": 0.0,
+            "rep4": 0.0,
+            "empty_rate": 0.125
+          },
+          "infchat_036": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 1.000000238418579,
+            "sym_valid_pair": -3.5762786865234375e-07,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_043": {
+            "clean_rate": 0.75,
+            "mean_pairwise_cos": 0.931571900844574,
+            "sym_valid_pair": 0.036657938201512606,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_051": {
+            "clean_rate": 0.0,
+            "mean_pairwise_cos": NaN,
+            "sym_valid_pair": 0.0,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_052": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.8686162233352661,
+            "sym_valid_pair": 0.13138383626937866,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_058": {
+            "clean_rate": 0.0,
+            "mean_pairwise_cos": NaN,
+            "sym_valid_pair": 0.0,
+            "rep4": 0.0,
+            "empty_rate": 0.125
+          },
+          "infchat_062": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.7719491124153137,
+            "sym_valid_pair": 0.22805093228816986,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_080": {
+            "clean_rate": 0.0,
+            "mean_pairwise_cos": NaN,
+            "sym_valid_pair": 0.0,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_083": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.8862134218215942,
+            "sym_valid_pair": 0.11378653347492218,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_088": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9177585244178772,
+            "sym_valid_pair": 0.08224145323038101,
+            "rep4": 0.0035837396089982015,
+            "empty_rate": 0.0
+          },
+          "infchat_095": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9305096864700317,
+            "sym_valid_pair": 0.0694902092218399,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          }
+        }
+      },
+      "short_suite": {
+        "compliance": {
+          "mean": 0.7552083333333334,
+          "ci_low": 0.59375,
+          "ci_high": 0.9010416666666666,
+          "n": 24
+        },
+        "overshoot": {
+          "mean": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "n": 24
+        },
+        "empty_rate": {
+          "mean": 0.109375,
+          "ci_low": 0.010416666666666666,
+          "ci_high": 0.22395833333333334,
+          "n": 24
+        },
+        "mean_rep4": {
+          "mean": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "n": 24
+        }
+      }
+    },
+    "sdar_order": {
+      "infchat": {
+        "clean_rate": {
+          "mean": 0.625,
+          "ci_low": 0.425,
+          "ci_high": 0.81875,
+          "n": 20
+        },
+        "mean_pairwise_cos": {
+          "mean": 0.8668754742695735,
+          "ci_low": 0.8316961153195455,
+          "ci_high": 0.8979703781696466,
+          "n": 13
+        },
+        "n_valid_cos_prompts": 13,
+        "sym_valid_pair": {
+          "mean": 0.07859583010098764,
+          "ci_low": 0.04882815958865519,
+          "ci_high": 0.11360281931502472,
+          "n": 20
+        },
+        "mean_rep4": {
+          "mean": 0.0037788652333204374,
+          "ci_low": 0.0,
+          "ci_high": 0.010614322171740524,
+          "n": 20
+        },
+        "short_lt12w": {
+          "mean": 0.575,
+          "ci_low": 0.375,
+          "ci_high": 0.775,
+          "n": 20
+        },
+        "empty_rate": {
+          "mean": 0.09375,
+          "ci_low": 0.01875,
+          "ci_high": 0.20625,
+          "n": 20
+        },
+        "per_prompt": {
+          "infchat_002": {
+            "clean_rate": 0.0,
+            "mean_pairwise_cos": NaN,
+            "sym_valid_pair": 0.0,
+            "rep4": 0.0,
+            "empty_rate": 0.25
+          },
+          "infchat_004": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9090166091918945,
+            "sym_valid_pair": 0.09098352491855621,
+            "rep4": 0.007708830803342989,
+            "empty_rate": 0.0
+          },
+          "infchat_011": {
+            "clean_rate": 0.875,
+            "mean_pairwise_cos": 0.8774575591087341,
+            "sym_valid_pair": 0.09190688654780388,
+            "rep4": 0.06113183410199299,
+            "empty_rate": 0.0
+          },
+          "infchat_016": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.8946090936660767,
+            "sym_valid_pair": 0.10539082437753677,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_018": {
+            "clean_rate": 0.0,
+            "mean_pairwise_cos": NaN,
+            "sym_valid_pair": 0.0,
+            "rep4": 0.0,
+            "empty_rate": 0.25
+          },
+          "infchat_019": {
+            "clean_rate": 0.0,
+            "mean_pairwise_cos": NaN,
+            "sym_valid_pair": 0.0,
+            "rep4": 0.0,
+            "empty_rate": 1.0
+          },
+          "infchat_021": {
+            "clean_rate": 0.875,
+            "mean_pairwise_cos": 0.7827030420303345,
+            "sym_valid_pair": 0.16297270730137825,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_022": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9057726263999939,
+            "sym_valid_pair": 0.09422733634710312,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_026": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9546804428100586,
+            "sym_valid_pair": 0.045319486409425735,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_029": {
+            "clean_rate": 0.0,
+            "mean_pairwise_cos": NaN,
+            "sym_valid_pair": 0.0,
+            "rep4": 0.0,
+            "empty_rate": 0.25
+          },
+          "infchat_036": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.8408862948417664,
+            "sym_valid_pair": 0.15911361575126648,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_043": {
+            "clean_rate": 0.75,
+            "mean_pairwise_cos": 0.8411700129508972,
+            "sym_valid_pair": 0.0850875409586089,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_051": {
+            "clean_rate": 0.0,
+            "mean_pairwise_cos": NaN,
+            "sym_valid_pair": 0.0,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_052": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.8447211384773254,
+            "sym_valid_pair": 0.15527892112731934,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_058": {
+            "clean_rate": 0.0,
+            "mean_pairwise_cos": NaN,
+            "sym_valid_pair": 0.0,
+            "rep4": 0.0,
+            "empty_rate": 0.125
+          },
+          "infchat_062": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.7095242142677307,
+            "sym_valid_pair": 0.2904757857322693,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_080": {
+            "clean_rate": 0.0,
+            "mean_pairwise_cos": NaN,
+            "sym_valid_pair": 0.0,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_083": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.8721389174461365,
+            "sym_valid_pair": 0.1278611570596695,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          },
+          "infchat_088": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9243449568748474,
+            "sym_valid_pair": 0.07565508782863617,
+            "rep4": 0.006736639761072763,
+            "empty_rate": 0.0
+          },
+          "infchat_095": {
+            "clean_rate": 1.0,
+            "mean_pairwise_cos": 0.9123562574386597,
+            "sym_valid_pair": 0.08764372766017914,
+            "rep4": 0.0,
+            "empty_rate": 0.0
+          }
+        }
+      },
+      "short_suite": {
+        "compliance": {
+          "mean": 0.7447916666666666,
+          "ci_low": 0.5885416666666666,
+          "ci_high": 0.8854166666666666,
+          "n": 24
+        },
+        "overshoot": {
+          "mean": 0.005208333333333333,
+          "ci_low": 0.0,
+          "ci_high": 0.015625,
+          "n": 24
+        },
+        "empty_rate": {
+          "mean": 0.09895833333333333,
+          "ci_low": 0.015625,
+          "ci_high": 0.19791666666666666,
+          "n": 24
+        },
+        "mean_rep4": {
+          "mean": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0,
+          "n": 24
+        }
+      }
+    }
+  },
+  "contrasts": {
+    "dream": {
+      "delta_svp": {
+        "mean": 0.05249237888908413,
+        "ci_low": 0.005004168273153481,
+        "ci_high": 0.10626926466363197,
+        "n": 20
+      },
+      "p_svp": 0.058994100589941006,
+      "delta_rep4": {
+        "mean": -0.009331688980448418,
+        "ci_low": -0.02904781603469396,
+        "ci_high": 0.00858131294822955,
+        "n": 20
+      },
+      "p_rep4": 0.3872612738726127
+    },
+    "llada": {
+      "delta_svp": {
+        "mean": 0.0034332078083285263,
+        "ci_low": -0.018733375169270275,
+        "ci_high": 0.023297382122837003,
+        "n": 20
+      },
+      "p_svp": 0.7765223477652234,
+      "delta_rep4": {
+        "mean": 0.010044771255042429,
+        "ci_low": -0.005052910912058947,
+        "ci_high": 0.028260235359632013,
+        "n": 20
+      },
+      "p_rep4": 0.3030696930306969
+    },
+    "llada2": {
+      "delta_svp": {
+        "mean": 0.042748683265277324,
+        "ci_low": 0.008938194549243364,
+        "ci_high": 0.0712466244805338,
+        "n": 20
+      },
+      "p_svp": 0.017598240175982403,
+      "delta_rep4": {
+        "mean": -0.000708387871133661,
+        "ci_low": -0.003063914289160078,
+        "ci_high": 0.0010052447552447552,
+        "n": 20
+      },
+      "p_rep4": 0.6858314168583142
+    },
+    "sdar": {
+      "delta_svp": {
+        "mean": 0.01584444670006633,
+        "ci_low": -0.0012050152383744715,
+        "ci_high": 0.035717326549347485,
+        "n": 20
+      },
+      "p_svp": 0.1095890410958904,
+      "delta_rep4": {
+        "mean": 0.0018008951850351604,
+        "ci_low": -0.0018461427314453848,
+        "ci_high": 0.007091183278947139,
+        "n": 20
+      },
+      "p_rep4": 0.7479252074792521
+    }
+  }
+}

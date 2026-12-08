@@ -1,0 +1,417 @@
+{
+  "split": "val_unseen",
+  "primary_k": 8,
+  "order_temp": 0.2,
+  "n_prompts": 20,
+  "models": {
+    "llada": {
+      "baseline": "c10",
+      "order_temp": 0.2,
+      "runtime": {
+        "torch": "2.6.0+cu124",
+        "transformers": "4.57.6",
+        "gpu": "NVIDIA A100-SXM4-80GB"
+      },
+      "fraction_positions_with_changed_commit_step": 0.538232421875,
+      "first_eos_step_shift": {
+        "control": {
+          "first_eos_step_mean": 21.0703125,
+          "pos0_eos_rate": 0.0,
+          "n_prompts_with_eos": 20
+        },
+        "order_only": {
+          "first_eos_step_mean": 20.627760358731923,
+          "pos0_eos_rate": 0.0,
+          "n_prompts_with_eos": 20
+        },
+        "delta_first_eos_step": -0.4425521412680773
+      },
+      "by_k": {
+        "8": {
+          "prompts": 20,
+          "control": {
+            "coverage_recall": {
+              "mean": 0.06893279885906928,
+              "ci_low": 0.03880761926136814,
+              "ci_high": 0.10575591297817927,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.59375,
+              "ci_low": 0.40625,
+              "ci_high": 0.775,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 1.15,
+              "ci_low": 0.7,
+              "ci_high": 1.75,
+              "n": 20
+            }
+          },
+          "order_only": {
+            "coverage_recall": {
+              "mean": 0.08034474217890733,
+              "ci_low": 0.04697381834615274,
+              "ci_high": 0.11870323813004736,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.58125,
+              "ci_low": 0.4,
+              "ci_high": 0.75625,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 1.4,
+              "ci_low": 0.85,
+              "ci_high": 2.05,
+              "n": 20
+            }
+          },
+          "delta": {
+            "coverage_recall": {
+              "mean": 0.011411943319838058,
+              "ci_low": 0.0013157894736842105,
+              "ci_high": 0.023911943319838057,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": -0.0125,
+              "ci_low": -0.05,
+              "ci_high": 0.025,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 0.25,
+              "ci_low": 0.05,
+              "ci_high": 0.5,
+              "n": 20
+            }
+          },
+          "coverage_recall_p": 0.12858714128587143,
+          "equal_hit_rarefaction": {
+            "n_questions": 20,
+            "n_nonzero_hit_questions": 15,
+            "total_matched_hits": 91,
+            "sum_expected_groups_a": 27.71,
+            "sum_expected_groups_b": 23.0,
+            "mean_prompt_diff_a_minus_b": {
+              "mean": 0.23570000000000002,
+              "ci_low": 0.035699999999999996,
+              "ci_high": 0.4857,
+              "n": 20
+            },
+            "p_val_sign_flip": 0.1277744451109778
+          }
+        },
+        "16": {
+          "prompts": 20,
+          "control": {
+            "coverage_recall": {
+              "mean": 0.08950520059526411,
+              "ci_low": 0.05164075474355079,
+              "ci_high": 0.1326331885706886,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.615625,
+              "ci_low": 0.43125,
+              "ci_high": 0.796875,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 1.6,
+              "ci_low": 0.95,
+              "ci_high": 2.45,
+              "n": 20
+            }
+          },
+          "order_only": {
+            "coverage_recall": {
+              "mean": 0.10137584943959717,
+              "ci_low": 0.061942947251335395,
+              "ci_high": 0.1444204280429609,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.58125,
+              "ci_low": 0.39375,
+              "ci_high": 0.7625,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 1.9,
+              "ci_low": 1.15,
+              "ci_high": 2.75,
+              "n": 20
+            }
+          },
+          "delta": {
+            "coverage_recall": {
+              "mean": 0.011870648844333054,
+              "ci_low": -0.005462962962962963,
+              "ci_high": 0.03085246101364522,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": -0.034375,
+              "ci_low": -0.059375,
+              "ci_high": -0.0125,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 0.3,
+              "ci_low": -0.15,
+              "ci_high": 0.8,
+              "n": 20
+            }
+          },
+          "coverage_recall_p": 0.27047295270472954,
+          "equal_hit_rarefaction": {
+            "n_questions": 20,
+            "n_nonzero_hit_questions": 16,
+            "total_matched_hits": 185,
+            "sum_expected_groups_a": 37.83,
+            "sum_expected_groups_b": 30.22,
+            "mean_prompt_diff_a_minus_b": {
+              "mean": 0.3803,
+              "ci_low": -0.01509999999999998,
+              "ci_high": 0.8414999999999999,
+              "n": 20
+            },
+            "p_val_sign_flip": 0.15756848630273945
+          }
+        },
+        "24": {
+          "prompts": 20,
+          "control": {
+            "coverage_recall": {
+              "mean": 0.09462846133331614,
+              "ci_low": 0.05446208165616061,
+              "ci_high": 0.1391453004285071,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.61875,
+              "ci_low": 0.43125,
+              "ci_high": 0.8020833333333334,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 1.75,
+              "ci_low": 1.0,
+              "ci_high": 2.7,
+              "n": 20
+            }
+          },
+          "order_only": {
+            "coverage_recall": {
+              "mean": 0.11138632822276198,
+              "ci_low": 0.06840899369690773,
+              "ci_high": 0.15779589553985537,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.5875,
+              "ci_low": 0.4020833333333334,
+              "ci_high": 0.7666666666666667,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 2.15,
+              "ci_low": 1.3,
+              "ci_high": 3.15,
+              "n": 20
+            }
+          },
+          "delta": {
+            "coverage_recall": {
+              "mean": 0.01675786688944584,
+              "ci_low": -0.007731481481481481,
+              "ci_high": 0.042329130116959046,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": -0.03125,
+              "ci_low": -0.05416666666666666,
+              "ci_high": -0.010416666666666668,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 0.4,
+              "ci_low": -0.2,
+              "ci_high": 1.05,
+              "n": 20
+            }
+          },
+          "coverage_recall_p": 0.25237476252374763,
+          "equal_hit_rarefaction": {
+            "n_questions": 20,
+            "n_nonzero_hit_questions": 17,
+            "total_matched_hits": 280,
+            "sum_expected_groups_a": 42.9,
+            "sum_expected_groups_b": 33.72,
+            "mean_prompt_diff_a_minus_b": {
+              "mean": 0.45890000000000003,
+              "ci_low": -0.07810999999999997,
+              "ci_high": 1.0583299999999995,
+              "n": 20
+            },
+            "p_val_sign_flip": 0.15756848630273945
+          }
+        },
+        "32": {
+          "prompts": 20,
+          "control": {
+            "coverage_recall": {
+              "mean": 0.10055794851280334,
+              "ci_low": 0.056501196936088044,
+              "ci_high": 0.15021812386691577,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.61875,
+              "ci_low": 0.43121093750000006,
+              "ci_high": 0.8015625,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 1.85,
+              "ci_low": 1.05,
+              "ci_high": 2.85,
+              "n": 20
+            }
+          },
+          "order_only": {
+            "coverage_recall": {
+              "mean": 0.12108460408483095,
+              "ci_low": 0.07378619805511252,
+              "ci_high": 0.17137262450613172,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.5921875,
+              "ci_low": 0.4109375,
+              "ci_high": 0.7703125,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 2.4,
+              "ci_low": 1.4,
+              "ci_high": 3.6,
+              "n": 20
+            }
+          },
+          "delta": {
+            "coverage_recall": {
+              "mean": 0.02052665557202762,
+              "ci_low": -0.008643791914209338,
+              "ci_high": 0.05309513075903729,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": -0.0265625,
+              "ci_low": -0.0453125,
+              "ci_high": -0.0078125,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 0.55,
+              "ci_low": -0.15,
+              "ci_high": 1.35,
+              "n": 20
+            }
+          },
+          "coverage_recall_p": 0.24067593240675933,
+          "equal_hit_rarefaction": {
+            "n_questions": 20,
+            "n_nonzero_hit_questions": 17,
+            "total_matched_hits": 376,
+            "sum_expected_groups_a": 47.76,
+            "sum_expected_groups_b": 36.08,
+            "mean_prompt_diff_a_minus_b": {
+              "mean": 0.584,
+              "ci_low": -0.07960750000000003,
+              "ci_high": 1.3504999999999998,
+              "n": 20
+            },
+            "p_val_sign_flip": 0.15476904619076184
+          }
+        }
+      }
+    }
+  }
+}

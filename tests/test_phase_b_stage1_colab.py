@@ -17,6 +17,9 @@ def test_stage1_tasks_never_touch_test_unseen() -> None:
         "card2_full_canvas",
         "card2_block_diff",
         "card2_llada_fallback_t050",
+        "probe_step1_entropy",
+        "probe_llada_order_t10",
+        "probe_block_open_val",
     ):
         tasks = build_stage_tasks(root, stage)
         assert tasks, f"Stage {stage} must not be empty"
@@ -72,3 +75,22 @@ def test_card2_sdar_and_llada2_transformers_version_pinning() -> None:
     assert block_tasks["order_control_sdar"][1] == "4.52.4"
     assert block_tasks["order_control_eval_all4"][1] == "4.57.6"
     assert "--evaluate-only" in block_tasks["order_control_eval_all4"][0]
+
+
+def test_wave2_probe_stage_contracts() -> None:
+    from scripts.run_phase_b_stage1_colab import build_stage_tasks
+
+    root = Path("/content/diffusion_collapse")
+    m0 = {label: (cmd, tf_ver) for label, cmd, _, tf_ver in build_stage_tasks(root, "probe_step1_entropy")}
+    assert m0["probe_step1_entropy_457"][1] == "4.57.6"
+    assert m0["probe_step1_entropy_sdar"][1] == "4.52.4"
+
+    t10 = {label: (cmd, tf_ver) for label, cmd, _, tf_ver in build_stage_tasks(root, "probe_llada_order_t10")}
+    assert t10["order_control_llada_t10"][0][t10["order_control_llada_t10"][0].index("--token-temp") + 1] == "1.0"
+    assert "--evaluate-only" in t10["order_control_llada_t10_eval"][0]
+
+    bo = {label: (cmd, tf_ver) for label, cmd, _, tf_ver in build_stage_tasks(root, "probe_block_open_val")}
+    assert len(bo) == 16
+    assert bo["bo_inf_sdar_ctrl"][1] == "4.52.4"
+    assert bo["bo_inf_llada2_ctrl"][1] == "4.57.6"
+    assert bo["bo_inf_llada2_order"][0][bo["bo_inf_llada2_order"][0].index("--alg-temp") + 1] == "0.2"

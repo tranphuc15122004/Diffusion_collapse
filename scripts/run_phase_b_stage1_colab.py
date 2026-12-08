@@ -73,6 +73,7 @@ def bench_cmd(
     block_length: int | None = None,
     preserve_stop_commitments: bool = False,
     alg_temp: float | None = None,
+    alg_temp_schedule: str | None = None,
 ) -> list[str]:
     cmd = [
         sys.executable,
@@ -123,6 +124,8 @@ def bench_cmd(
         cmd.extend(["--block-length", str(block_length)])
     if alg_temp is not None:
         cmd.extend(["--alg-temp", str(alg_temp)])
+    if alg_temp_schedule:
+        cmd.extend(["--alg-temp-schedule", alg_temp_schedule])
     if eoser_min_gamma < 1.0:
         cmd.extend(["--eoser-min-gamma", str(eoser_min_gamma), "--eoser-mode", "linear"])
     if taps_sigma > 0.0:
@@ -645,6 +648,141 @@ def build_stage_tasks(root: Path, stage: str) -> list[tuple[str, list[str], bool
             ),
         ]
 
+    if stage == "probe_step1_entropy":
+        probe_script = str(root / "scripts/probe_step1_entropy.py")
+        return [
+            (
+                "probe_step1_entropy_457",
+                [
+                    sys.executable,
+                    "-u",
+                    probe_script,
+                    "--models",
+                    "dream_base",
+                    "dream_inst",
+                    "llada_base",
+                    "llada_inst",
+                    "llada2_mini",
+                ],
+                True,
+                "4.57.6",
+            ),
+            (
+                "probe_step1_entropy_sdar",
+                [sys.executable, "-u", probe_script, "--models", "sdar_8b"],
+                True,
+                "4.52.4",
+            ),
+        ]
+
+    if stage == "probe_llada_order_t10":
+        oc_script = str(root / "scripts/run_order_control.py")
+        oc_root = str(root / "results/phase_b_order_control_t10")
+        return [
+            (
+                "order_control_llada_t10",
+                [
+                    sys.executable,
+                    "-u",
+                    oc_script,
+                    "--split",
+                    "val_unseen",
+                    "--out-root",
+                    oc_root,
+                    "--models",
+                    "llada",
+                    "--token-temp",
+                    "1.0",
+                ],
+                True,
+                "4.57.6",
+            ),
+            (
+                "order_control_llada_t10_eval",
+                [
+                    sys.executable,
+                    "-u",
+                    oc_script,
+                    "--split",
+                    "val_unseen",
+                    "--out-root",
+                    oc_root,
+                    "--models",
+                    "llada",
+                    "--token-temp",
+                    "1.0",
+                    "--evaluate-only",
+                ],
+                False,
+                "4.57.6",
+            ),
+        ]
+
+    if stage == "probe_block_open_val":
+        bo_root = root / "results/phase_b_block_open_val"
+        tasks: list[tuple[str, list[str], bool, str]] = []
+        specs = [
+            ("dream", "Dream-org/Dream-v0-Instruct-7B", "05334cb9faaf763692dcf9d8737c642be2b2a6ae", "dream", None, 0.4, "4.57.6"),
+            ("llada", "GSAI-ML/LLaDA-8B-Instruct", "08b83a6feb34df1a6011b80c3c00c7563e963b07", "llada", None, 0.4, "4.57.6"),
+            ("llada2", "inclusionAI/LLaDA2.0-mini", "dad945cac317da394b390f82c7b40691d8a881ed", "llada2", 32, 1.0, "4.57.6"),
+            ("sdar", "JetLM/SDAR-8B-Chat-b32", "76fd4333a0c7e14a92e9873f05c295fd6954991a", "sdar", 32, 1.0, "4.52.4"),
+        ]
+        for key, model_id, rev, arch, blk_len, gamma, tf_ver in specs:
+            for arm_name, alg_temp in (("ctrl", 0.0), ("order", 0.20)):
+                tasks.append(
+                    (
+                        f"bo_inf_{key}_{arm_name}",
+                        bench_cmd(
+                            root,
+                            bo_root / f"inf_{key}_{arm_name}",
+                            model=model_id,
+                            revision=rev,
+                            arch=arch,
+                            datasets="infinity_chat100",
+                            split="val_unseen",
+                            alg="maskgit_plus",
+                            k=8,
+                            temperature=0.6,
+                            steps=64,
+                            max_new_tokens=128,
+                            eoser_min_gamma=gamma,
+                            block_length=blk_len,
+                            alg_temp=alg_temp,
+                            alg_temp_schedule="constant",
+                            preserve_stop_commitments=True,
+                        ),
+                        False,
+                        tf_ver,
+                    )
+                )
+                tasks.append(
+                    (
+                        f"bo_short_{key}_{arm_name}",
+                        bench_cmd(
+                            root,
+                            bo_root / f"short_{key}_{arm_name}",
+                            model=model_id,
+                            revision=rev,
+                            arch=arch,
+                            datasets="short_suite",
+                            split="short_suite",
+                            alg="maskgit_plus",
+                            k=8,
+                            temperature=0.6,
+                            steps=32,
+                            max_new_tokens=64,
+                            eoser_min_gamma=gamma,
+                            block_length=blk_len,
+                            alg_temp=alg_temp,
+                            alg_temp_schedule="constant",
+                            preserve_stop_commitments=True,
+                        ),
+                        arm_name == "order",
+                        tf_ver,
+                    )
+                )
+        return tasks
+
     raise ValueError(f"Unknown stage: {stage}")
 
 
@@ -676,6 +814,9 @@ def main() -> None:
             "card2_full_canvas",
             "card2_block_diff",
             "card2_llada_fallback_t050",
+            "probe_step1_entropy",
+            "probe_llada_order_t10",
+            "probe_block_open_val",
             "all",
         ),
         required=True,

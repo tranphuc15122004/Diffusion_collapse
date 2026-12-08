@@ -153,8 +153,10 @@ pack_bundle() {
   echo "=== [1/5] Packing lightweight repo + any prior Stage 1 checkpoints ==="
   cd "$ROOT"
   local extras=()
-  [ -d "results/phase_b_matched_temp" ] && extras+=("results/phase_b_matched_temp")
-  [ -d "results/phase_b_order_control" ] && extras+=("results/phase_b_order_control")
+  if [ "${PACK_STAGE1_RESULTS:-1}" = "1" ]; then
+    [ -d "results/phase_b_matched_temp" ] && extras+=("results/phase_b_matched_temp")
+    [ -d "results/phase_b_order_control" ] && extras+=("results/phase_b_order_control")
+  fi
   tar -czf "$SCRATCH/dc_stage1_bundle.tar.gz" \
     configs data src scripts requirements.txt "${extras[@]}"
   ls -lh "$SCRATCH/dc_stage1_bundle.tar.gz"
@@ -283,7 +285,7 @@ import os, tarfile
 out_tar = "/content/stage1_${stg}_results.tar.gz"
 base = "/content/diffusion_collapse/results"
 with tarfile.open(out_tar, "w:gz") as tf:
-    for sub in ("phase_b_matched_temp", "phase_b_order_control", "phase_b_stage1_logs"):
+    for sub in ("phase_b_matched_temp", "phase_b_order_control", "phase_b_stage1_logs", "phase_b_stage1_diagnostics", "phase_b_order_control_t10", "phase_b_block_open_val"):
         p = os.path.join(base, sub)
         if os.path.exists(p):
             tf.add(p, arcname=sub)

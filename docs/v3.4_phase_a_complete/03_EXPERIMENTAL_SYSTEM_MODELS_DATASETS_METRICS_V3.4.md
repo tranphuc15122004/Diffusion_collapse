@@ -14,8 +14,8 @@ Hệ thống mở rộng từ `8` checkpoint ở V3.3 lên **`10` checkpoint ch�
 | :--- | :--- | :---: | :--- | :---: | :---: | :---: | :---: |
 | **Full-Canvas dLLM** *(khởi tạo từ AR Qwen2.5)* | `Dream-org/Dream-v0-Instruct-7B` | `dream` (full) | Mô hình chính (Phase A/B/C): lỗi `TAPS`, `EOSER`, order control, method. | `151666` | `[151643, 151645]` | `true` | `4.57.6` |
 | **Full-Canvas dLLM** *(Base)* | `Dream-org/Dream-v0-Base-7B` | `dream` (full) | Đối chứng trước RLHF ở `T=0.6` & `T=1.0`. | `151666` | `[151643, 151645]` | `true` | `4.57.6` |
-| **Full-Canvas dLLM** *(huấn luyện từ đầu)* | `GSAI-ML/LLaDA-8B-Instruct` | `llada` (full) | Mô hình chính (Phase A/B/C): trần độ phủ, `Step1 H_mask=0.09`, method. | `126336` | `[126081, 126348]` | `false` | `4.57.6` |
-| **Full-Canvas dLLM** *(Base)* | `GSAI-ML/LLaDA-8B-Base` | `llada` (full) | Đối chứng trước RLHF ở `T=0.6` & `T=1.0` (`Step1 H_mask 3.30/8.22`). | `126336` | `[126081, 126348]` | `false` | `4.57.6` |
+| **Full-Canvas dLLM** *(huấn luyện từ đầu)* | `GSAI-ML/LLaDA-8B-Instruct` | `llada` (full) | Mô hình chính (Phase A/B/C): trần độ phủ, `Frac EOS Argmax = 0.941` (`Pos0 = 1.46 bits`), `T=1.0 × Order-Only` `22→48`. | `126336` | `[126081, 126348]` | `false` | `4.57.6` |
+| **Full-Canvas dLLM** *(Base)* | `GSAI-ML/LLaDA-8B-Base` | `llada` (full) | Đối chứng trước RLHF ở `T=0.6` & `T=1.0` (`Frac EOS Argmax = 0.000`, `Pos0 = 1.81/3.53 bits`). | `126336` | `[126081, 126348]` | `false` | `4.57.6` |
 | **Block Diffusion** *(16B MoE, b=32)* | `inclusionAI/LLaDA2.0-mini` | `llada2` (`b=32`) | Tổng quát hóa sang block diffusion 2025–2026 (khóa cứng `1.000`, phá băng `17→24`). | `156895` | `[156892]` | `false` | `4.57.6` |
 | **Block Diffusion** *(8B dense, b=32)* | `JetLM/SDAR-8B-Chat-b32` | `sdar` (`b=32`) | Tổng quát hóa sang block diffusion AR-adapted (khóa `0.936`, biên độ margin dốc). | `151669` | `[151645, 151643]` | `false` | **`4.52.4`** *(cần `LossKwargs` + `flash_attn`)* |
 | **AR Twin** *(Instruct)* | `Qwen/Qwen2.5-7B-Instruct` | `ar` | Tham chiếu đồng backbone cho `Dream-Inst` ở cả `T=0.6` & `T=1.0`. | — | `[151643, 151645]` | — | `4.57.6` |
@@ -86,7 +86,7 @@ Tính `0-CU` trực tiếp từ các tệp `.npz` quỹ đạo đã lưu:
 | **`H_order (bits)`** & **`rho_LTR`** | Entropy thứ tự mở khóa (bits) và tương quan Spearman với thứ tự trái-sang-phải trên phần tiền-`<eos>` ([src/metrics/trajectory.py](../../src/metrics/trajectory.py)). | Phân biệt mở khóa tất định (`H_order → 0`) vs linh hoạt (`H_order > 1.5`). |
 | **`First EOS Step`**, **`ActLen`**, **`Pos0 EOS`** | Bước trung bình commit `<eos>` đầu tiên, độ dài hoạt động tiền-`<eos>` (tokens), và tỷ lệ `<eos>` rơi đúng vị trí `0`. | Kiểm tra rò rỉ gián tiếp sang thời điểm dừng (`delta_first_eos_step`) và sập rỗng `pos-0`. |
 | **`Branch DiffGrp` / `Branch SameGrp`** | Bước khử nhiễu sớm nhất mà hai lượt hợp lệ chạm **nhóm đáp án khác nhau** (vs **cùng nhóm**) bắt đầu phân tách ở tập `(pos, token)` đã mở. | Chứng minh thời điểm nhánh đáp án được quyết định (`step 1.06` vs `step 16.00`). |
-| **`Step1 H_mask (bits)`** | Entropy Shannon (bits) trung bình trên các vị trí `[MASK]` tại bước `1` (`t = 0`). **Lưu ý chuẩn đo:** `Dream` lưu trên logit thô (`raw`), còn `LLaDA` / `SDAR` / `LLaDA2` lưu trên phân phối `post-T / top_p=0.95`. | Giải thích trực tiếp lý do `LLaDA-Inst` (`0.09 bits`) bị chặn trần khi chỉ đổi thứ tự ở `T=0.6`. |
+| **`Step1 H_mask (bits*)` & Gate M0 Probe** | `Step1 H_mask` lưu **bits (`log2`)**, nhưng trộn `raw`/`post-T` và bị pha loãng bởi `<eos>`. Probe đồng chuẩn ([scripts/probe_step1_entropy.py](../../scripts/probe_step1_entropy.py)) đo `pos0_bits`, `non_eos_slots_bits`, và `frac_eos_argmax`. | Phân tách `<eos>` canvas dominance (`0.66–0.94` trên Instruct vs `0.00` Base) khỏi entropy thực tại `pos0` (`1.46 bits` ở `LLaDA-Inst T=0.6`). |
 | **`frac_changed` (Card 2)** | Tỷ lệ vị trí trên canvas có `unmask_step` khác nhau giữa nhánh control và nhánh order-only ở cùng seed/prompt. | Xác nhận phép can thiệp thứ tự có thực sự thay đổi lịch trình mở khóa hay bị confidence margin áp đảo (`SDAR = 9.6%` vs `Dream = 92.9%`). |
 
 ### Tầng D — Chuẩn Kiểm định Thống kê ([src/metrics/stats.py](../../src/metrics/stats.py))
@@ -110,7 +110,8 @@ Tính `0-CU` trực tiếp từ các tệp `.npz` quỹ đạo đã lưu:
   - [scripts/launch_colab_stage1.sh](../../scripts/launch_colab_stage1.sh): Tự động xin A100, tạo môi trường cô lập `uv` (`Python 3.12 + torch==2.6.0+cu124 + prebuilt flash_attn v2.7.4.post1` kiểm tra ABI tự động), chạy detached remote chống rớt websocket, `upload_retry`/`download_retry`, luôn sync kết quả từng stage kể cả khi có lỗi.
   - [scripts/run_order_control.py](../../scripts/run_order_control.py): Runner & evaluator cho Card 2 (`4` model, `K = 8..32`, `first_eos_step_shift`, equal-hit rarefaction).
   - [scripts/analyze_matched_temp_control.py](../../scripts/analyze_matched_temp_control.py): Evaluator cho Card 1 (`20` run `val_unseen`, `K=32`, `short_suite`, `14` paired contrasts).
-  - [scripts/analyze_stage1_trajectories.py](../../scripts/analyze_stage1_trajectories.py): Evaluator cơ chế quỹ đạo `0-CU` cho toàn bộ 20 run Stage 1.
+  - [scripts/analyze_stage1_trajectories.py](../../scripts/analyze_stage1_trajectories.py): Evaluator cơ chế quỹ đạo `0-CU` (`Pos0 Step`, `Dream EOS-shift` stratification) cho toàn bộ 20 run Stage 1.
+  - [scripts/probe_step1_entropy.py](../../scripts/probe_step1_entropy.py) & [scripts/analyze_block_open_val.py](../../scripts/analyze_block_open_val.py): Probe Gate M0 (`6` dLLMs) và chấm điểm mở rộng `INFINITY-CHAT100 + short_suite` (`Task 5B`).
 - **Bộ kiểm thử tự động (`tests/`):** **`82 / 82` tests PASS (`15.83s`)** (`test_metrics.py`, `test_phase_b_stage1_colab.py`, `test_stage1_trajectories.py`, v.v.).
 
 ### 4.2 Hồ sơ Chi phí & Thời gian Thực tế Stage 1 (`Colab A100-SXM4-40GB`)

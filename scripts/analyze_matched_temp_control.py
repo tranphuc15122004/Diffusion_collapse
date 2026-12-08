@@ -28,7 +28,8 @@ from scripts.analyze_b0_closure import (
 )
 from scripts.analyze_phase_a_complete_s4 import load_bge_embedder
 from scripts.run_benchmark import select_items
-from src.data_utils import load_frozen_dataset
+from src.data_utils import load_frozen_dataset, load_protocol
+from src.metrics.fluency import ExternalPPLScorer, summarize_corpus_ppl_from_nlls, summarize_ppl_from_nlls
 from src.metrics.h1_h2 import per_sample_fourgram_repeat
 from src.metrics.knowledge import classify_open_outcome_symmetric, is_short_output
 from src.metrics.short_answer import evaluate_short_answer_compliance
@@ -190,10 +191,40 @@ def score_short_run(pf: Path, short_meta: dict[str, dict[str, Any]]) -> dict[str
     }
 
 
+def build_contrast_specs() -> tuple[list[tuple[str, str, str]], list[tuple[str, str, str]]]:
+    """Return (primary_matched_and_temp_contrasts, diagnostic_eoser_contrasts)."""
+    primary = [
+        ("matched_t06_llada_c10_vs_llama_ar", "llama_inst_ar_t06", "llada_c10_t06"),
+        ("matched_t06_dream_c10_vs_qwen_ar", "qwen_inst_ar_t06", "dream_c10_t06"),
+        ("matched_t06_llada_base_vs_llama_base", "llama_base_ar_t06", "llada_base_c00_t06"),
+        ("matched_t06_dream_base_vs_qwen_base", "qwen_base_ar_t06", "dream_base_c00_t06"),
+        ("matched_t10_llada_c10_vs_llama_ar", "llama_inst_ar_t10", "llada_c10_t10"),
+        ("matched_t10_dream_c10_vs_qwen_ar", "qwen_inst_ar_t10", "dream_c10_t10"),
+        ("matched_t10_llada_base_vs_llama_base", "llama_base_ar_t10", "llada_base_c00_t10"),
+        ("matched_t10_dream_base_vs_qwen_base", "qwen_base_ar_t10", "dream_base_c00_t10"),
+        ("temp_effect_llada_c10_t10_vs_t06", "llada_c10_t06", "llada_c10_t10"),
+        ("temp_effect_dream_c10_t10_vs_t06", "dream_c10_t06", "dream_c10_t10"),
+        ("temp_effect_llada_base_t10_vs_t06", "llada_base_c00_t06", "llada_base_c00_t10"),
+        ("temp_effect_dream_base_t10_vs_t06", "dream_base_c00_t06", "dream_base_c00_t10"),
+        ("temp_effect_llama_ar_t10_vs_t06", "llama_inst_ar_t06", "llama_inst_ar_t10"),
+        ("temp_effect_qwen_ar_t10_vs_t06", "qwen_inst_ar_t06", "qwen_inst_ar_t10"),
+    ]
+    diagnostic_eoser = [
+        ("eoser_cost_dream_t06", "dream_c00_t06", "dream_c10_t06"),
+        ("eoser_cost_dream_t10", "dream_c00_t10", "dream_c10_t10"),
+        ("eoser_cost_llada_t06", "llada_c00_t06", "llada_c10_t06"),
+        ("eoser_cost_llada_t10", "llada_c00_t10", "llada_c10_t10"),
+    ]
+    return primary, diagnostic_eoser
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mt-root", type=Path, default=ROOT / "results" / "phase_b_matched_temp" / "val_unseen")
     parser.add_argument("--out-dir", type=Path, default=ROOT / "results" / "phase_b_matched_temp")
+    parser.add_argument("--ppl-json", type=Path, default=ROOT / "results" / "phase_b_matched_temp" / "card1_geoppl_summary.json")
+    parser.add_argument("--compute-ppl", action="store_true", help="Compute Mistral-7B-v0.3 GeoPPL on all runs and save --ppl-json")
+    parser.add_argument("--ppl-precision", default="nf4", choices=("nf4", "bf16"))
     args = parser.parse_args()
 
     manifest = json.loads((ROOT / "configs" / "split_manifest.json").read_text(encoding="utf-8"))
@@ -233,50 +264,75 @@ def main() -> None:
 
     short_results = {key: score_short_run(pf, short_meta) for key, pf in sorted(short_runs.items())}
 
-    # Key paired contrasts (B - A)
-    contrast_specs = [
-        ("matched_t06_llada_c10_vs_llama_ar", "llama_inst_ar_t06", "llada_c10_t06"),
-        ("matched_t06_dream_c10_vs_qwen_ar", "qwen_inst_ar_t06", "dream_c10_t06"),
-        ("matched_t06_llada_base_vs_llama_base", "llama_base_ar_t06", "llada_base_c00_t06"),
-        ("matched_t06_dream_base_vs_qwen_base", "qwen_base_ar_t06", "dream_base_c00_t06"),
-        ("matched_t10_llada_c10_vs_llama_ar", "llama_inst_ar_t10", "llada_c10_t10"),
-        ("matched_t10_dream_c10_vs_qwen_ar", "qwen_inst_ar_t10", "dream_c10_t10"),
-        ("matched_t10_llada_base_vs_llama_base", "llama_base_ar_t10", "llada_base_c00_t10"),
-        ("matched_t10_dream_base_vs_qwen_base", "qwen_base_ar_t10", "dream_base_c00_t10"),
-        ("temp_effect_llada_c10_t10_vs_t06", "llada_c10_t06", "llada_c10_t10"),
-        ("temp_effect_dream_c10_t10_vs_t06", "dream_c10_t06", "dream_c10_t10"),
-        ("temp_effect_llada_base_t10_vs_t06", "llada_base_c00_t06", "llada_base_c00_t10"),
-        ("temp_effect_dream_base_t10_vs_t06", "dream_base_c00_t06", "dream_base_c00_t10"),
-        ("temp_effect_llama_ar_t10_vs_t06", "llama_inst_ar_t06", "llama_inst_ar_t10"),
-        ("temp_effect_qwen_ar_t10_vs_t06", "qwen_inst_ar_t06", "qwen_inst_ar_t10"),
-    ]
+    # Key paired contrasts (B - A), Holm-adjusted separately per family
+    primary_specs, diag_specs = build_contrast_specs()
     contrasts: dict[str, Any] = {}
-    raw_p_list: list[tuple[str, float]] = []
-    for cname, key_a, key_b in contrast_specs:
-        if key_a not in val_results or key_b not in val_results:
-            continue
-        rec_a = np.array([val_results[key_a]["covqa"]["per_prompt_recall"][q] for q in cov_qids])
-        rec_b = np.array([val_results[key_b]["covqa"]["per_prompt_recall"][q] for q in cov_qids])
-        svp_a = np.array([val_results[key_a]["infchat"]["per_prompt"][q]["sym_valid_pair"] for q in inf_qids])
-        svp_b = np.array([val_results[key_b]["infchat"]["per_prompt"][q]["sym_valid_pair"] for q in inf_qids])
-        p_rec = exact_mc_paired_perm_p(rec_a, rec_b)
-        p_svp = exact_mc_paired_perm_p(svp_a, svp_b)
-        rare = compute_prompt_matched_rarefaction_pair(cov_cache[key_b], cov_cache[key_a], n_mc=500, seed=42)
-        contrasts[cname] = {
-            "a": key_a,
-            "b": key_b,
-            "delta_cov_recall": bootstrap_ci(rec_b - rec_a, n_boot=5000, seed=42),
-            "p_cov_recall": p_rec,
-            "delta_svp": bootstrap_ci(svp_b - svp_a, n_boot=5000, seed=42),
-            "p_svp": p_svp,
-            "equal_hit_rarefaction_b_minus_a": rare,
-        }
-        raw_p_list.append((cname, p_rec))
+    diag_contrasts: dict[str, Any] = {}
 
-    if raw_p_list:
-        adj = holm_bonferroni([p for _, p in raw_p_list])
-        for (cname, _), p_h in zip(raw_p_list, adj):
-            contrasts[cname]["p_holm_cov_recall"] = p_h
+    def _run_family(specs: list[tuple[str, str, str]], target: dict[str, Any]) -> None:
+        raw_p_list: list[tuple[str, float]] = []
+        for cname, key_a, key_b in specs:
+            if key_a not in val_results or key_b not in val_results:
+                continue
+            rec_a = np.array([val_results[key_a]["covqa"]["per_prompt_recall"][q] for q in cov_qids])
+            rec_b = np.array([val_results[key_b]["covqa"]["per_prompt_recall"][q] for q in cov_qids])
+            svp_a = np.array([val_results[key_a]["infchat"]["per_prompt"][q]["sym_valid_pair"] for q in inf_qids])
+            svp_b = np.array([val_results[key_b]["infchat"]["per_prompt"][q]["sym_valid_pair"] for q in inf_qids])
+            rep_a = np.array([val_results[key_a]["infchat"]["per_prompt"][q]["rep4"] for q in inf_qids])
+            rep_b = np.array([val_results[key_b]["infchat"]["per_prompt"][q]["rep4"] for q in inf_qids])
+            p_rec = exact_mc_paired_perm_p(rec_a, rec_b)
+            p_svp = exact_mc_paired_perm_p(svp_a, svp_b)
+            p_rep = exact_mc_paired_perm_p(rep_a, rep_b)
+            rare = compute_prompt_matched_rarefaction_pair(cov_cache[key_b], cov_cache[key_a], n_mc=500, seed=42)
+            target[cname] = {
+                "a": key_a,
+                "b": key_b,
+                "delta_cov_recall": bootstrap_ci(rec_b - rec_a, n_boot=5000, seed=42),
+                "p_cov_recall": p_rec,
+                "delta_svp": bootstrap_ci(svp_b - svp_a, n_boot=5000, seed=42),
+                "p_svp": p_svp,
+                "delta_rep4": bootstrap_ci(rep_b - rep_a, n_boot=5000, seed=42),
+                "p_rep4": p_rep,
+                "equal_hit_rarefaction_b_minus_a": rare,
+            }
+            raw_p_list.append((cname, p_rec))
+        if raw_p_list:
+            adj = holm_bonferroni([p for _, p in raw_p_list])
+            for (cname, _), p_h in zip(raw_p_list, adj):
+                target[cname]["p_holm_cov_recall"] = p_h
+
+    _run_family(primary_specs, contrasts)
+    _run_family(diag_specs, diag_contrasts)
+
+    ppl_map: dict[str, float] = {}
+    if args.compute_ppl:
+        proto = load_protocol(ROOT / "configs" / "r6_protocol.yaml")
+        ppl_model_id = proto["models"]["evaluator"]["external_ppl"]
+        scorer = ExternalPPLScorer(ppl_model_id, proto, precision=args.ppl_precision)
+        inf_set = set(inf_qids)
+        for key, pf in sorted(val_runs.items()):
+            nll_vals = []
+            for ln in pf.read_text(encoding="utf-8").splitlines():
+                if not ln.strip():
+                    continue
+                row = json.loads(ln)
+                if row.get("dataset") == "infinity_chat100" and row.get("id") in inf_set:
+                    nlls = scorer.score_nlls(list(row["predictions"])[:8])
+                    ps = summarize_ppl_from_nlls(nlls)
+                    if ps["n_valid"] > 0:
+                        nll_vals.append(ps["mean_nll"])
+            cppl = summarize_corpus_ppl_from_nlls(nll_vals, n_boot=2000)
+            ppl_map[key] = float(cppl["mean"])
+            print(f"[PPL] {key}: GeoPPL={ppl_map[key]:.2f}")
+        scorer.unload()
+        args.ppl_json.parent.mkdir(parents=True, exist_ok=True)
+        args.ppl_json.write_text(
+            json.dumps({"ppl_model": ppl_model_id, "precision": args.ppl_precision, "geoppl_by_run": ppl_map}, indent=2) + "\n",
+            encoding="utf-8",
+        )
+    elif args.ppl_json.exists():
+        ppl_raw = json.loads(args.ppl_json.read_text(encoding="utf-8"))
+        ppl_map = {k: float(v) for k, v in ppl_raw.get("geoppl_by_run", ppl_raw).items() if isinstance(v, (int, float))}
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
     report = {
@@ -284,6 +340,8 @@ def main() -> None:
         "k32": k32_results,
         "short_suite": short_results,
         "contrasts": contrasts,
+        "eoser_contrasts": diag_contrasts,
+        "geoppl_by_run": ppl_map,
     }
     (args.out_dir / "matched_temp_report.json").write_text(
         json.dumps(report, indent=2) + "\n", encoding="utf-8"
@@ -294,37 +352,61 @@ def main() -> None:
         "",
         "## 1. Main `val_unseen` Summary (`K=8`)",
         "",
-        "| Run | `Cov Empty` | `Cov Hits` | `Cov Groups` | `Cov Recall@8` | `Inf Clean%` | `Pairwise Cos ↓` | `SymValidPair ↑` | `Rep4%` | `ShortComp` |",
-        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+        "| Run | `Cov Empty` | `Cov Hits` | `Cov Groups (Sum/20q)` | `Cov Recall@8` | `Inf Clean%` | `Pairwise Cos ↓` | `SymValidPair ↑` | `Rep4%` | `GeoPPL` | `ShortComp` |",
+        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
     for key in sorted(val_results):
         c = val_results[key]["covqa"]
         inf = val_results[key]["infchat"]
         sc = short_results.get(key, {}).get("compliance", {}).get("mean")
         sc_str = f"{sc:.3f}" if sc is not None else "—"
+        ppl_val = ppl_map.get(key)
+        ppl_str = f"{ppl_val:.2f}" if ppl_val is not None else "—"
         lines.append(
             f"| `{key}` | {c['empty_draws']} | {c['valid_hits']} | **{c['distinct_groups']}** | "
             f"{c['coverage_recall_ci']['mean']:.3f} | {inf['clean_rate']['mean']:.3f} | "
             f"{inf['mean_pairwise_cos']['mean']:.3f} | **{inf['sym_valid_pair']['mean']:.3f}** | "
-            f"{inf['mean_rep4']['mean']:.4f} | {sc_str} |"
+            f"{inf['mean_rep4']['mean']:.4f} | {ppl_str} | {sc_str} |"
         )
     lines.extend([
         "",
         "## 2. Paired Matched-Temperature & Sensitivity Contrasts (`b - a`)",
         "",
-        "| Contrast (`b - a`) | `ΔCovRecall@8 [95% CI]` | `p_raw` | `p_holm` | `Rarefaction ΔGrps (B-A)` | `ΔSymValidPair [95% CI]` |",
-        "| :--- | :---: | :---: | :---: | :---: | :---: |",
+        "| Contrast (`b - a`) | `ΔCovRecall@8 [95% CI]` | `p_raw` | `p_holm` | `Rarefaction ΔGrps (B-A)` | `ΔSymValidPair [95% CI]` | `ΔRep4 [95% CI]` |",
+        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |",
     ])
     for cname, d in contrasts.items():
         dr = d["delta_cov_recall"]
         ds = d["delta_svp"]
+        dp = d["delta_rep4"]
         rf = d["equal_hit_rarefaction_b_minus_a"]["mean_prompt_diff_a_minus_b"]
         lines.append(
             f"| `{cname}` | {dr['mean']:+.3f} [{dr['ci_low']:+.3f}, {dr['ci_high']:+.3f}] | "
             f"{d['p_cov_recall']:.4f} | {d['p_holm_cov_recall']:.4f} | "
             f"{rf['mean']:+.2f} [{rf['ci_low']:+.2f}, {rf['ci_high']:+.2f}] | "
-            f"{ds['mean']:+.3f} [{ds['ci_low']:+.3f}, {ds['ci_high']:+.3f}] |"
+            f"{ds['mean']:+.3f} [{ds['ci_low']:+.3f}, {ds['ci_high']:+.3f}] | "
+            f"{dp['mean']:+.4f} [{dp['ci_low']:+.4f}, {dp['ci_high']:+.4f}] |"
         )
+    if diag_contrasts:
+        lines.extend([
+            "",
+            "## 2b. Diagnostic `EOSER (C10) − C00` Contrasts (`b - a`, Separate Holm Family)",
+            "",
+            "| Contrast (`b - a`) | `ΔCovRecall@8 [95% CI]` | `p_raw` | `p_holm` | `Rarefaction ΔGrps (B-A)` | `ΔSymValidPair [95% CI]` (`p_raw`) | `ΔRep4 [95% CI]` (`p_raw`) |",
+            "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |",
+        ])
+        for cname, d in diag_contrasts.items():
+            dr = d["delta_cov_recall"]
+            ds = d["delta_svp"]
+            dp = d["delta_rep4"]
+            rf = d["equal_hit_rarefaction_b_minus_a"]["mean_prompt_diff_a_minus_b"]
+            lines.append(
+                f"| `{cname}` | {dr['mean']:+.3f} [{dr['ci_low']:+.3f}, {dr['ci_high']:+.3f}] | "
+                f"{d['p_cov_recall']:.4f} | {d['p_holm_cov_recall']:.4f} | "
+                f"{rf['mean']:+.2f} [{rf['ci_low']:+.2f}, {rf['ci_high']:+.2f}] | "
+                f"{ds['mean']:+.3f} [{ds['ci_low']:+.3f}, {ds['ci_high']:+.3f}] ({d['p_svp']:.4f}) | "
+                f"{dp['mean']:+.4f} [{dp['ci_low']:+.4f}, {dp['ci_high']:+.4f}] ({d['p_rep4']:.4f}) |"
+            )
     if k32_results:
         lines.extend([
             "",

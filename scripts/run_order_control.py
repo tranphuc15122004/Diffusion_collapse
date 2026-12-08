@@ -55,6 +55,7 @@ def build_arms(
     split: str,
     *,
     order_temp: float = ORDER_TEMP,
+    token_temp: float = TOKEN_TEMP,
 ) -> tuple[Arm, Arm]:
     model, revision = MODELS[checkpoint]
     arch = "llada2" if checkpoint == "llada2_flash" else checkpoint
@@ -65,7 +66,7 @@ def build_arms(
         "--datasets", "coverageqa", "--split", split, "--precision", "bf16",
         "--max-new-tokens", str(CANVAS), "--steps", str(STEPS), "--k", str(DRAWS),
         "--batch-size-qa", str(BATCH_SIZE), "--seed", str(SEED),
-        "--prompt-mode", "unified_fewshot", "--temperature", str(TOKEN_TEMP),
+        "--prompt-mode", "unified_fewshot", "--temperature", str(token_temp),
         "--alg", "maskgit_plus", "--alg-temp-schedule", "constant",
         "--eoser-min-gamma", str(eoser_gamma), "--eoser-mode", "linear", "--taps-sigma", "0",
         "--eos-suppress-frac", "0", "--preserve-stop-commitments", "--log-sel-entropy",
@@ -76,7 +77,7 @@ def build_arms(
         "model": model, "revision": revision, "arch": arch, "split": split, "precision": "bf16",
         "max_new_tokens": CANVAS, "steps": STEPS, "steps_ratio": None, "k": DRAWS,
         "mean_nfe": STEPS, "block_length": block_length, "batch_size_qa": BATCH_SIZE,
-        "seed": SEED, "prompt_mode": "unified_fewshot", "temperature": TOKEN_TEMP, "top_p": TOP_P,
+        "seed": SEED, "prompt_mode": "unified_fewshot", "temperature": float(token_temp), "top_p": TOP_P,
         "alg": "maskgit_plus", "alg_temp_schedule": "constant", "preserve_stop_commitments": True,
         "eoser_min_gamma": eoser_gamma, "eoser_mode": "linear", "taps_sigma": 0.0, "eos_suppress_frac": 0.0,
         "forbid_stop_at_pos0": False, "use_ass_schedule": False, "start_chunk": 0,
@@ -206,15 +207,23 @@ def main() -> None:
         default=ORDER_TEMP,
         help="Non-stop position sampling temperature (default 0.20; use 0.50 with a separate --out-root for fallback probes)",
     )
+    parser.add_argument(
+        "--token-temp",
+        type=float,
+        default=TOKEN_TEMP,
+        help="Token sampling temperature (default 0.60; use 1.0 with a separate --out-root for 2x2 probes)",
+    )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true", help="Print commands without running a model")
     mode.add_argument("--evaluate-only", action="store_true", help="Score completed arms on CPU")
     args = parser.parse_args()
     if args.order_temp <= 0.0:
         parser.error("--order-temp must be strictly positive")
+    if args.token_temp < 0.0:
+        parser.error("--token-temp must be non-negative")
 
     directory = args.out_root.resolve() / args.split
-    pairs = {family: build_arms(directory, family, args.split, order_temp=args.order_temp) for family in MODELS}
+    pairs = {family: build_arms(directory, family, args.split, order_temp=args.order_temp, token_temp=args.token_temp) for family in MODELS}
     selected = {family: pairs[family] for family in dict.fromkeys(args.models)}
     if args.dry_run:
         for arms in selected.values():

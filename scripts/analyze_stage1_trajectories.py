@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from src.data_utils import load_frozen_dataset, load_protocol
-from src.metrics.knowledge import match_coverageqa_group
+from src.metrics.knowledge import compute_coverageqa_metrics, match_coverageqa_group
 from src.metrics.stats import bootstrap_ci
 from src.metrics.trajectory import compute_unmask_order_metrics, mask_tau_active_pre_eos
 
@@ -98,6 +98,85 @@ def compute_first_eos_metrics(
         "pos0_eos_rate": float(pos0_cnt / k_draws) if k_draws else float("nan"),
         "eos_present_rate": float(len(eos_steps) / k_draws) if k_draws else float("nan"),
     }
+
+
+def compute_pos0_commit_step(unmask_steps: np.ndarray) -> float:
+    """Return mean denoising step at which position 0 is unmasked across K draws."""
+    if unmask_steps.size == 0 or unmask_steps.shape[1] == 0:
+        return float("nan")
+    pos0 = unmask_steps[:, 0].astype(np.float64)
+    valid = pos0[pos0 > 0]
+    return float(np.mean(valid)) if valid.size > 0 else float("nan")
+
+
+def _load_covqa_preds_by_id(run_dir: Path, k_limit: int) -> dict[str, list[str]]:
+    pred_path = run_dir / "predictions.jsonl"
+    preds_by_id: dict[str, list[str]] = {}
+    if not pred_path.exists():
+        return preds_by_id
+    for line in pred_path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        row = json.loads(line)
+        if row.get("dataset") == "coverageqa":
+            preds_by_id[row["id"]] = list(row["predictions"])[:k_limit]
+    return preds_by_id
+
+
+def stratify_order_control_by_eos_shift(
+    control_dir: Path,
+    cand_dir: Path,
+    cov_qids: Sequence[str],
+    covqa_meta: dict[str, dict[str, Any]],
+    stop_token_ids: Sequence[int],
+    *,
+    eos_shift_threshold: float = 2.0,
+    k_limit: int = 8,
+) -> dict[str, Any]:
+    """Stratify control-vs-candidate CoverageQA deltas by prompt-level |ΔFirst EOS Step|."""
+    ctrl_preds = _load_covqa_preds_by_id(control_dir, k_limit)
+    cand_preds = _load_covqa_preds_by_id(cand_dir, k_limit)
+    buckets: dict[str, list[dict[str, float]]] = {"low_shift": [], "high_shift": []}
+
+    for qid in cov_qids:
+        if qid not in covqa_meta or qid not in ctrl_preds or qid not in cand_preds:
+            continue
+        c_npz = control_dir / "trajectories" / f"{qid}.npz"
+        n_npz = cand_dir / "trajectories" / f"{qid}.npz"
+        if not (c_npz.exists() and n_npz.exists()):
+            continue
+        with np.load(c_npz) as zc:
+            c_eos = compute_first_eos_metrics(np.asarray(zc["unmask_steps"])[:k_limit], np.asarray(zc["gen_ids"])[:k_limit], stop_token_ids)["first_eos_step"]
+        with np.load(n_npz) as zn:
+            n_eos = compute_first_eos_metrics(np.asarray(zn["unmask_steps"])[:k_limit], np.asarray(zn["gen_ids"])[:k_limit], stop_token_ids)["first_eos_step"]
+        if not (np.isfinite(c_eos) and np.isfinite(n_eos)):
+            continue
+        shift = float(n_eos - c_eos)
+        answers = covqa_meta[qid]["answers"]
+        cat = covqa_meta[qid].get("category", "")
+        cm = compute_coverageqa_metrics(ctrl_preds[qid], answers, category=cat)
+        nm = compute_coverageqa_metrics(cand_preds[qid], answers, category=cat)
+        c_acc = float(np.mean([match_coverageqa_group(p or "", answers, category=cat) is not None for p in ctrl_preds[qid]]))
+        n_acc = float(np.mean([match_coverageqa_group(p or "", answers, category=cat) is not None for p in cand_preds[qid]]))
+        entry = {
+            "eos_shift": shift,
+            "delta_groups": float(nm["unique_valid"] - cm["unique_valid"]),
+            "delta_recall": float(nm["recall"] - cm["recall"]),
+            "delta_acc": float(n_acc - c_acc),
+        }
+        key = "low_shift" if abs(shift) <= eos_shift_threshold else "high_shift"
+        buckets[key].append(entry)
+
+    summary: dict[str, Any] = {"threshold": float(eos_shift_threshold)}
+    for key, rows in buckets.items():
+        summary[key] = {
+            "n_prompts": len(rows),
+            "mean_eos_shift": float(np.mean([r["eos_shift"] for r in rows])) if rows else float("nan"),
+            "delta_groups_sum": float(np.sum([r["delta_groups"] for r in rows])) if rows else 0.0,
+            "delta_recall": float(np.mean([r["delta_recall"] for r in rows])) if rows else float("nan"),
+            "delta_acc": float(np.mean([r["delta_acc"] for r in rows])) if rows else float("nan"),
+        }
+    return summary
 
 
 def compute_branching_step_metrics(
@@ -190,7 +269,7 @@ def analyze_run_trajectories(
                 preds_by_id[row["id"]] = list(row["predictions"])[:k_limit]
 
     lock_act4, lock_all4, h_bits, rho_ltr = [], [], [], []
-    eos_step, act_len, pos0_eos = [], [], []
+    eos_step, act_len, pos0_eos, pos0_step = [], [], [], []
     branch_diff, branch_same, step1_ent = [], [], []
     n_trajs = 0
 
@@ -218,6 +297,7 @@ def analyze_run_trajectories(
         eos_step.append(em["first_eos_step"])
         act_len.append(em["active_len_tokens"])
         pos0_eos.append(em["pos0_eos_rate"])
+        pos0_step.append(compute_pos0_commit_step(unmask))
 
         if qid in preds_by_id and qid in covqa_meta:
             gt_answers = covqa_meta[qid]["answers"]
@@ -239,6 +319,7 @@ def analyze_run_trajectories(
         "first_eos_step": bootstrap_ci(eos_step, n_boot=5000, seed=42),
         "active_len_tokens": bootstrap_ci(act_len, n_boot=5000, seed=42),
         "pos0_eos_rate": bootstrap_ci(pos0_eos, n_boot=5000, seed=42),
+        "pos0_commit_step": bootstrap_ci(pos0_step, n_boot=5000, seed=42),
         "branch_step_diff_group": bootstrap_ci(branch_diff, n_boot=5000, seed=42),
         "branch_step_same_group": bootstrap_ci(branch_same, n_boot=5000, seed=42),
         "step1_mask_entropy": bootstrap_ci(step1_ent, n_boot=5000, seed=42),
@@ -311,24 +392,60 @@ def main() -> None:
         if res["n_trajectories"] > 0:
             results[label] = res
 
+    dream_eos_strat: dict[str, Any] | None = None
+    if "oc_dream_c10" in runs and "oc_dream_nonstop_order" in runs:
+        dream_eos_strat = stratify_order_control_by_eos_shift(
+            runs["oc_dream_c10"],
+            runs["oc_dream_nonstop_order"],
+            cov_qids,
+            covqa_meta,
+            _resolve_stop_ids(runs["oc_dream_c10"], proto),
+            eos_shift_threshold=2.0,
+            k_limit=args.k_limit,
+        )
+
     args.out_dir.mkdir(parents=True, exist_ok=True)
     out_json = args.out_dir / "trajectory_mechanisms.json"
-    out_json.write_text(json.dumps({"split": args.split, "k_limit": args.k_limit, "runs": results}, indent=2) + "\n", encoding="utf-8")
+    out_json.write_text(
+        json.dumps(
+            {"split": args.split, "k_limit": args.k_limit, "runs": results, "dream_eos_shift_stratification": dream_eos_strat},
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
 
     lines = [
         f"# Stage 1 Mechanistic Trajectory Diagnostics (`{args.split}`, `K={args.k_limit}`)",
         "",
-        "| Run | `N_traj` | `LockIn Act@4 ↑` | `LockIn All@4 ↑` | `H_order (bits)` | `First EOS Step` | `ActLen (tok)` | `Pos0 EOS` | `Branch DiffGrp` | `Branch SameGrp` | `Step1 H_mask` |",
-        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+        "| Run | `N_traj` | `LockIn Act@4 ↑` | `LockIn All@4 ↑` | `H_order (bits)` | `Pos0 Step` | `First EOS Step` | `ActLen (tok)` | `Pos0 EOS` | `Branch DiffGrp` | `Branch SameGrp` | `Step1 H_mask (bits*)` |",
+        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
     for label, r in results.items():
         lines.append(
             f"| `{label}` | {r['n_trajectories']} | {_fmt_mean(r['order_lockin_active_top4'])} | "
             f"{_fmt_mean(r['order_lockin_canvas_top4'])} | {_fmt_mean(r['h_order_bits'])} | "
-            f"{_fmt_mean(r['first_eos_step'], 2)} | {_fmt_mean(r['active_len_tokens'], 2)} | "
-            f"{_fmt_mean(r['pos0_eos_rate'])} | {_fmt_mean(r['branch_step_diff_group'], 2)} | "
-            f"{_fmt_mean(r['branch_step_same_group'], 2)} | {_fmt_mean(r['step1_mask_entropy'], 2)} |"
+            f"{_fmt_mean(r['pos0_commit_step'], 2)} | {_fmt_mean(r['first_eos_step'], 2)} | "
+            f"{_fmt_mean(r['active_len_tokens'], 2)} | {_fmt_mean(r['pos0_eos_rate'])} | "
+            f"{_fmt_mean(r['branch_step_diff_group'], 2)} | {_fmt_mean(r['branch_step_same_group'], 2)} | "
+            f"{_fmt_mean(r['step1_mask_entropy'], 2)} |"
         )
+    lines.extend([
+        "",
+        "*Note on `Step1 H_mask (bits*)`: All trajectories use `log2` (bits), NOT nats. However, `Dream` logs pre-temperature (`T=1.0`) logits over 64 canvas slots, `LLaDA` logs post-`(T, top_p)` logits over 64 slots, and `BlockDiff` (`LLaDA2`/`SDAR`) logs post-`(T, top_p)` logits over 32 Block-1 slots. See `STEP1_ENTROPY_PROBE.md` for unified `pos0` / `non_eos` bits.",
+    ])
+    if dream_eos_strat is not None:
+        ls = dream_eos_strat["low_shift"]
+        hs = dream_eos_strat["high_shift"]
+        lines.extend([
+            "",
+            f"## Dream Order-Only EOS-Shift Stratification (`|ΔFirst EOS Step| <= {dream_eos_strat['threshold']:.1f}` vs `> {dream_eos_strat['threshold']:.1f}`)",
+            "",
+            "| Stratum | `N_prompts` | `Mean ΔFirst EOS Step` | `ΔCov Groups (Sum)` | `ΔCov Recall@8` | `ΔAcc` |",
+            "| :--- | :---: | :---: | :---: | :---: | :---: |",
+            f"| Low EOS shift (`<= {dream_eos_strat['threshold']:.1f}`) | {ls['n_prompts']} | {ls['mean_eos_shift']:+.2f} | {ls['delta_groups_sum']:+.0f} | {ls['delta_recall']:+.4f} | {ls['delta_acc']:+.4f} |",
+            f"| High EOS shift (`> {dream_eos_strat['threshold']:.1f}`) | {hs['n_prompts']} | {hs['mean_eos_shift']:+.2f} | {hs['delta_groups_sum']:+.0f} | {hs['delta_recall']:+.4f} | {hs['delta_acc']:+.4f} |",
+        ])
     out_md = args.out_dir / "TRAJECTORY_MECHANISMS.md"
     out_md.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"[DONE] Analyzed {len(results)} runs -> {out_md}")

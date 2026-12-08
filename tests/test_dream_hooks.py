@@ -215,3 +215,14 @@ def test_dream_explicit_ltr_mode(tiny_dream):
     assert order["rho_ltr"] > 0.95
     assert math.isclose(order["h_order_bits"], 0.0, abs_tol=1e-6)
     assert torch.all((out["unmask_steps"] >= 1) & (out["unmask_steps"] <= 6))
+
+
+def test_dream_logger_records_entropy_in_bits():
+    """DreamTrajectoryLogger.logits_hook must record Shannon entropy in bits (log2), not nats."""
+    logger = DreamTrajectoryLogger(prompt_len=2, total_steps=4, mask_token_id=7)
+    x = torch.tensor([[1, 2, 7, 7, 7]], dtype=torch.long)
+    # Uniform logits over V=8 tokens -> H = log2(8) = 3.0 bits (NOT ln(8) ~= 2.079 nats)
+    logits = torch.zeros((1, 5, 8), dtype=torch.float32)
+    logger.logits_hook(0, x, logits)
+    assert len(logger.step_mask_entropy) == 1
+    assert float(logger.step_mask_entropy[0].item()) == pytest.approx(3.0, abs=1e-5)

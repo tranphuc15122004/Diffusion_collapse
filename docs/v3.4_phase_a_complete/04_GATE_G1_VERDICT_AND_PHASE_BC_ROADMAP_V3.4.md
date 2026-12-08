@@ -1,6 +1,6 @@
-# 04. Phán quyết Cổng G1 & Lộ trình Nâng cấp Phase B / Phase C (`V3.4`)
+# 04. Phán quyết Cổng G1, Gate M0 & Lộ trình Nâng cấp Phase B / Phase C (`V3.4.1`)
 
-> **Mục tiêu tài liệu:** Ghi nhận phán quyết chính thức tại **Cổng G1** sau Stage 1, cập nhật thiết kế **Phase B Method (`V3.4`)** theo đúng bài học cơ chế vừa phát hiện, và khóa kế hoạch **Phase C (`test_unseen 145q` + `short_test 30q` + Human Audit)** cùng dự toán ngân sách Colab (`159.67 CU`).
+> **Mục tiêu tài liệu:** Ghi nhận phán quyết chính thức tại **Cổng G1** + **Gate M0 (`Outcome M0-B`)** sau Stage 1 & Wave 2, cập nhật thiết kế tinh gọn **Phase B Method (`V3.4.1`: `SAS + SN-COE`, bỏ `ETER`)**, và khóa kế hoạch **Phase C (`test_unseen 145q` + `short_test 30q` + Human Audit)** cùng dự toán ngân sách Colab (`138.45 CU`).
 
 ---
 
@@ -14,39 +14,37 @@
   2. **Card 2 (Order-Only `alg_temp=0.20` + Block Diffusion):**
      - Xác nhận khóa quỹ đạo tồn tại mạnh trên cả 4 model (`LockIn Act@4 = 0.748–1.000`).
      - Xác nhận nhiễu thứ tự thuần phá khóa và mở độ phủ rõ rệt trên **`Dream`** (`22 → 27`, `p_raref = 0.0332`) và **`LLaDA2.0-mini`** (phá đóng băng `17 → 24` ở `K=32`, **tăng Accuracy `0.781 → 0.812`**).
-     - Giải thích được trọn vẹn vì sao **`LLaDA-8B-Inst`** chỉ tăng nhẹ (`17→20`, `22→26`) và **`SDAR-8B-Chat-b32`** đi ngang (`21→22`, `28→28`): do **`Step1 H_mask = 0.09 bits`** trên `LLaDA-Inst` ở `T=0.6` và biên độ dịch chuyển vị trí chỉ `9.6%` trên `SDAR` ở `alg_temp = 0.20`.
+     - **Gate M0 (`Outcome M0-B`) + Task 5A/5B (`Wave 2`):** Xác minh `LLaDA-Inst` **KHÔNG** bị sụp entropy tại `Pos0` (`1.46 bits` ở `T=0.6`), mà bị `Frac EOS Argmax = 0.941`; đồng thời chứng minh `LLaDA T=1.0 × Order-Only` bật lên `K=32: 37→48` (`ΔEOS=-0.44`) và `Order-Only` cải thiện `LLaDA2.0-mini` trên `INFINITY-CHAT100` (`SymValidPair 0.132→0.175, p_raw=0.0176`) + `ShortComp` (`0.917`).
 
 ---
 
-## 2. Bước Kiểm tra Bổ sung Tùy chọn Trước Phase B (Optional Micro-Checks)
+## 2. Kết luận Wave 2 Probes (`ĐÃ CHẠY XONG`, thay thế mục Tùy chọn cũ)
 
-Trước khi bước vào thiết kế/chạy phương pháp Phase B trên `val_unseen`, có **2 thí nghiệm nhỏ tùy chọn** (không bắt buộc để đóng Phase A, nhưng giúp làm sạch 100% câu hỏi về biên độ `alg_temp`):
-
-| Micro-Check | Mục đích khoa học | Ước tính chi phí Colab | Khuyến nghị |
-| :--- | :--- | :---: | :--- |
-| **`M1: card2_llada_fallback_t050`** *(đã viết sẵn trong `run_phase_b_stage1_colab.py`)* | Kiểm chứng trên `LLaDA-Inst` (`T=0.6`, `K=32`, giữ `<eos>`) xem tăng `alg_temp: 0.20 → 0.50` có phá thêm trần hay vẫn bị `Step1 H_mask = 0.09` chặn cứng. | ~`14` phút (~`2.3 CU`) | **Nên chạy nếu muốn chốt dứt điểm biên độ thứ tự của `LLaDA` trước khi viết Phase B.** |
-| **`M2: sdar_t050` (hoặc chuẩn hóa z-score)** | Kiểm chứng trên `SDAR-8B-Chat-b32` xem khi tăng biên độ để `frac_changed` đạt `~25–50%` (tương đương `LLaDA2`), `SDAR` có phá được vùng phẳng `28 → 28` hay không. | ~`15` phút (~`2.4 CU`) | **Tùy chọn — có thể gộp trực tiếp vào vòng ablation của Phase B Method.** |
+| Probe Wave 2 | Kết quả đã xác nhận | Quyết định khóa cho Phase B |
+| :--- | :--- | :--- |
+| **`Task 4` (`Gate M0`)** | `LLaDA-Inst T=0.6 Pos0 = 1.46 bits` (ngang `SDAR 1.47`, `Dream-Base 1.48`), `Frac EOS Argmax = 0.941` (`Dream 0.869`, `SDAR 0.850`, `LLaDA2 0.661` vs `Base 0.000`). | **Chốt `Outcome M0-B`:** Loại bỏ `ETER` & thuật ngữ *"Step-1 Entropy Collapse"*; tập trung xử lý `<eos>` canvas dominance & lock-in. |
+| **`Task 5A` (`LLaDA T=1.0 × Order`)** | `ΔFirst EOS = -0.44`, `K=8: 23→28` (`Rarefaction +0.24`), `K=32: 37→48` (`+11` nhóm, gấp >2× mốc `T=0.6`). | Chốt tương tác **`T × Order`** không cần `ETER` nhân tạo; Phase B đánh giá đồng chuẩn ở cả `T=0.6` và `T=1.0`. |
+| **`Task 5B` (`InfChat + short`)** | `LLaDA2` `SVP 0.132→0.175` (`p=0.0176`), `Dream` `0.113→0.166` (`p=0.0590`), `LLaDA T=0.6` `0.133→0.136`, `SDAR` `0.063→0.079`. | Chứng minh cơ chế mở rộng sang cả **open-ended** & giữ `ShortComp` trên Block Diffusion. |
+| **Lưu ý đầu Phase B** | Chạy `Mistral-7B-v0.3` `GeoPPL` cho `Card 1` (~30s A100 BF16) do T4 local bị tiến trình ngoài `PID 710367` chiếm `10.22 GiB`. | Bổ sung `GeoPPL` đầy đủ ngay khi mở phiên Phase B đầu tiên. |
 
 ---
 
 ## 3. Thiết kế Nâng cấp cho Phase B Method (`V3.4` — Rút trực tiếp từ Stage 1)
 
 ### 3.1 Vì sao thiết kế V3.3 (`C10 + order noise 0.20`) chưa đủ?
-Stage 1 đã chứng minh rõ 3 điểm mù nếu chỉ lấy `C10 (EOSER)` cộng thêm `alg_temp = 0.20`:
-1. **`C10 (EOSER)` tự làm tụt độ phủ so với chính `C00`:** `Dream T=1.0: 31 → 22`; `LLaDA T=1.0: 30 → 23`; `Dream T=0.6: 25 → 22`; `LLaDA T=0.6: 22 → 17` vì ép cam kết `pos-0` quá sớm.
-2. **Nhiễu thứ tự đơn thuần bị chặn trần bởi `Step1 H_mask = 0.09` trên `LLaDA-Inst` (`T=0.6`):** Nếu phân phối bước 1 đã gần đơn đỉnh, đổi thứ tự không mở được nhóm mới.
-3. **`alg_temp` cố định (`0.20`) không tổng quát giữa các kiến trúc:** Đẩy `92.9%` vị trí trên `Dream` nhưng chỉ `9.6%` trên `SDAR`.
+Stage 1 & Wave 2 đã chứng minh rõ 3 điểm mù nếu chỉ lấy `C10 (EOSER)` cộng thêm `alg_temp = 0.20`:
+1. **`C10 (EOSER)` tự làm tụt độ phủ so với chính `C00`:** Kéo `Pos0 Step` lên sớm (`LLaDA 21.48→10.03`), làm tăng `Rep4%` (`p=0.0025–0.0365`) và khóa `Dream T=1.0` (`22→22` vs `31`).
+2. **Thống trị `<eos>` bước 1 (`Frac EOS Argmax = 66%–94%`) + nhiệt độ `T=0.6` giới hạn biên độ mở nhánh trên `LLaDA-Inst`:** Gate M0-B cho thấy `Pos0` vẫn còn `1.46 bits`, nên không cần `ETER` nhân tạo; chỉ cần giải phóng nhiệt độ token (`T=1.0`) hoặc ngăn `<eos>` thống trị bước đầu kết hợp nhiễu thứ tự.
+3. **`alg_temp` cố định (`0.20`) không tổng quát giữa các kiến trúc:** Đẩy `92.9%` vị trí trên `Dream` (kéo theo `ΔEOS=+7.33`, `ΔAcc=-3.75%`) nhưng chỉ `9.6%` trên `SDAR`.
 
-### 3.2 Kiến trúc Phương pháp Đề xuất (`V3.4`: Training-Free, Matched-NFE, `i.i.d.` Single-Sample)
-Để đánh bại **cả `C00` lẫn `C10`** trên **Full-Canvas (`Dream`, `LLaDA`) lẫn Block Diffusion (`LLaDA2.0-mini`, `SDAR`)** mà vẫn giữ `Empty = 0`, `Rep4 < 2%`, `ShortComp >= 85%`, phương pháp Phase B cần thiết kế xoay quanh **3 thành phần có nguyên lý rõ ràng** (và ablation sạch $2\times 2$ / leave-one-out trên `val_unseen`):
+### 3.2 Kiến trúc Phương pháp Tinh gọn (`V3.4.1`: Training-Free, Matched-NFE, `i.i.d.` Single-Sample)
+Theo phán quyết **Gate M0 (`Outcome M0-B`)**, loại bỏ `ETER` và thiết kế phương pháp Phase B xoay quanh **2 thành phần tinh gọn có nguyên lý rõ ràng** (ablation sạch $2\times 2$ trên `val_unseen` ở cả `T = 0.6` và `T = 1.0`):
 
 1. **Thành phần 1 — State-Aware Stopping (`SAS`, thay cho `EOSER` toàn cục):**
-   - Thay vì giảm trọng số `<eos>` mù theo thời gian toàn canvas (làm `pos-0` bị ép commit sớm như `EOSER`), chỉ bảo vệ **trạng thái rỗng (`pos-0` / prefix chưa có nội dung tối thiểu)** và mở khóa `<eos>` tự nhiên ngay khi có ít nhất một cụm nội dung hợp lệ (tránh vừa lỗi rỗng như `TAPS`, vừa overshoot như `const05`, vừa co cụm `pos-0` sớm như `EOSER`).
-2. **Thành phần 2 — Early-Step Token Entropy Restoration (`ETER` / Annealed Token Temp):**
-   - Với các checkpoint bị RLHF nén entropy bước 1 (`LLaDA-Inst`: `Step1 H_mask = 0.09` ở `T=0.6` → `0.47` ở `T=1.0`), áp dụng nhiệt độ token cao hơn **chỉ ở các bước khử nhiễu đầu tiên** (ví dụ $T_{\text{tok}}(t)$ giảm dần từ $1.0 \to 0.6$ trong $10\text{--}25\%$ bước đầu — vừa phá sụp bước 1 để mở nhánh đáp án ngay `step 1–2`, vừa giữ độ chính xác & độ trôi chảy ở phần hoàn thiện câu!).
-   - Kiểm chứng trực tiếp: so `T=1.0` cố định vs `T=1.0 → 0.6` annealed để giữ `Per-Draw Accuracy` & `GeoPPL` tốt hơn `T=1.0` phẳng.
-3. **Thành phần 3 — Scale-Normalized Non-Stop Order Exploration (`SN-COE`):**
-   - Chuẩn hóa điểm tự tin các vị trí `[MASK]` (non-stop) theo độ lệch chuẩn / IQR nội bộ bước hiện tại (z-score hoặc entropy-targeted temperature $\tau_{\text{pos}}$ sao cho normalized selection entropy đạt mục tiêu ổn định trên mọi model), khắc phục triệt để tình trạng cùng một `alg_temp` quá mạnh trên `Dream` (`92.9%`) nhưng quá yếu trên `SDAR` (`9.6%`).
+   - Thay vì giảm trọng số `<eos>` mù theo thời gian toàn canvas (làm `pos-0` bị ép commit sớm như `EOSER` và gây chimera/co cụm), chỉ bảo vệ **trạng thái rỗng (`pos-0` / prefix chưa có nội dung tối thiểu)** và mở khóa `<eos>` tự nhiên ngay khi có ít nhất một cụm nội dung hợp lệ (tránh vừa lỗi rỗng như `TAPS`, vừa overshoot như `const05`, vừa co cụm `pos-0` sớm như `EOSER`).
+2. **Thành phần 2 — Scale-Normalized Non-Stop Order Exploration (`SN-COE`):**
+   - Chuẩn hóa điểm tự tin các vị trí `[MASK]` (non-stop) theo độ lệch chuẩn / IQR nội bộ bước hiện tại (z-score hoặc entropy-targeted temperature $\tau_{\text{pos}}$ sao cho normalized selection entropy đạt mục tiêu ổn định trên mọi model), khắc phục triệt để tình trạng cùng một `alg_temp` quá mạnh trên `Dream` (`92.9%`, `ΔEOS=+7.33`) nhưng quá yếu trên `SDAR` (`9.6%`).
+   - *(Đánh giá ở cả `T = 0.6` và `T = 1.0` để tận dụng tương tác `T × Order` đã chứng minh ở Task 5A.)*
 
 ### 3.3 Tiêu chí Vượt Cổng B (`Gate B` trên `val_unseen` + `short_suite` trước khi mở `test_unseen`)
 Phương pháp ứng viên Phase B chỉ được phép mở `test_unseen` khi đạt đồng thời trên **cả `Dream-7B-Inst` và `LLaDA-8B-Inst`** (ở cùng `NFE` với `C00`/`C10`, `TAPS = off`):
@@ -54,7 +52,7 @@ Phương pháp ứng viên Phase B chỉ được phép mở `test_unseen` khi �
 - **Đa dạng mở (`InfChat`):** Giảm `Mean Pairwise Cosine ↓` và tăng `SymValidPair ↑` so với cả `C00` và `C10`, giữ `Clean Response Rate` không tụt quá `-0.03`.
 - **Guardrails cứng:** `Rep-4% < 2.0%` trên cả hai model, `Short-Answer Strict Compliance >= 85%` trên `short_suite (24q)`, và `GeoPPL` (`Mistral-7B-v0.3`) không xấu đi vượt ngưỡng chấp nhận.
 - **Chuyển giao Block Diffusion:** Lặp lại hướng tăng độ phủ + bảo toàn Accuracy trên **`LLaDA2.0-mini`** và **`SDAR-8B-Chat-b32`**.
-- **Đối chiếu Baseline mạnh 2025–2026 (`Card 3`):** So sánh trực diện trên cùng `val_unseen` với `C00`, `C10 (EOSER)`, `Order-Only (Card 2)`, `DAEDAL`, và (nếu dùng gating theo entropy tiền tố / remasking) `RPD` / `ReMDM-cap`.
+- **Đối chiếu Baseline mạnh 2025–2026 (`Card 3`):** So sánh trực diện trên cùng `val_unseen` và cùng **nhiệt độ khớp** với `C00`, `C10 (EOSER)`, `Order-Only (Card 2)`, `DAEDAL` (chạy đúng đồng nhiệt độ `0.6`/`1.0`), và (nếu Phase B dùng gating theo entropy tiền tố / remasking) `RPD` / `ReMDM-cap`.
 
 ---
 
@@ -79,13 +77,12 @@ Phương pháp ứng viên Phase B chỉ được phép mở `test_unseen` khi �
 
 ---
 
-## 5. Dự toán Ngân sách Colab A100 (`Hiện còn 159.67 CU`, tốc độ `9.59 CU/giờ`)
+## 5. Dự toán Ngân sách Colab A100 (`Hiện còn 138.45 CU`, sau khi hoàn tất Stage 1 + Wave 2)
 
 | Giai đoạn tiếp theo | Ước tính giờ A100 | Ước tính CU | Số dư dự kiến còn lại |
 | :--- | :---: | :---: | :---: |
-| Số dư hiện tại sau Stage 1 | — | — | **`159.67 CU`** |
-| *(Tùy chọn)* Micro-check `M1` (`llada_t050`) + `M2` (`sdar_t050`) | ~`0.5` giờ | ~`5 CU` | ~`154.7 CU` |
-| **Phase B:** Phát triển & ablation Method V3.4 + `Card 3` trên `val_unseen (40q)` + `short_suite (24q)` | ~`2.5 – 3.5` giờ | ~`24 – 34 CU` | ~`120 – 130 CU` |
-| **Phase C (`Card 4`):** Confirmatory run 1 lần trên `test_unseen (145q)` + `short_test (30q)` (Full-Canvas + Block Diffusion + AR) | ~`6.5 – 8.5` giờ | ~`62 – 82 CU` | **~`40 – 65 CU` dư dự phòng** |
+| Số dư hiện tại sau Stage 1 + Wave 2 (`Gate M0 + 5A + 5B`) | — | — | **`138.45 CU`** |
+| **Phase B:** `Card 1 GeoPPL` (`~30s`) + ablation `SAS + SN-COE` + `Card 3` trên `val_unseen (40q)` + `short_suite (24q)` | ~`2.5 – 3.5` giờ | ~`24 – 34 CU` | ~`104 – 114 CU` |
+| **Phase C (`Card 4`):** Confirmatory run 1 lần trên `test_unseen (145q)` + `short_test (30q)` (Full-Canvas + Block Diffusion + AR) | ~`6.5 – 8.5` giờ | ~`62 – 82 CU` | **~`22 – 52 CU` dư dự phòng** |
 
-→ **Kết luận tài nguyên:** Với **`159.67 CU`** còn lại, chúng ta hoàn toàn đủ ngân sách A100 Native BF16 để chạy gọn cả **Phase B** lẫn **Phase C (`test_unseen 145q`)** mà không cần chạm vào Modal free tier.
+→ **Kết luận tài nguyên:** Với **`138.45 CU`** còn lại, chúng ta hoàn toàn đủ ngân sách A100 Native BF16 để chạy gọn cả **Phase B** lẫn **Phase C (`test_unseen 145q`)** mà không cần chạm vào Modal free tier.

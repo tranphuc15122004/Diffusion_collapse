@@ -1,14 +1,14 @@
-# 02. Toàn bộ Bằng chứng Thực nghiệm & 7 Insight Cốt lõi (`V3.4`)
+# 02. Toàn bộ Bằng chứng Thực nghiệm & 7 Insight Cốt lõi (`V3.4.1`)
 
-> **Nguồn kiểm chứng:** Mọi con số dưới đây được trích trực tiếp từ [MATCHED_TEMP_REPORT.md](../../results/phase_b_matched_temp/MATCHED_TEMP_REPORT.md), [order_control_report.json](../../results/phase_b_order_control/val_unseen/order_control_report.json), [TRAJECTORY_MECHANISMS.md](../../results/phase_b_stage1_diagnostics/TRAJECTORY_MECHANISMS.md), và [PHASE_A_FINAL_REPORT.md](../current/PHASE_A_FINAL_REPORT.md) (`Native BF16` trên `NVIDIA A100-SXM4-40GB`, `val_unseen` + `short_suite`, `0` câu từ `test_unseen`).
+> **Nguồn kiểm chứng:** Mọi con số dưới đây được trích trực tiếp từ [MATCHED_TEMP_REPORT.md](../../results/phase_b_matched_temp/MATCHED_TEMP_REPORT.md), [order_control_report.json](../../results/phase_b_order_control/val_unseen/order_control_report.json), [order_control.llada_report.json](../../results/phase_b_order_control_t10/val_unseen/order_control.llada_report.json), [BLOCK_OPEN_VAL_REPORT.md](../../results/phase_b_block_open_val/BLOCK_OPEN_VAL_REPORT.md), [TRAJECTORY_MECHANISMS.md](../../results/phase_b_stage1_diagnostics/TRAJECTORY_MECHANISMS.md), [STEP1_ENTROPY_PROBE.md](../../results/phase_b_stage1_diagnostics/STEP1_ENTROPY_PROBE.md), và [PHASE_A_FINAL_REPORT.md](../current/PHASE_A_FINAL_REPORT.md) (`Native BF16` trên `NVIDIA A100`, `val_unseen` + `short_suite`, `0` câu từ `test_unseen`).
 
 ---
 
 ## 1. Bảng 1 — Ma trận Đồng Nhiệt độ `Card 1` (`20` Run trên `val_unseen`, `K = 8`)
 
-Toàn bộ cặp `Base` và `Instruct` của 2 họ (`Dream/Qwen`, `LLaDA/Llama`) được đo đầy đủ ở **cả `T = 0.6` và `T = 1.0`**:
+Toàn bộ cặp `Base` và `Instruct` của 2 họ (`Dream/Qwen`, `LLaDA/Llama`) được đo đầy đủ ở **cả `T = 0.6` và `T = 1.0`** *(ghi chú: `GeoPPL` `Mistral-7B-v0.3` cho 12 run mới của `Card 1` sẽ chạy ~30s trên A100 BF16 ngay đầu Phase B vì T4 local đang bị tiến trình ngoài `PID 710367` chiếm `10.22 GiB` VRAM)*:
 
-| Run (`val_unseen`, `K=8`) | `Cov Empty` | `Cov Hits (/160)` | `Cov Groups ↑` | `Cov Recall@8 ↑` | `Inf Clean% ↑` | `Pairwise Cos ↓` | `SymValidPair ↑` | `Rep4% ↓` | `ShortComp ↑` |
+| Run (`val_unseen`, `K=8`) | `Cov Empty` | `Cov Hits (/160)` | `Cov Groups (Sum/20q) ↑` | `Cov Recall@8 ↑` | `Inf Clean% ↑` | `Pairwise Cos ↓` | `SymValidPair ↑` | `Rep4% ↓` | `ShortComp ↑` |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | `dream_base_c00_t06` | 0 | 92 | **17** | 0.056 | 0.875 | 0.832 | **0.133** | 0.0221 | — |
 | `dream_base_c00_t10` | 0 | 101 | **23** | 0.085 | 0.906 | 0.753 | **0.195** | 0.0156 | — |
@@ -52,6 +52,15 @@ Toàn bộ cặp `Base` và `Instruct` của 2 họ (`Dream/Qwen`, `LLaDA/Llama`
 | `temp_effect_llama_ar_t10_vs_t06` | **`+0.020 [+0.009, +0.033]`** | **0.0072** | 0.0792 | **`+0.45 [+0.13, +0.80]`** | **`+0.027 [+0.008, +0.051]`** |
 | `temp_effect_qwen_ar_t10_vs_t06` | **`+0.020 [+0.007, +0.034]`** | **0.0157** | 0.1570 | **`+0.25 [+0.09, +0.44]`** | **`+0.031 [+0.016, +0.048]`** |
 
+### Bảng 2b — Kiểm định Ghép cặp Trực tiếp `EOSER (C10) − C00` (Họ Holm riêng biệt)
+
+| Phép đối chứng (`C10 − C00`) | `ΔCovRecall@8 [95% CI]` | `p_raw` | `p_holm` | `Rarefaction ΔGrps` | `ΔSymValidPair` (`p_raw`) | `ΔRep4` (`p_raw`) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `eoser_cost_dream_t06` | `-0.006 [-0.024, +0.012]` | 0.5444 | 0.5648 | `-0.17 [-0.47, +0.10]` | `+0.017` (`0.2669`) | **`+0.0576`** (**`0.0025`**) |
+| `eoser_cost_dream_t10` | `-0.015 [-0.037, +0.005]` | 0.1883 | 0.5648 | **`-0.39 [-0.84, -0.02]`** | `-0.026` (`0.0901`) | **`+0.0060`** (**`0.0302`**) |
+| `eoser_cost_llada_t06` | `-0.024 [-0.065, +0.005]` | 0.2331 | 0.5648 | `-0.16 [-0.54, +0.12]` | `+0.033` (`0.1292`) | **`+0.0210`** (**`0.0060`**) |
+| `eoser_cost_llada_t10` | **`-0.014 [-0.025, -0.006]`** | **0.0169** | 0.0676 | **`-0.24 [-0.44, -0.05]`** | `-0.026` (`0.3524`) | **`+0.0092`** (**`0.0365`**) |
+
 ### Đường cong Mở rộng `K = 8 → 32` (`Card 1`, `CovQA val_unseen`)
 
 | Run (`K = 32`) | `4-Chunk K=8` | `K=8` (perm avg) | `K=16` | `K=24` | `K=32` |
@@ -83,14 +92,43 @@ Toàn bộ cặp `Base` và `Instruct` của 2 họ (`Dream/Qwen`, `LLaDA/Llama`
 | **`SDAR-8B-Chat-b32`** *(dense 8B, block=32)* | `0.096` | `-0.34` | **8** | **21.0** (`0.0607`, `0.588`) | **22.0** (`0.0626`, `0.575`) | `+0.0019 [-0.0035, +0.0081]` | 0.7454 | `+0.04` (`0.7522`) |
 | | | | **32** | 28.0 (`0.0748`, `0.583`) | 28.0 (`0.0746`, `0.567`) | `-0.0002 [-0.0050, +0.0045]` | 1.0000 | `-0.00` (`0.7566`) |
 
+### Bảng 3b — Ma trận `2×2` Tương tác `LLaDA-Inst T=1.0 × Order-Only` (`Task 5A`) & Phân tầng `Dream` EOS-Shift
+
+- **`LLaDA-8B-Instruct` tại `T = 1.0` (`frac_changed = 0.538`, `ΔFirst EOS Step = -0.44`, KHÔNG trễ EOS):**
+  - `K = 8`: Control `23.0` (`Recall = 0.0689, Acc = 0.594`) → Order-Only (`0.20`) **`28.0`** (`Recall = 0.0803, Acc = 0.581`; `ΔRecall = +0.0114 [+0.0013, +0.0239], p = 0.1286`; `Rarefaction = +0.24 [+0.04, +0.49]`).
+  - `K = 32`: Control `37.0` (`Recall = 0.1006, Acc = 0.619`) → Order-Only (`0.20`) **`48.0`** (`+11` nhóm! `Recall = 0.1211, Acc = 0.592`, `Rarefaction = +0.58`) — **gấp >2× mốc `T=0.6` control (`22.0`) và ngang `Qwen-Inst AR T=1.0 K=32` (`49.0`)**.
+- **Phân tầng `Dream` `Card 2` theo `|ΔFirst EOS Step|` (`TRAJECTORY_MECHANISMS.md`):**
+  - Nhóm dịch EOS thấp (`<= 2.0` bước, `n = 2/20` câu): `Mean ΔEOS = +1.23`, `ΔCov Groups = -1`, `ΔAcc = -0.0625`.
+  - Nhóm dịch EOS cao (`> 2.0` bước, `n = 18/20` câu): `Mean ΔEOS = +7.42`, `ΔCov Groups = +6`, `ΔAcc = -0.0347`.
+
+### Bảng 3c — Mở rộng `Order-Only` & `Block Diffusion` sang `INFINITY-CHAT100 + short_suite` (`Task 5B`, `T=0.6, K=8`)
+
+| Model (`val_unseen`, `T=0.6`) | `Inf Clean%` (Ctrl→Order) | `Pairwise Cos ↓` (Ctrl→Order) | `SymValidPair ↑` (Ctrl→Order) | `ΔSVP [95% CI]` (`p_raw`) | `Rep4%` (Ctrl→Order) | `ShortComp` (Ctrl→Order) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`LLaDA2.0-mini`** *(block=32)* | `0.981 → 0.988` | `0.862 → 0.819` | `0.132 →` **`0.175`** | **`+0.043 [+0.009, +0.071]`** (**`0.0176`**) | `0.0021 → 0.0014` | `0.901 →` **`0.917`** |
+| **`Dream-v0-Inst-7B`** *(full)* | `0.887 → 0.925` | `0.844 → 0.798` | `0.113 →` **`0.166`** | `+0.052 [+0.005, +0.106]` (`0.0590`) | `0.0200 → 0.0107` | `0.854 → 0.854` |
+| **`LLaDA-8B-Inst`** *(full)* | `0.975 → 0.919` | `0.863 → 0.844` | `0.133 → 0.136` | `+0.003 [-0.019, +0.023]` (`0.7765`) | `0.0061 → 0.0161` | `0.974 → 0.938` |
+| **`SDAR-8B-Chat-b32`** *(block=32)* | `0.631 → 0.625` | `0.898 → 0.867` | `0.063 → 0.079` | `+0.016 [-0.001, +0.036]` (`0.1096`) | `0.0020 → 0.0038` | `0.755 → 0.745` |
+
 ---
 
 ## 4. Bảng 4 — Chẩn đoán Cơ chế Quỹ đạo (`20` Run trên `CovQA val_unseen`, `K = 8`)
 
 > [!IMPORTANT]
-> **Minh bạch chuẩn đo `Step1 H_mask`:** Qua kiểm tra mã nguồn trực tiếp ([src/trajectory_logger.py](../../src/trajectory_logger.py#L64-L66) vs [src/llada_sampler.py](../../src/llada_sampler.py#L130-L148) và [src/block_order_sampler.py](../../src/block_order_sampler.py#L75)):
-> - Trên **`Dream`** (`DreamTrajectoryLogger`), `Step1 H_mask` là entropy Shannon (bits) trên **logit thô trước chia nhiệt độ (`raw softmax(logits)`)** — vì vậy giống hệt nhau ở `T=0.6` và `T=1.0` (`7.30` / `9.36` bits).
-> - Trên **`LLaDA`, `SDAR`, `LLaDA2.0-mini`** (`_sample_block_predictions`), `Step1 H_mask` là entropy Shannon (bits) trên **phân phối sau chia nhiệt độ & `top_p=0.95` (`TopP(softmax(logits / T))`)**. Do đó so sánh giữa **`LLaDA-Base`, `LLaDA-Inst`, `LLaDA2.0-mini`, `SDAR`** là hoàn toàn đồng chuẩn (*apples-to-apples*), còn `Dream` không được so số thô trực tiếp với 3 model kia mà đọc theo nội bộ `Dream-Base` (`9.36`) vs `Dream-Inst` (`7.30`).
+> **Gate M0 (`Outcome M0-B`) & Minh bạch chuẩn đo:** Toàn bộ quỹ đạo đều lưu đơn vị **bits (`log2`)**, KHÔNG phải nats. Tuy nhiên `Step1 H_mask` cũ bị nhiễu không đồng chuẩn (`Dream` raw 64 ô vs `LLaDA` post-T 64 ô vs `BlockDiff` post-T 32 ô) và bị pha loãng bởi ô đệm `<eos>`. **Bảng 4b** bên dưới cung cấp phép đo đồng chuẩn 1-forward (`STEP1_ENTROPY_PROBE.md`), chứng minh **`LLaDA-Inst` KHÔNG bị sụp entropy tại `Pos0` (`1.46 bits` ở `T=0.6`)** mà bị **thống trị `<eos>` ngay bước 1 (`Frac EOS Argmax = 0.941`)**.
+
+- **`Pos0 Step` định lượng cho `I3` (20 câu `CovQA`):** `EOSER (C10)` kéo `Pos0 Step` từ cuối lên sớm trên mọi cấu hình: `LLaDA T=0.6: 21.48 → 10.03`, `LLaDA T=1.0: 29.14 → 15.22`, `Dream T=0.6: 15.41 → 10.73`, `Dream T=1.0: 18.76 → 10.22` ([TRAJECTORY_MECHANISMS.md](../../results/phase_b_stage1_diagnostics/TRAJECTORY_MECHANISMS.md)).
+
+### Bảng 4b — Gate M0: Unified Step-1 Entropy Probe (`val_unseen CovQA`, Bits `log2`)
+
+| Model | `Canvas L` | `Raw Pos0` | `Raw NonEOS` | `Raw Canvas` | `Frac EOS Argmax` | `T=0.6 Pos0` | `T=0.6 NonEOS` | `T=0.6 Canvas` | `T=1.0 Pos0` | `T=1.0 NonEOS` |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `dream_base` | 64 | 4.36 | 9.35 | 9.35 | **0.000** | 1.48 | 3.76 | 3.76 | 3.62 | 8.75 |
+| `dream_inst` | 64 | 5.51 | 6.34 | 7.31 | **0.869** | **1.19** | 1.68 | 1.64 | 4.69 | 5.56 |
+| `llada_base` | 64 | 4.06 | 8.85 | 8.85 | **0.000** | 1.81 | 3.29 | 3.29 | 3.53 | 8.21 |
+| `llada_inst` | 64 | **4.16** | 3.19 | 1.01 | **0.941** | **1.46** | 1.04 | **0.09** | **3.47** | 2.56 |
+| `llada2_mini` | 32 | 1.75 | 5.25 | 5.54 | **0.661** | 0.66 | 1.74 | 1.29 | 1.43 | 4.66 |
+| `sdar_8b` | 32 | 3.31 | 3.97 | 5.24 | **0.850** | 1.47 | 1.41 | 0.91 | 2.82 | 3.35 |
 
 | Run (`CovQA val_unseen`, `K=8`) | `LockIn Act@4` | `LockIn All@4` | `H_order (bits)` | `First EOS Step` | `ActLen (tok)` | `Pos0 EOS` | `Branch DiffGrp` | `Branch SameGrp` | `Step1 H_mask (bits)` |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -119,10 +157,10 @@ Toàn bộ cặp `Base` và `Instruct` của 2 họ (`Dream/Qwen`, `LLaDA/Llama`
 
 1. **`I1` — Khoảng cách Base dLLM vs AR là thực chất và bất biến qua nhiệt độ:** Ở cả `T = 0.6` và `T = 1.0`, dLLM Base chỉ đạt ~40–50% độ phủ của AR Base cùng backbone (`17 vs 43` và `23 vs 50` trên Dream/Qwen; `21 vs 44` và `27 vs 56` trên LLaDA/Llama). Đồng nhất hóa ở dLLM bắt đầu ngay tại cơ chế giải mã trước cả khi căn chỉnh RLHF.
 2. **`I2` — Bất đối xứng nhạy nhiệt độ (AR mở nhanh, dLLM mở chậm, `Dream C10` bị khóa cứng):** Tăng `T = 0.6 → 1.0` mở mạnh AR (`Qwen-Inst 22→32`, `K=32: 26→49`; `Llama-Inst 32→43`, `K=32: 47→86`) và mở khá tốt `Dream C00` (`25→31`), `LLaDA C00` (`22→30`), nhưng `Dream C10` bị khóa chết **`22 → 22`** (`p = 1.000`).
-3. **`I3` — Cái giá ẩn của `EOSER (C10)` là ép cam kết `pos-0` quá sớm:** `EOSER` giải quyết sạch lỗi rỗng (`0/160`) và bảo vệ `ShortComp` (`0.875–0.917`), nhưng bằng cách nén trọng số `<eos>` toàn cục từ sớm, nó đẩy `pos-0` (vốn chỉ được mở ở bước cuối `32` trên `C00`) lên mở ở các bước đầu (`2–8`), gây (a) chimera thực thể khi mở song song ở `T = L/2` (ví dụ `covqa_095`: `Serena Williams` `8/8 → 0/8` thành `Serena Federer/Agassi`), (b) co cụm sớm làm tụt `Cov Groups` so với chính `C00` ở cả `T = 0.6` lẫn `T = 1.0`, và (c) triệt tiêu lợi ích tăng nhiệt độ trên `Dream`.
+3. **`I3` — `EOSER (C10)` là đánh đổi 2 chiều với cái giá ép `Pos0 Step` lên sớm:** `EOSER` giữ `0/160` rỗng, `ShortComp >= 0.875`, và cải thiện nhẹ `InfChat SymValidPair` ở `T=0.6` (`+0.017`/`+0.033`), nhưng kéo `Pos0 Step` lên sớm trên cả 20 câu (`LLaDA 21.48→10.03`, `Dream 15.41→10.73`), làm tăng `Rep4%` có ý nghĩa thống kê ở cả 4 cặp `C10−C00` (`p_raw=0.0025–0.0365`), làm tụt `Cov Groups` / `Rarefaction` (đặc biệt ở `T=1.0`: `LLaDA ΔCovRecall=-0.014, p_raw=0.0169, p_holm=0.0676`), và khóa cứng `Dream` trước tăng nhiệt độ (`22→22`).
 4. **`I4` — `TAPS` gây sập rỗng `pos-0 <eos>` đặc thù trên `Dream` (độc lập với `EOSER`):** Tại đúng bước kích hoạt $s^\star$ (`step 4` / `step 7`), ngay cả $\sigma = 0.05$ làm tăng `P(stop@pos0)` lên `>110×–186×` (`74–96/160` rỗng trên `C01`); cấm duy nhất vị trí `pos-0` (`--forbid-stop-at-pos0`) loại bỏ hoàn toàn sập rỗng (`74 → 0`, khôi phục `7 → 22` nhóm, `p_holm = 0.032`).
 5. **`I5` — Khóa quỹ đạo (`Trajectory Lock-In`) còn nghiêm trọng hơn ở Block Diffusion hiện đại (`b = 32`):** `LLaDA2.0-mini` bản chuẩn khóa `100%` tập 4 vị trí đầu (`LockIn Act@4 = 1.000`, `H_order = 0.070 bits`) và hoàn toàn đóng băng `17.0` nhóm xuyên suốt `K = 8..32`; `SDAR-8B-Chat-b32` cũng khóa `0.936`. Cả hai có độ dài hoạt động cực ngắn (`3.41` và `6.78` token) do block confidence chốt `<eos>` sớm.
-6. **`I6` — Nhiễu thứ tự thuần chỉ mở được độ phủ khi bước đầu còn độ bất định (`Step-1 Entropy` Gate):**
-   - Khi còn entropy bước đầu (`Dream`, `LLaDA2.0-mini: 1.23 bits`), `alg_temp = 0.20` đẩy thời điểm phân nhánh đáp án (`Branch DiffGrp`) từ giữa/cuối quỹ đạo (`5.44` / `16.00`) về ngay **bước 1** (`1.06` / `1.20`), mở khóa rõ rệt độ phủ (`Dream 22→27`, `p_raref = 0.033`; `LLaDA2 17→24` ở `K=32` kèm tăng accuracy `0.781 → 0.812`).
-   - Khi post-training đã nén entropy sau nhiệt độ bước 1 của `LLaDA-Inst` xuống **`0.09 bits` (`T=0.6`)** — giảm **`36.7×`** so với `LLaDA-Base` (`3.30 bits`) và **`13.7×`** so với `LLaDA2.0-mini` (`1.23 bits`) — thì phá khóa thứ tự (`LockIn: 0.847 → 0.511`, `Branch DiffGrp: 3.45 → 1.23`) vẫn chỉ mở được `17 → 20` (`K=8`) / `22 → 26` (`K=32`), vì mọi vị trí đều đã sụp vào cùng một token xác suất ~1.0 ngay tại `t = 0`.
-7. **`I7` — Biên độ nhiễu thứ tự cố định (`alg_temp = 0.20`) không bất biến theo thang điểm kiến trúc:** Cùng `alg_temp = 0.20`, `Dream` dịch chuyển `92.9%` vị trí, `LLaDA` `65.3%`, `LLaDA2` `23.0%`, còn `SDAR` chỉ `9.6%` (`Branch DiffGrp` vẫn ở bước `10.25`, `Cov Groups` đi ngang `28 → 28`). Vì vậy phương pháp Phase B cần **chuẩn hóa thang điểm / thích nghi theo entropy chọn vị trí**, thay vì hardcode một hằng số `alg_temp`.
+6. **`I6` — Thống trị `<eos>` bước 1 (`66%–94%`) và Tương tác `Nhiệt độ × Thứ tự` (thay thế giả thuyết cũ theo Gate M0-B):**
+   - Toàn bộ 4 model Instruct đều có **`Frac EOS Argmax = 0.661–0.941`** ở Step 1 (so với `0.000` ở cả hai model Base), nhưng **entropy tại `Pos0` của `LLaDA-Inst` (`1.46 bits` ở `T=0.6`) KHÔNG hề sụp** so với `SDAR (1.47)`, `Dream-Base (1.48)`, hay `Dream-Inst (1.19)`.
+   - Khi còn dư địa dịch chuyển thứ tự có ích (`Dream`, `LLaDA2.0-mini`), `alg_temp = 0.20` đẩy `Branch DiffGrp` về bước `~1.06–1.20` và mở rộng **cả `CovQA` lẫn `InfChat`** (`LLaDA2 CovQA K=32: 17→24, Acc 0.781→0.812`; `InfChat SymValidPair 0.132→0.175, p_raw=0.0176`). Trên `LLaDA-Inst`, nâng `T = 1.0` + `Order-Only` (`Task 5A`, `ΔEOS = -0.44`) tạo cộng hưởng siêu cộng tính: **`K=32: 22 → 48` (>2×)**!
+7. **`I7` — Biên độ nhiễu thứ tự cố định (`alg_temp = 0.20`) không bất biến theo thang điểm kiến trúc:** Cùng `alg_temp = 0.20`, `Dream` dịch chuyển `92.9%` vị trí (nhưng kéo theo `ΔEOS=+7.33` trên 18/20 câu và `ΔAcc=-3.75%`), `LLaDA` `65.3%`, `LLaDA2` `23.0%`, còn `SDAR` chỉ `9.6%` (`Cov Groups` đi ngang `28 → 28`, `InfChat SVP 0.063→0.079`). Vì vậy phương pháp Phase B cần **chuẩn hóa thang điểm / thích nghi theo entropy chọn vị trí** (`SN-COE`) và **kiểm soát đồng thời tác động gián tiếp lên `<eos>`**.
