@@ -1,6 +1,6 @@
 # Phase A Hardening & Idea Refinement Implementation Plan (`V3.4 → V3.4.1`)
 
-> **For agentic workers:** Execute task-by-task in strict wave order (**Wave 1 `0 CU` local → Wave 2 `~0.3–3.5 CU` A100 micro-probes → Wave 3 `V3.4.1` doc & story lock**). Steps use checkbox (`- [ ]`) syntax for tracking. Do NOT start Phase B full method ablations until **Gate M0 (Task 4)** settles whether `Step-1 Entropy Collapse` is real at active answer slots or an `<eos>`-canvas-averaging artifact.
+> **Execution Status (`2026-12-08`):** **COMPLETED & MERGED INTO `V3.4.1`** (`Tasks 1, 2, 4 [Gate M0-B], 5A, 5B, 6` done; `90/90` pytest passing; Colab balance `137.35 CU`; `Task 3` local T4 `GeoPPL` deferred ~30s to first Phase B A100 session because external `PID 710367` occupied `10.22 GiB` on local T4). Checkboxes below reflect the original execution spec.
 
 **Goal:** Resolve all 5 Major Comments and 4 Minor Comments from the ACL-level peer review of `V3.4`, turning Phase A (`§1–§3`) into a reviewer-proof empirical foundation and calibrating the Phase B method design (`SAS + ETER + SN-COE`) before spending `24–34 CU` on Phase B ablations.
 

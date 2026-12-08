@@ -1,6 +1,6 @@
 # 04. Phán quyết Cổng G1, Gate M0 & Lộ trình Nâng cấp Phase B / Phase C (`V3.4.1`)
 
-> **Mục tiêu tài liệu:** Ghi nhận phán quyết chính thức tại **Cổng G1** + **Gate M0 (`Outcome M0-B`)** sau Stage 1 & Wave 2, cập nhật thiết kế tinh gọn **Phase B Method (`V3.4.1`: `SAS + SN-COE`, bỏ `ETER`)**, và khóa kế hoạch **Phase C (`test_unseen 145q` + `short_test 30q` + Human Audit)** cùng dự toán ngân sách Colab (`138.45 CU`).
+> **Mục tiêu tài liệu:** Ghi nhận phán quyết chính thức tại **Cổng G1** + **Gate M0 (`Outcome M0-B`)** sau Stage 1 & Wave 2, cập nhật thiết kế tinh gọn **Phase B Method (`V3.4.1`: `SAS + SN-COE`, bỏ `ETER`)**, và khóa kế hoạch **Phase C (`test_unseen 145q` + `short_test 30q` + Human Audit)** cùng dự toán ngân sách Colab (`137.35 CU`).
 
 ---
 
@@ -52,7 +52,10 @@ Phương pháp ứng viên Phase B chỉ được phép mở `test_unseen` khi �
 - **Đa dạng mở (`InfChat`):** Giảm `Mean Pairwise Cosine ↓` và tăng `SymValidPair ↑` so với cả `C00` và `C10`, giữ `Clean Response Rate` không tụt quá `-0.03`.
 - **Guardrails cứng:** `Rep-4% < 2.0%` trên cả hai model, `Short-Answer Strict Compliance >= 85%` trên `short_suite (24q)`, và `GeoPPL` (`Mistral-7B-v0.3`) không xấu đi vượt ngưỡng chấp nhận.
 - **Chuyển giao Block Diffusion:** Lặp lại hướng tăng độ phủ + bảo toàn Accuracy trên **`LLaDA2.0-mini`** và **`SDAR-8B-Chat-b32`**.
-- **Đối chiếu Baseline mạnh 2025–2026 (`Card 3`):** So sánh trực diện trên cùng `val_unseen` và cùng **nhiệt độ khớp** với `C00`, `C10 (EOSER)`, `Order-Only (Card 2)`, `DAEDAL` (chạy đúng đồng nhiệt độ `0.6`/`1.0`), và (nếu Phase B dùng gating theo entropy tiền tố / remasking) `RPD` / `ReMDM-cap`.
+- **Đối chiếu Baseline mạnh 2025–2026 (`Card 3`) & Chuẩn Prompt Phase B/C:**
+  - Khóa bắt buộc **`open_prompt_mode = chat_template`** cho mọi Instruct/Chat model (`Dream-7B-Inst`, `LLaDA-8B-Inst`, `LLaDA2.0-mini`, `SDAR-8B-Chat-b32`) trên `INFINITY-CHAT100` & `short_suite` (chạy lại baseline `Control` & `Order-Only` đồng chuẩn `chat_template` ngay trong vòng Phase B để bảng so sánh sạch tuyệt đối).
+  - Chạy bù `GeoPPL` (`Mistral-7B-v0.3`, ~30s A100) cho 12 run `Card 1` + `Task 5A/5B` ngay đầu phiên Phase B đầu tiên.
+  - So sánh trực diện trên cùng `val_unseen` và cùng **nhiệt độ khớp** với `C00`, `C10 (EOSER)`, `Order-Only (Card 2)`, `DAEDAL` (chạy đúng đồng nhiệt độ `0.6`/`1.0`), tùy chọn 1 dòng cổ điển `origin` (nếu muốn chốt baseline cổ điển trên `val_unseen`), và (nếu Phase B dùng gating theo entropy tiền tố / remasking) `RPD` / `ReMDM-cap`.
 
 ---
 
@@ -77,12 +80,12 @@ Phương pháp ứng viên Phase B chỉ được phép mở `test_unseen` khi �
 
 ---
 
-## 5. Dự toán Ngân sách Colab A100 (`Hiện còn 138.45 CU`, sau khi hoàn tất Stage 1 + Wave 2)
+## 5. Dự toán Ngân sách Colab A100 (`Hiện còn 137.35 CU`, sau khi hoàn tất Stage 1 + Wave 2)
 
 | Giai đoạn tiếp theo | Ước tính giờ A100 | Ước tính CU | Số dư dự kiến còn lại |
 | :--- | :---: | :---: | :---: |
-| Số dư hiện tại sau Stage 1 + Wave 2 (`Gate M0 + 5A + 5B`) | — | — | **`138.45 CU`** |
-| **Phase B:** `Card 1 GeoPPL` (`~30s`) + ablation `SAS + SN-COE` + `Card 3` trên `val_unseen (40q)` + `short_suite (24q)` | ~`2.5 – 3.5` giờ | ~`24 – 34 CU` | ~`104 – 114 CU` |
-| **Phase C (`Card 4`):** Confirmatory run 1 lần trên `test_unseen (145q)` + `short_test (30q)` (Full-Canvas + Block Diffusion + AR) | ~`6.5 – 8.5` giờ | ~`62 – 82 CU` | **~`22 – 52 CU` dư dự phòng** |
+| Số dư hiện tại sau Stage 1 + Wave 2 (`Gate M0 + 5A + 5B`) | — | — | **`137.35 CU`** |
+| **Phase B:** `Card 1 GeoPPL` (`~30s`) + ablation `SAS + SN-COE` + `Card 3` trên `val_unseen (40q)` + `short_suite (24q)` | ~`2.5 – 3.5` giờ | ~`24 – 34 CU` | ~`103 – 113 CU` |
+| **Phase C (`Card 4`):** Confirmatory run 1 lần trên `test_unseen (145q)` + `short_test (30q)` (Full-Canvas + Block Diffusion + AR) | ~`6.5 – 8.5` giờ | ~`62 – 82 CU` | **~`21 – 51 CU` dư dự phòng** |
 
-→ **Kết luận tài nguyên:** Với **`138.45 CU`** còn lại, chúng ta hoàn toàn đủ ngân sách A100 Native BF16 để chạy gọn cả **Phase B** lẫn **Phase C (`test_unseen 145q`)** mà không cần chạm vào Modal free tier.
+→ **Kết luận tài nguyên:** Với **`137.35 CU`** còn lại, chúng ta hoàn toàn đủ ngân sách A100 Native BF16 để chạy gọn cả **Phase B** lẫn **Phase C (`test_unseen 145q`)** mà không cần chạm vào Modal free tier.

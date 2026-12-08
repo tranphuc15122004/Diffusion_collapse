@@ -3,7 +3,7 @@
 > **Thư mục:** `docs/v3.4_phase_a_complete/`  
 > **Ngày khóa phiên bản:** `2026-12-08` (`V3.4.1` — Reviewer-Hardened sau Gate M0 + Wave 1–2)  
 > **Đích đến:** ACL 2027 Main Conference — Special Theme Track (*Homogenization and Knowledge Collapse in LLMs*)  
-> **Trạng thái hiện tại:** **Phase A (`WS-5 + E1–E8 + E6 V2`) + Stage 1 (`Card 1 + Card 2`) + Wave 2 Probes (`Gate M0 + LLaDA T=1.0 Order + Block/Open-Ended`) ĐÃ HOÀN TẤT 100% trên `val_unseen` & `short_suite`** | **`0 / 145` câu rò rỉ từ `test_unseen`** | **Số dư Colab còn `138.45 CU`**
+> **Trạng thái hiện tại:** **Phase A (`WS-5 + E1–E8 + E6 V2`) + Stage 1 (`Card 1 + Card 2`) + Wave 2 Probes (`Gate M0 + LLaDA T=1.0 Order + Block/Open-Ended`) ĐÃ HOÀN TẤT 100% trên `val_unseen` & `short_suite`** | **`0 / 145` câu rò rỉ từ `test_unseen`** | **`90 / 90` unit tests PASS** | **Số dư Colab còn `137.35 CU`**
 
 ---
 
@@ -31,7 +31,7 @@ Thư mục này tập trung toàn bộ bản nâng cấp **V3.4** của bài to�
 | **Giả thuyết thuần thứ tự (`Order-Only`) & Gate M0** | Suy đoán từ `const05` (`28→45`) rằng chỉ cần nhiễu thứ tự non-stop là phá được trần `LLaDA-Inst`; bản `V3.4` từng gán `0.09 bits` cho "Step-1 Entropy Collapse". | **Gate M0 (`Outcome M0-B`) bác bỏ "Step-1 Entropy Collapse" như nhiễu đo lường:** Tại `Pos0` không bị `<eos>` pha loãng, `LLaDA-Inst` KHÔNG sụp entropy (`Raw Pos0 = 4.16` vs `Base 4.06`; `T=0.6 Pos0 = 1.46` vs `Base 1.81` / `Dream-Inst 1.19`). Con số `0.09` cũ đến từ **`Frac EOS Argmax = 0.941`** (94.1% canvas đoán `<eos>` ngay Step 1). Khi mở `T=1.0` + `Order-Only` (`Task 5A`), `LLaDA-Inst` bật lên **`K=32: 37→48`** (`ΔFirst EOS = -0.44`), chứng minh tương tác **`T × Order`** không cần giả thuyết sụp đổ bước 1. | **Đính chính cơ chế quan trọng (Gate M0-B)** |
 | **Phạm vi kiến trúc & Tác vụ mở (`InfChat + short`)** | Chỉ có 2 full-canvas dLLM (`Dream-7B`, `LLaDA-8B`) trên `CovQA`. | **Mở rộng sang 2 Block Diffusion (`b=32`) trên CẢ `CovQA` lẫn `INFINITY-CHAT100 + short_suite` (`Task 5B`):** `LLaDA2.0-mini` bị khóa cứng trên `CovQA` (`17→17` @`K=8..32`), nhiễu thứ tự mở khóa **`17→24` (`K=32`, Acc `0.781→0.812`)** và tăng mạnh **`InfChat SymValidPair 0.132→0.175` (`p_raw=0.0176`)** kèm `ShortComp 0.901→0.917`; `Dream` cũng tăng `SymValidPair 0.113→0.166` (`p_raw=0.0590`). | **Mở rộng toàn diện cả 3 tác vụ** |
 | **Hệ thống Metric chẩn đoán quỹ đạo** | Chủ yếu `EBLR`, `H_order`, `rho_LTR`. | Bổ sung bộ chỉ số cơ chế trong `scripts/analyze_stage1_trajectories.py`: **`LockIn Act@4`**, **`LockIn All@4`**, **`First EOS Step`**, **`ActLen`**, **`Pos0 EOS`**, **`Branch DiffGrp / SameGrp`**, và **`Step1 H_mask`** (kèm minh bạch chuẩn `raw` vs `post-T/top_p`). | **Nâng cấp hệ thống đo** |
-| **Kiểm định thống kê & An toàn mã nguồn** | Permutation p-value thô có thể ra `0.0`; `Dream-Base T=1.0` có thể crash `NoneType` khi decode token đệm. | Chuẩn hóa Monte Carlo floor `(b+1)/(B+1)` trong `src/metrics/stats.py`; thêm `safe_decode_ids` chống crash vocab đệm; nâng tổng test lên **`82/82` passing**. | **Nâng cấp kỹ thuật** |
+| **Kiểm định thống kê & An toàn mã nguồn** | Permutation p-value thô có thể ra `0.0`; `Dream-Base T=1.0` có thể crash `NoneType` khi decode token đệm. | Chuẩn hóa Monte Carlo floor `(b+1)/(B+1)` trong `src/metrics/stats.py`; thêm `safe_decode_ids` chống crash vocab đệm; nâng tổng test lên **`90/90` passing**. | **Nâng cấp kỹ thuật** |
 
 ---
 
