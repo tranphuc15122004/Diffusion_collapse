@@ -229,7 +229,7 @@ def main() -> None:
     k32_results = {}
     for key, pf in sorted(k32_runs.items()):
         cov_qd32 = extract_covqa_matched_groups_per_question(pf, covqa_meta, k_limit=32)
-        k32_results[key] = compute_k_scaling_and_4chunk_stability(cov_qd32, n_perm=500, seed=42)
+        k32_results[key] = compute_k_scaling_and_4chunk_stability(cov_qd32, n_perm_avg=500, seed=42)
 
     short_results = {key: score_short_run(pf, short_meta) for key, pf in sorted(short_runs.items())}
 
@@ -334,10 +334,14 @@ def main() -> None:
             "| :--- | :---: | :---: | :---: | :---: | :---: |",
         ])
         for key, kr in sorted(k32_results.items()):
+            chunks = [c["distinct_groups"] for c in kr["chunk_blocks_k8"]]
+            ks_map = kr["k_scaling"]
             lines.append(
-                f"| `{key}` | `{kr['chunk_k8_distinct_groups']}` | "
-                f"{kr['k_scaling']['8']['mean']:.1f} | {kr['k_scaling']['16']['mean']:.1f} | "
-                f"{kr['k_scaling']['24']['mean']:.1f} | **{kr['k_scaling']['32']['mean']:.1f}** |"
+                f"| `{key}` | `{chunks}` | "
+                f"{ks_map['K8']['perm_avg_distinct_groups']:.2f} | "
+                f"{ks_map['K16']['perm_avg_distinct_groups']:.2f} | "
+                f"{ks_map['K24']['perm_avg_distinct_groups']:.2f} | "
+                f"**{ks_map['K32']['perm_avg_distinct_groups']:.2f}** |"
             )
 
     (args.out_dir / "MATCHED_TEMP_REPORT.md").write_text("\n".join(lines) + "\n", encoding="utf-8")

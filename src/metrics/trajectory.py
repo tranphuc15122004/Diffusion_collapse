@@ -12,6 +12,21 @@ from scipy.stats import spearmanr
 DEFAULT_STOP_TOKEN_IDS = (151643, 151645)  # <|endoftext|>, <|im_end|>
 
 
+def safe_decode_ids(tokenizer: Any, ids: Sequence[int] | Iterable[int], skip_special_tokens: bool = False) -> str:
+    """Decode token IDs safely even when padded/unmapped logit IDs produce None tokens."""
+    id_list = [int(tid) for tid in ids]
+    try:
+        return tokenizer.decode(id_list, skip_special_tokens=skip_special_tokens)
+    except (TypeError, ValueError):
+        clean_ids = [
+            tid for tid in id_list
+            if tokenizer.convert_ids_to_tokens(tid) is not None
+        ]
+        if not clean_ids:
+            return ""
+        return tokenizer.decode(clean_ids, skip_special_tokens=skip_special_tokens)
+
+
 def mask_tau_active_pre_eos(
     gen_ids: np.ndarray,
     tau_matrix: np.ndarray,
@@ -62,7 +77,7 @@ def compute_eblr(
             continue
         if int(step) <= early_cutoff:
             early_total += 1
-            surf = tokenizer.decode([int(tid)], skip_special_tokens=True).strip().lower()
+            surf = safe_decode_ids(tokenizer, [int(tid)], skip_special_tokens=True).strip().lower()
             if not surf or surf in bp_set or all(not ch.isalnum() for ch in surf):
                 early_bp += 1
     return float(early_bp / early_total) if early_total > 0 else 0.0
@@ -218,8 +233,8 @@ def extract_entity_token_span(
 
     cum_ends: list[int] = []
     for k in range(1, n_act + 1):
-        cum_ends.append(len(tokenizer.decode(ids[:k], skip_special_tokens=False)))
-    full_text = tokenizer.decode(ids, skip_special_tokens=False)
+        cum_ends.append(len(safe_decode_ids(tokenizer, ids[:k], skip_special_tokens=False)))
+    full_text = safe_decode_ids(tokenizer, ids, skip_special_tokens=False)
     if not full_text or not full_text.strip():
         return (0, n_act)
 

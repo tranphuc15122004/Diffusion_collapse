@@ -48,6 +48,36 @@ exec_file_retry() {
   return 1
 }
 
+upload_retry() {
+  local local_path="$1"
+  local remote_path="$2"
+  local attempt=0
+  while [ "$attempt" -lt 6 ]; do
+    attempt=$((attempt + 1))
+    if timeout --kill-after=10 180 "$COLAB" upload -s "$SESSION" "$local_path" "$remote_path" </dev/null; then
+      return 0
+    fi
+    echo "[UPLOAD RETRY] colab upload failed ($local_path -> $remote_path, attempt $attempt/6); sleeping 10s..." >&2
+    sleep 10
+  done
+  return 1
+}
+
+download_retry() {
+  local remote_path="$1"
+  local local_path="$2"
+  local attempt=0
+  while [ "$attempt" -lt 6 ]; do
+    attempt=$((attempt + 1))
+    if timeout --kill-after=10 180 "$COLAB" download -s "$SESSION" "$remote_path" "$local_path" </dev/null; then
+      return 0
+    fi
+    echo "[DOWNLOAD RETRY] colab download failed ($remote_path -> $local_path, attempt $attempt/6); sleeping 10s..." >&2
+    sleep 10
+  done
+  return 1
+}
+
 run_detached_remote() {
   local tag="$1"
   local target_py="$2"
@@ -62,7 +92,7 @@ run_detached_remote() {
   fi
 
   # Upload the target script to /content/
-  "$COLAB" upload -s "$SESSION" "$target_py" "/content/dc_task_${tag}.py" </dev/null
+  upload_retry "$target_py" "/content/dc_task_${tag}.py"
 
   cat << EOF > "$launch_py"
 import os, subprocess, sys
@@ -171,7 +201,7 @@ provision_a100_loop() {
 
 bootstrap_vm() {
   echo "=== [3/5] Uploading bundle & bootstrapping pinned deps + prebuilt flash_attn ==="
-  "$COLAB" upload -s "$SESSION" "$SCRATCH/dc_stage1_bundle.tar.gz" /content/dc_stage1_bundle.tar.gz </dev/null
+  upload_retry "$SCRATCH/dc_stage1_bundle.tar.gz" /content/dc_stage1_bundle.tar.gz
 
   cat << 'EOF' > "$SCRATCH/colab_stage1_bootstrap.py"
 import json
@@ -205,16 +235,31 @@ subprocess.check_call([
     "numpy==2.3.4", "sentencepiece>=0.2.0", "protobuf>=5.29.0", "safetensors>=0.4.5",
 ])
 
-abi = subprocess.check_output(
-    [venv_py, "-c", "import torch; print('TRUE' if getattr(torch._C, '_GLIBCXX_USE_CXX11_ABI', False) else 'FALSE')"],
+abi_flag = subprocess.check_output(
+    [venv_py, "-c", "import torch; print('TRUE' if torch.compiled_with_cxx11_abi() else 'FALSE')"],
     text=True,
 ).strip()
-wheel_url = (
-    "https://github.com/Dao-AILab/flash-attention/releases/download/v2.8.3.post2/"
-    f"flash_attn-2.8.3.post2%2Bcu12torch2.6cxx11abi{abi}-cp312-cp312-linux_x86_64.whl"
-)
-print(f"[BOOTSTRAP] Installing prebuilt flash_attn (abi={abi}): {wheel_url}", flush=True)
-subprocess.check_call(["uv", "pip", "install", "--python", venv_py, "-q", "--no-deps", wheel_url])
+other_abi = "FALSE" if abi_flag == "TRUE" else "TRUE"
+wheel_candidates = [
+    f"https://github.com/Dao-AILab/flash-attention/releases/download/v2.7.4.post1/flash_attn-2.7.4.post1%2Bcu12torch2.6cxx11abi{abi_flag}-cp312-cp312-linux_x86_64.whl",
+    f"https://github.com/Dao-AILab/flash-attention/releases/download/v2.7.4.post1/flash_attn-2.7.4.post1%2Bcu12torch2.6cxx11abi{other_abi}-cp312-cp312-linux_x86_64.whl",
+    f"https://github.com/Dao-AILab/flash-attention/releases/download/v2.8.3.post2/flash_attn-2.8.3.post2%2Bcu12torch2.6cxx11abi{other_abi}-cp312-cp312-linux_x86_64.whl",
+]
+installed_fa = False
+for wheel_url in wheel_candidates:
+    print(f"[BOOTSTRAP] Trying prebuilt flash_attn: {wheel_url}", flush=True)
+    subprocess.check_call(["uv", "pip", "install", "--python", venv_py, "-q", "--no-deps", "--force-reinstall", wheel_url])
+    chk = subprocess.run(
+        [venv_py, "-c", "import flash_attn; from flash_attn.ops.triton.layer_norm import rms_norm_fn; print('FA_OK')"],
+        capture_output=True, text=True,
+    )
+    if chk.returncode == 0 and "FA_OK" in chk.stdout:
+        installed_fa = True
+        print(f"[BOOTSTRAP] flash_attn verified OK: {wheel_url}", flush=True)
+        break
+    print(f"[BOOTSTRAP] flash_attn check failed for {wheel_url}: {chk.stderr.strip()}", flush=True)
+if not installed_fa:
+    raise RuntimeError("All prebuilt flash_attn wheel candidates failed ABI/import check.")
 
 # Install pip inside venv too so pin_transformers() can switch between 4.57.6 and 4.52.4 cleanly.
 subprocess.check_call(["uv", "pip", "install", "--python", venv_py, "-q", "pip"])
@@ -245,7 +290,7 @@ with tarfile.open(out_tar, "w:gz") as tf:
 print("Packed:", out_tar, "size MB:", round(os.path.getsize(out_tar) / 1e6, 2), flush=True)
 EOF
   exec_file_retry "$SCRATCH/colab_pack_${stg}.py" 180
-  "$COLAB" download -s "$SESSION" "/content/stage1_${stg}_results.tar.gz" "$SCRATCH/stage1_${stg}_results.tar.gz" </dev/null
+  download_retry "/content/stage1_${stg}_results.tar.gz" "$SCRATCH/stage1_${stg}_results.tar.gz"
   tar -xzf "$SCRATCH/stage1_${stg}_results.tar.gz" -C "$ROOT/results/"
   echo "=== [SYNCED] Extracted stage '${stg}' results into $ROOT/results/ ==="
 }
@@ -264,9 +309,13 @@ subprocess.check_call([
 ])
 EOF
   echo "=== [4/5] Running remote stage: ${stg} ==="
-  run_detached_remote "stage_${stg}" "$SCRATCH/colab_run_${stg}.py" "HF_TOKEN=${hf_tok}"
+  local rc=0
+  run_detached_remote "stage_${stg}" "$SCRATCH/colab_run_${stg}.py" "HF_TOKEN=${hf_tok}" || rc=$?
   if [ "$stg" != "smoke" ]; then
-    download_stage_results "$stg"
+    download_stage_results "$stg" || true
+  fi
+  if [ "$rc" -ne 0 ]; then
+    return "$rc"
   fi
 }
 

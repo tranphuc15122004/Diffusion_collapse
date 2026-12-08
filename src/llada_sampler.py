@@ -9,6 +9,7 @@ import torch
 import torch.distributions as dists
 import torch.nn.functional as F
 
+from src.metrics.trajectory import safe_decode_ids
 from src.ws5_samplers import (
     TAPSEmbeddingPerturber,
     apply_eoser_confidence_scaling,
@@ -383,7 +384,7 @@ def generate_llada_batch(
                 del outputs, gen_logits, x0_gen, chosen_raw_gen, chosen_sample_gen, max_prob_gen, margin_gen, neg_ent_gen, tok_ent_gen
 
     gen_ids = x[:, prompt_len:].detach().cpu()
-    texts = [tokenizer.decode(row.tolist(), skip_special_tokens=False) for row in gen_ids]
+    texts = [safe_decode_ids(tokenizer, row.tolist(), skip_special_tokens=False) for row in gen_ids]
     ent_tensor = (
         torch.stack(step_mask_entropy_list, dim=1)
         if step_mask_entropy_list

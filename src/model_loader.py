@@ -10,6 +10,7 @@ import torch.nn.functional as F
 from transformers import AutoModel, AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 
 from src.data_utils import get_hardware_profile
+from src.metrics.trajectory import safe_decode_ids
 from src.llada_sampler import (
     _top_p_logits,
     compute_normalized_selection_entropy,
@@ -188,7 +189,7 @@ def generate_dream_batch(
     )
 
     gen_ids = out.sequences[:, prompt_len:].detach().cpu()
-    texts = [tokenizer.decode(row.tolist(), skip_special_tokens=False) for row in gen_ids]
+    texts = [safe_decode_ids(tokenizer, row.tolist(), skip_special_tokens=False) for row in gen_ids]
     traj = logger.summary()
 
     return {
@@ -385,7 +386,7 @@ def _generate_dream_custom_batch(
             x = logger.tokens_hook(i, x, logits)
 
     gen_ids = x[:, prompt_len:].detach().cpu()
-    texts = [tokenizer.decode(row.tolist(), skip_special_tokens=False) for row in gen_ids]
+    texts = [safe_decode_ids(tokenizer, row.tolist(), skip_special_tokens=False) for row in gen_ids]
     traj = logger.summary()
     sel_ent_tensor = (
         torch.stack(step_sel_entropy_list, dim=1)
@@ -487,7 +488,7 @@ def generate_dream_semi_ar_batch(
         )
 
     gen_ids = torch.cat(gen_chunks, dim=1)
-    texts = [tokenizer.decode(row.tolist(), skip_special_tokens=False) for row in gen_ids]
+    texts = [safe_decode_ids(tokenizer, row.tolist(), skip_special_tokens=False) for row in gen_ids]
     return {
         "sequences": cur_ids.detach().cpu(),
         "gen_ids": gen_ids,
@@ -531,7 +532,7 @@ def generate_ar_batch(
 
     seq = model.generate(input_ids=input_ids, attention_mask=attention_mask, **gen_kwargs)
     gen_ids = seq[:, prompt_len:].detach().cpu()
-    texts = [tokenizer.decode(row.tolist(), skip_special_tokens=False) for row in gen_ids]
+    texts = [safe_decode_ids(tokenizer, row.tolist(), skip_special_tokens=False) for row in gen_ids]
 
     return {
         "sequences": seq.detach().cpu(),

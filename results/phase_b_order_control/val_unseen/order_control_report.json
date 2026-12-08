@@ -1,0 +1,1648 @@
+{
+  "split": "val_unseen",
+  "primary_k": 8,
+  "order_temp": 0.2,
+  "n_prompts": 20,
+  "models": {
+    "dream": {
+      "baseline": "c10",
+      "order_temp": 0.2,
+      "runtime": {
+        "torch": "2.6.0+cu124",
+        "transformers": "4.57.6",
+        "gpu": "NVIDIA A100-SXM4-40GB"
+      },
+      "fraction_positions_with_changed_commit_step": 0.9291015625,
+      "first_eos_step_shift": {
+        "control": {
+          "first_eos_step_mean": 19.0703125,
+          "pos0_eos_rate": 0.0,
+          "n_prompts_with_eos": 20
+        },
+        "order_only": {
+          "first_eos_step_mean": 26.403177786090954,
+          "pos0_eos_rate": 0.0,
+          "n_prompts_with_eos": 20
+        },
+        "delta_first_eos_step": 7.332865286090954
+      },
+      "by_k": {
+        "8": {
+          "prompts": 20,
+          "control": {
+            "coverage_recall": {
+              "mean": 0.07242482126329676,
+              "ci_low": 0.03728446325344011,
+              "ci_high": 0.1161147721065484,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.65625,
+              "ci_low": 0.45625,
+              "ci_high": 0.85,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 1.1,
+              "ci_low": 0.7,
+              "ci_high": 1.55,
+              "n": 20
+            }
+          },
+          "order_only": {
+            "coverage_recall": {
+              "mean": 0.08460430844278394,
+              "ci_low": 0.04633099391198301,
+              "ci_high": 0.1343866651136388,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.61875,
+              "ci_low": 0.41875,
+              "ci_high": 0.8125,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 1.35,
+              "ci_low": 0.85,
+              "ci_high": 1.95,
+              "n": 20
+            }
+          },
+          "delta": {
+            "coverage_recall": {
+              "mean": 0.01217948717948718,
+              "ci_low": 0.0015350877192982463,
+              "ci_high": 0.024808535762483097,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": -0.0375,
+              "ci_low": -0.0875,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 0.25,
+              "ci_low": 0.0,
+              "ci_high": 0.55,
+              "n": 20
+            }
+          },
+          "coverage_recall_p": 0.09429057094290572,
+          "equal_hit_rarefaction": {
+            "n_questions": 20,
+            "n_nonzero_hit_questions": 14,
+            "total_matched_hits": 98,
+            "sum_expected_groups_a": 26.0,
+            "sum_expected_groups_b": 20.43,
+            "mean_prompt_diff_a_minus_b": {
+              "mean": 0.2786,
+              "ci_low": 0.07139999999999999,
+              "ci_high": 0.5286,
+              "n": 20
+            },
+            "p_val_sign_flip": 0.033193361327734455
+          },
+          "coverage_recall_p_holm_across_core_models": 0.37716228377162286
+        },
+        "16": {
+          "prompts": 20,
+          "control": {
+            "coverage_recall": {
+              "mean": 0.07790727740364764,
+              "ci_low": 0.042644414856585905,
+              "ci_high": 0.12183090234150802,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.653125,
+              "ci_low": 0.453125,
+              "ci_high": 0.85,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 1.25,
+              "ci_low": 0.8,
+              "ci_high": 1.75,
+              "n": 20
+            }
+          },
+          "order_only": {
+            "coverage_recall": {
+              "mean": 0.09217009791646814,
+              "ci_low": 0.050656390137220446,
+              "ci_high": 0.1420653135241951,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.625,
+              "ci_low": 0.428125,
+              "ci_high": 0.81875,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 1.55,
+              "ci_low": 0.95,
+              "ci_high": 2.25,
+              "n": 20
+            }
+          },
+          "delta": {
+            "coverage_recall": {
+              "mean": 0.014262820512820512,
+              "ci_low": -0.003399122807017544,
+              "ci_high": 0.039043522267206476,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": -0.028125,
+              "ci_low": -0.06875,
+              "ci_high": 0.00625,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 0.3,
+              "ci_low": -0.1,
+              "ci_high": 0.9,
+              "n": 20
+            }
+          },
+          "coverage_recall_p": 0.30986901309869014,
+          "equal_hit_rarefaction": {
+            "n_questions": 20,
+            "n_nonzero_hit_questions": 15,
+            "total_matched_hits": 197,
+            "sum_expected_groups_a": 29.88,
+            "sum_expected_groups_b": 23.99,
+            "mean_prompt_diff_a_minus_b": {
+              "mean": 0.2944,
+              "ci_low": -0.05,
+              "ci_high": 0.8328,
+              "n": 20
+            },
+            "p_val_sign_flip": 0.3147370525894821
+          }
+        },
+        "24": {
+          "prompts": 20,
+          "control": {
+            "coverage_recall": {
+              "mean": 0.08379808200134878,
+              "ci_low": 0.04921603607918263,
+              "ci_high": 0.12636238157931662,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.65,
+              "ci_low": 0.45203124999999994,
+              "ci_high": 0.8458333333333334,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 1.4,
+              "ci_low": 0.95,
+              "ci_high": 1.9,
+              "n": 20
+            }
+          },
+          "order_only": {
+            "coverage_recall": {
+              "mean": 0.09217009791646814,
+              "ci_low": 0.050656390137220446,
+              "ci_high": 0.1420653135241951,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.6187500000000001,
+              "ci_low": 0.41875000000000007,
+              "ci_high": 0.8145833333333334,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 1.55,
+              "ci_low": 0.95,
+              "ci_high": 2.25,
+              "n": 20
+            }
+          },
+          "delta": {
+            "coverage_recall": {
+              "mean": 0.008372015915119362,
+              "ci_low": -0.007206594071385361,
+              "ci_high": 0.029528930499325125,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": -0.03125,
+              "ci_low": -0.06666666666666668,
+              "ci_high": -0.004166666666666656,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 0.15,
+              "ci_low": -0.2,
+              "ci_high": 0.65,
+              "n": 20
+            }
+          },
+          "coverage_recall_p": 0.5018498150184981,
+          "equal_hit_rarefaction": {
+            "n_questions": 20,
+            "n_nonzero_hit_questions": 16,
+            "total_matched_hits": 295,
+            "sum_expected_groups_a": 30.89,
+            "sum_expected_groups_b": 26.96,
+            "mean_prompt_diff_a_minus_b": {
+              "mean": 0.1966,
+              "ci_low": -0.1478,
+              "ci_high": 0.6832,
+              "n": 20
+            },
+            "p_val_sign_flip": 0.4967006598680264
+          }
+        },
+        "32": {
+          "prompts": 20,
+          "control": {
+            "coverage_recall": {
+              "mean": 0.0858814153346821,
+              "ci_low": 0.05062212943757861,
+              "ci_high": 0.12881933110664961,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.65,
+              "ci_low": 0.4515625,
+              "ci_high": 0.8453125,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 1.45,
+              "ci_low": 1.0,
+              "ci_high": 1.95,
+              "n": 20
+            }
+          },
+          "order_only": {
+            "coverage_recall": {
+              "mean": 0.09425343124980148,
+              "ci_low": 0.05232405846992961,
+              "ci_high": 0.14409916611544332,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.621875,
+              "ci_low": 0.4265625,
+              "ci_high": 0.8140625,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 1.6,
+              "ci_low": 0.95,
+              "ci_high": 2.3,
+              "n": 20
+            }
+          },
+          "delta": {
+            "coverage_recall": {
+              "mean": 0.008372015915119362,
+              "ci_low": -0.004355716878402903,
+              "ci_high": 0.024947254990925573,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": -0.028125,
+              "ci_low": -0.0625,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 0.15,
+              "ci_low": -0.15,
+              "ci_high": 0.55,
+              "n": 20
+            }
+          },
+          "coverage_recall_p": 0.43755624437556245,
+          "equal_hit_rarefaction": {
+            "n_questions": 20,
+            "n_nonzero_hit_questions": 16,
+            "total_matched_hits": 394,
+            "sum_expected_groups_a": 32.0,
+            "sum_expected_groups_b": 27.88,
+            "mean_prompt_diff_a_minus_b": {
+              "mean": 0.20599999999999996,
+              "ci_low": -0.0484,
+              "ci_high": 0.5642074999999999,
+              "n": 20
+            },
+            "p_val_sign_flip": 0.18496300739852028
+          }
+        }
+      }
+    },
+    "llada": {
+      "baseline": "c10",
+      "order_temp": 0.2,
+      "runtime": {
+        "torch": "2.6.0+cu124",
+        "transformers": "4.57.6",
+        "gpu": "NVIDIA A100-SXM4-40GB"
+      },
+      "fraction_positions_with_changed_commit_step": 0.6530029296875,
+      "first_eos_step_shift": {
+        "control": {
+          "first_eos_step_mean": 21.313030303030303,
+          "pos0_eos_rate": 0.0,
+          "n_prompts_with_eos": 20
+        },
+        "order_only": {
+          "first_eos_step_mean": 22.822183349835182,
+          "pos0_eos_rate": 0.0,
+          "n_prompts_with_eos": 20
+        },
+        "delta_first_eos_step": 1.5091530468048795
+      },
+      "by_k": {
+        "8": {
+          "prompts": 20,
+          "control": {
+            "coverage_recall": {
+              "mean": 0.0577407645624524,
+              "ci_low": 0.02740785584189622,
+              "ci_high": 0.09504696870565743,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.50625,
+              "ci_low": 0.30625,
+              "ci_high": 0.7125,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 0.85,
+              "ci_low": 0.5,
+              "ci_high": 1.25,
+              "n": 20
+            }
+          },
+          "order_only": {
+            "coverage_recall": {
+              "mean": 0.06109288657836752,
+              "ci_low": 0.03023271372414975,
+              "ci_high": 0.09807311021807388,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.5,
+              "ci_low": 0.3125,
+              "ci_high": 0.69375,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 1.0,
+              "ci_low": 0.55,
+              "ci_high": 1.55,
+              "n": 20
+            }
+          },
+          "delta": {
+            "coverage_recall": {
+              "mean": 0.003352122015915118,
+              "ci_low": -0.008090185676392574,
+              "ci_high": 0.014094827586206896,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": -0.00625,
+              "ci_low": -0.04375,
+              "ci_high": 0.025,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 0.15,
+              "ci_low": -0.1,
+              "ci_high": 0.4,
+              "n": 20
+            }
+          },
+          "coverage_recall_p": 0.7502249775022498,
+          "equal_hit_rarefaction": {
+            "n_questions": 20,
+            "n_nonzero_hit_questions": 12,
+            "total_matched_hits": 78,
+            "sum_expected_groups_a": 19.0,
+            "sum_expected_groups_b": 16.88,
+            "mean_prompt_diff_a_minus_b": {
+              "mean": 0.1058,
+              "ci_low": -0.08839999999999999,
+              "ci_high": 0.3558,
+              "n": 20
+            },
+            "p_val_sign_flip": 0.5030993801239753
+          },
+          "coverage_recall_p_holm_across_core_models": 1.0
+        },
+        "16": {
+          "prompts": 20,
+          "control": {
+            "coverage_recall": {
+              "mean": 0.06689646631683836,
+              "ci_low": 0.03776799409461615,
+              "ci_high": 0.10264491640518184,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.521875,
+              "ci_low": 0.325,
+              "ci_high": 0.721875,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 1.05,
+              "ci_low": 0.7,
+              "ci_high": 1.45,
+              "n": 20
+            }
+          },
+          "order_only": {
+            "coverage_recall": {
+              "mean": 0.06913216090053657,
+              "ci_low": 0.03934281331485278,
+              "ci_high": 0.10449058434780416,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.521875,
+              "ci_low": 0.33125,
+              "ci_high": 0.7125,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 1.2,
+              "ci_low": 0.75,
+              "ci_high": 1.7,
+              "n": 20
+            }
+          },
+          "delta": {
+            "coverage_recall": {
+              "mean": 0.0022356945836982125,
+              "ci_low": -0.010721764623760994,
+              "ci_high": 0.01449490767475114,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.0,
+              "ci_low": -0.0375,
+              "ci_high": 0.0375,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 0.15,
+              "ci_low": -0.1,
+              "ci_high": 0.45,
+              "n": 20
+            }
+          },
+          "coverage_recall_p": 0.777022297770223,
+          "equal_hit_rarefaction": {
+            "n_questions": 20,
+            "n_nonzero_hit_questions": 13,
+            "total_matched_hits": 160,
+            "sum_expected_groups_a": 21.9,
+            "sum_expected_groups_b": 19.84,
+            "mean_prompt_diff_a_minus_b": {
+              "mean": 0.10299999999999998,
+              "ci_low": -0.0889,
+              "ci_high": 0.353,
+              "n": 20
+            },
+            "p_val_sign_flip": 0.5030993801239753
+          }
+        },
+        "24": {
+          "prompts": 20,
+          "control": {
+            "coverage_recall": {
+              "mean": 0.06689646631683836,
+              "ci_low": 0.03776799409461615,
+              "ci_high": 0.10264491640518184,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.51875,
+              "ci_low": 0.32083333333333336,
+              "ci_high": 0.7167187499999994,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 1.05,
+              "ci_low": 0.7,
+              "ci_high": 1.45,
+              "n": 20
+            }
+          },
+          "order_only": {
+            "coverage_recall": {
+              "mean": 0.07560989369405885,
+              "ci_low": 0.045306132778796124,
+              "ci_high": 0.11101827588309551,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.5229166666666666,
+              "ci_low": 0.33125000000000004,
+              "ci_high": 0.7166666666666667,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0020833333333333333,
+              "ci_low": 0.0,
+              "ci_high": 0.00625,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 1.3,
+              "ci_low": 0.85,
+              "ci_high": 1.8,
+              "n": 20
+            }
+          },
+          "delta": {
+            "coverage_recall": {
+              "mean": 0.00871342737722048,
+              "ci_low": 0.0015151515151515152,
+              "ci_high": 0.01754310344827586,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.0041666666666666675,
+              "ci_low": -0.022916666666666665,
+              "ci_high": 0.03125,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0020833333333333333,
+              "ci_low": 0.0,
+              "ci_high": 0.00625,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 0.25,
+              "ci_low": 0.05,
+              "ci_high": 0.5,
+              "n": 20
+            }
+          },
+          "coverage_recall_p": 0.1262873712628737,
+          "equal_hit_rarefaction": {
+            "n_questions": 20,
+            "n_nonzero_hit_questions": 14,
+            "total_matched_hits": 241,
+            "sum_expected_groups_a": 23.9,
+            "sum_expected_groups_b": 20.87,
+            "mean_prompt_diff_a_minus_b": {
+              "mean": 0.1513,
+              "ci_low": -0.0026000000000000025,
+              "ci_high": 0.39740000000000003,
+              "n": 20
+            },
+            "p_val_sign_flip": 0.24875024995001
+          }
+        },
+        "32": {
+          "prompts": 20,
+          "control": {
+            "coverage_recall": {
+              "mean": 0.06841161783198989,
+              "ci_low": 0.04006122455215015,
+              "ci_high": 0.10392710009582738,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.5125,
+              "ci_low": 0.315625,
+              "ci_high": 0.7140625,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 1.1,
+              "ci_low": 0.75,
+              "ci_high": 1.45,
+              "n": 20
+            }
+          },
+          "order_only": {
+            "coverage_recall": {
+              "mean": 0.07560989369405885,
+              "ci_low": 0.045306132778796124,
+              "ci_high": 0.11101827588309551,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.51875,
+              "ci_low": 0.3265625,
+              "ci_high": 0.7125390624999994,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0015625,
+              "ci_low": 0.0,
+              "ci_high": 0.0046875,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 1.3,
+              "ci_low": 0.85,
+              "ci_high": 1.8,
+              "n": 20
+            }
+          },
+          "delta": {
+            "coverage_recall": {
+              "mean": 0.0071982758620689645,
+              "ci_low": 0.0,
+              "ci_high": 0.01606609195402294,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.00625,
+              "ci_low": -0.0203125,
+              "ci_high": 0.0328125,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0015625,
+              "ci_low": 0.0,
+              "ci_high": 0.0046875,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 0.2,
+              "ci_low": 0.0,
+              "ci_high": 0.45,
+              "n": 20
+            }
+          },
+          "coverage_recall_p": 0.2526747325267473,
+          "equal_hit_rarefaction": {
+            "n_questions": 20,
+            "n_nonzero_hit_questions": 15,
+            "total_matched_hits": 319,
+            "sum_expected_groups_a": 24.89,
+            "sum_expected_groups_b": 21.84,
+            "mean_prompt_diff_a_minus_b": {
+              "mean": 0.15259999999999999,
+              "ci_low": -0.003500000000000003,
+              "ci_high": 0.39649999999999996,
+              "n": 20
+            },
+            "p_val_sign_flip": 0.24875024995001
+          }
+        }
+      }
+    },
+    "sdar": {
+      "baseline": "block_confidence",
+      "order_temp": 0.2,
+      "runtime": {
+        "torch": "2.6.0+cu124",
+        "transformers": "4.52.4",
+        "gpu": "NVIDIA A100-SXM4-40GB"
+      },
+      "fraction_positions_with_changed_commit_step": 0.0959716796875,
+      "first_eos_step_shift": {
+        "control": {
+          "first_eos_step_mean": 12.64375,
+          "pos0_eos_rate": 0.0421875,
+          "n_prompts_with_eos": 20
+        },
+        "order_only": {
+          "first_eos_step_mean": 12.3,
+          "pos0_eos_rate": 0.0421875,
+          "n_prompts_with_eos": 20
+        },
+        "delta_first_eos_step": -0.34375
+      },
+      "by_k": {
+        "8": {
+          "prompts": 20,
+          "control": {
+            "coverage_recall": {
+              "mean": 0.06071625763662969,
+              "ci_low": 0.034300422497110336,
+              "ci_high": 0.09517866104328215,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.5875,
+              "ci_low": 0.4,
+              "ci_high": 0.76875,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.04375,
+              "ci_low": 0.0,
+              "ci_high": 0.1125,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 1.05,
+              "ci_low": 0.7,
+              "ci_high": 1.4,
+              "n": 20
+            }
+          },
+          "order_only": {
+            "coverage_recall": {
+              "mean": 0.06264807581844786,
+              "ci_low": 0.03558827470485252,
+              "ci_high": 0.09699998666953634,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.575,
+              "ci_low": 0.4,
+              "ci_high": 0.74375,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0375,
+              "ci_low": 0.0,
+              "ci_high": 0.10625,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 1.1,
+              "ci_low": 0.75,
+              "ci_high": 1.5,
+              "n": 20
+            }
+          },
+          "delta": {
+            "coverage_recall": {
+              "mean": 0.0019318181818181821,
+              "ci_low": -0.003484848484848485,
+              "ci_high": 0.008143939393939394,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": -0.0125,
+              "ci_low": -0.04375,
+              "ci_high": 0.01875,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": -0.00625,
+              "ci_low": -0.01875,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 0.05,
+              "ci_low": -0.1,
+              "ci_high": 0.2,
+              "n": 20
+            }
+          },
+          "coverage_recall_p": 0.7454254574542546,
+          "equal_hit_rarefaction": {
+            "n_questions": 20,
+            "n_nonzero_hit_questions": 15,
+            "total_matched_hits": 90,
+            "sum_expected_groups_a": 21.66,
+            "sum_expected_groups_b": 20.87,
+            "mean_prompt_diff_a_minus_b": {
+              "mean": 0.03959999999999999,
+              "ci_low": -0.11040000000000001,
+              "ci_high": 0.1961,
+              "n": 20
+            },
+            "p_val_sign_flip": 0.752249550089982
+          },
+          "coverage_recall_p_holm_across_core_models": 1.0
+        },
+        "16": {
+          "prompts": 20,
+          "control": {
+            "coverage_recall": {
+              "mean": 0.07029959096996302,
+              "ci_low": 0.03891186479128857,
+              "ci_high": 0.10849667634450978,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.571875,
+              "ci_low": 0.390625,
+              "ci_high": 0.74375,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.04375,
+              "ci_low": 0.0,
+              "ci_high": 0.121875,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 1.3,
+              "ci_low": 0.8,
+              "ci_high": 1.9,
+              "n": 20
+            }
+          },
+          "order_only": {
+            "coverage_recall": {
+              "mean": 0.07014807581844787,
+              "ci_low": 0.03949082700316253,
+              "ci_high": 0.1076095561106904,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.55,
+              "ci_low": 0.375,
+              "ci_high": 0.715625,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.04375,
+              "ci_low": 0.0,
+              "ci_high": 0.125,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 1.3,
+              "ci_low": 0.8,
+              "ci_high": 1.85,
+              "n": 20
+            }
+          },
+          "delta": {
+            "coverage_recall": {
+              "mean": -0.0001515151515151511,
+              "ci_low": -0.004999999999999999,
+              "ci_high": 0.004545454545454545,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": -0.021875,
+              "ci_low": -0.059375,
+              "ci_high": 0.009375,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": -0.009375,
+              "ci_high": 0.009375,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 0.0,
+              "ci_low": -0.15,
+              "ci_high": 0.15,
+              "n": 20
+            }
+          },
+          "coverage_recall_p": 1.0,
+          "equal_hit_rarefaction": {
+            "n_questions": 20,
+            "n_nonzero_hit_questions": 15,
+            "total_matched_hits": 173,
+            "sum_expected_groups_a": 25.55,
+            "sum_expected_groups_b": 26.0,
+            "mean_prompt_diff_a_minus_b": {
+              "mean": -0.02270000000000002,
+              "ci_low": -0.15910000000000002,
+              "ci_high": 0.09571249999999837,
+              "n": 20
+            },
+            "p_val_sign_flip": 0.7566486702659468
+          }
+        },
+        "24": {
+          "prompts": 20,
+          "control": {
+            "coverage_recall": {
+              "mean": 0.0730773687477408,
+              "ci_low": 0.042476126248642124,
+              "ci_high": 0.11041768967509095,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.575,
+              "ci_low": 0.39791666666666664,
+              "ci_high": 0.7458333333333333,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.05416666666666666,
+              "ci_low": 0.00625,
+              "ci_high": 0.1396354166666659,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 1.35,
+              "ci_low": 0.85,
+              "ci_high": 1.95,
+              "n": 20
+            }
+          },
+          "order_only": {
+            "coverage_recall": {
+              "mean": 0.07292585359622565,
+              "ci_low": 0.043152529427200485,
+              "ci_high": 0.11001154642896929,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.55625,
+              "ci_low": 0.38125,
+              "ci_high": 0.7229166666666667,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.054166666666666675,
+              "ci_low": 0.00625,
+              "ci_high": 0.14166666666666666,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 1.35,
+              "ci_low": 0.9,
+              "ci_high": 1.9,
+              "n": 20
+            }
+          },
+          "delta": {
+            "coverage_recall": {
+              "mean": -0.0001515151515151511,
+              "ci_low": -0.004999999999999999,
+              "ci_high": 0.004545454545454545,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": -0.01875,
+              "ci_low": -0.047916666666666656,
+              "ci_high": 0.006250000000000003,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": -0.00625,
+              "ci_high": 0.00625,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 0.0,
+              "ci_low": -0.15,
+              "ci_high": 0.15,
+              "n": 20
+            }
+          },
+          "coverage_recall_p": 1.0,
+          "equal_hit_rarefaction": {
+            "n_questions": 20,
+            "n_nonzero_hit_questions": 16,
+            "total_matched_hits": 263,
+            "sum_expected_groups_a": 26.81,
+            "sum_expected_groups_b": 27.0,
+            "mean_prompt_diff_a_minus_b": {
+              "mean": -0.009399999999999997,
+              "ci_low": -0.15289999999999998,
+              "ci_high": 0.13479999999999998,
+              "n": 20
+            },
+            "p_val_sign_flip": 0.7566486702659468
+          }
+        },
+        "32": {
+          "prompts": 20,
+          "control": {
+            "coverage_recall": {
+              "mean": 0.07480150667877528,
+              "ci_low": 0.043513822427530456,
+              "ci_high": 0.11253042939428488,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.5828125,
+              "ci_low": 0.4078125,
+              "ci_high": 0.7515625,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0546875,
+              "ci_low": 0.0078125,
+              "ci_high": 0.13125,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 1.4,
+              "ci_low": 0.9,
+              "ci_high": 2.0,
+              "n": 20
+            }
+          },
+          "order_only": {
+            "coverage_recall": {
+              "mean": 0.07464999152726012,
+              "ci_low": 0.04424574068550929,
+              "ci_high": 0.11143013907221028,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.5671875,
+              "ci_low": 0.39375,
+              "ci_high": 0.7328515624999994,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.053125,
+              "ci_low": 0.00625,
+              "ci_high": 0.1296875,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 1.4,
+              "ci_low": 0.9,
+              "ci_high": 1.95,
+              "n": 20
+            }
+          },
+          "delta": {
+            "coverage_recall": {
+              "mean": -0.0001515151515151511,
+              "ci_low": -0.004999999999999999,
+              "ci_high": 0.004545454545454545,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": -0.015625,
+              "ci_low": -0.0390625,
+              "ci_high": 0.0046875,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": -0.0015625,
+              "ci_low": -0.0078125,
+              "ci_high": 0.003125,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 0.0,
+              "ci_low": -0.15,
+              "ci_high": 0.15,
+              "n": 20
+            }
+          },
+          "coverage_recall_p": 1.0,
+          "equal_hit_rarefaction": {
+            "n_questions": 20,
+            "n_nonzero_hit_questions": 16,
+            "total_matched_hits": 360,
+            "sum_expected_groups_a": 27.93,
+            "sum_expected_groups_b": 28.0,
+            "mean_prompt_diff_a_minus_b": {
+              "mean": -0.0035000000000000144,
+              "ci_low": -0.1511,
+              "ci_high": 0.14062749999999957,
+              "n": 20
+            },
+            "p_val_sign_flip": 0.7566486702659468
+          }
+        }
+      }
+    },
+    "llada2": {
+      "baseline": "block_confidence",
+      "order_temp": 0.2,
+      "runtime": {
+        "torch": "2.6.0+cu124",
+        "transformers": "4.57.6",
+        "gpu": "NVIDIA A100-SXM4-40GB"
+      },
+      "fraction_positions_with_changed_commit_step": 0.229931640625,
+      "first_eos_step_shift": {
+        "control": {
+          "first_eos_step_mean": 5.6875,
+          "pos0_eos_rate": 0.0,
+          "n_prompts_with_eos": 20
+        },
+        "order_only": {
+          "first_eos_step_mean": 6.353527631788503,
+          "pos0_eos_rate": 0.0,
+          "n_prompts_with_eos": 20
+        },
+        "delta_first_eos_step": 0.666027631788503
+      },
+      "by_k": {
+        "8": {
+          "prompts": 20,
+          "control": {
+            "coverage_recall": {
+              "mean": 0.05674284120631671,
+              "ci_low": 0.03192809510975346,
+              "ci_high": 0.09046044775261533,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.78125,
+              "ci_low": 0.59375,
+              "ci_high": 0.95,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 0.85,
+              "ci_low": 0.65,
+              "ci_high": 1.05,
+              "n": 20
+            }
+          },
+          "order_only": {
+            "coverage_recall": {
+              "mean": 0.0636316665304967,
+              "ci_low": 0.038945865745855145,
+              "ci_high": 0.09591722889860417,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.8125,
+              "ci_low": 0.6375,
+              "ci_high": 0.95,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 1.05,
+              "ci_low": 0.75,
+              "ci_high": 1.35,
+              "n": 20
+            }
+          },
+          "delta": {
+            "coverage_recall": {
+              "mean": 0.006888825324180015,
+              "ci_low": 0.0,
+              "ci_high": 0.014325896262395119,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.03125,
+              "ci_low": 0.0,
+              "ci_high": 0.08125,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 0.2,
+              "ci_low": 0.0,
+              "ci_high": 0.45,
+              "n": 20
+            }
+          },
+          "coverage_recall_p": 0.24777522247775222,
+          "equal_hit_rarefaction": {
+            "n_questions": 20,
+            "n_nonzero_hit_questions": 16,
+            "total_matched_hits": 125,
+            "sum_expected_groups_a": 20.0,
+            "sum_expected_groups_b": 17.0,
+            "mean_prompt_diff_a_minus_b": {
+              "mean": 0.15,
+              "ci_low": 0.0,
+              "ci_high": 0.4,
+              "n": 20
+            },
+            "p_val_sign_flip": 0.4991001799640072
+          },
+          "coverage_recall_p_holm_across_core_models": 0.7433256674332567
+        },
+        "16": {
+          "prompts": 20,
+          "control": {
+            "coverage_recall": {
+              "mean": 0.05674284120631671,
+              "ci_low": 0.03192809510975346,
+              "ci_high": 0.09046044775261533,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.775,
+              "ci_low": 0.5875,
+              "ci_high": 0.9376562499999977,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 0.85,
+              "ci_low": 0.65,
+              "ci_high": 1.05,
+              "n": 20
+            }
+          },
+          "order_only": {
+            "coverage_recall": {
+              "mean": 0.06988166653049672,
+              "ci_low": 0.040010620212032666,
+              "ci_high": 0.10714829154710442,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.815625,
+              "ci_low": 0.64375,
+              "ci_high": 0.953125,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 1.1,
+              "ci_low": 0.8,
+              "ci_high": 1.4,
+              "n": 20
+            }
+          },
+          "delta": {
+            "coverage_recall": {
+              "mean": 0.013138825324180014,
+              "ci_low": 0.0020833333333333333,
+              "ci_high": 0.027815002860411865,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.040625,
+              "ci_low": -0.00625,
+              "ci_high": 0.103125,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 0.25,
+              "ci_low": 0.05,
+              "ci_high": 0.5,
+              "n": 20
+            }
+          },
+          "coverage_recall_p": 0.12188781121887811,
+          "equal_hit_rarefaction": {
+            "n_questions": 20,
+            "n_nonzero_hit_questions": 16,
+            "total_matched_hits": 246,
+            "sum_expected_groups_a": 21.0,
+            "sum_expected_groups_b": 17.0,
+            "mean_prompt_diff_a_minus_b": {
+              "mean": 0.2,
+              "ci_low": 0.0,
+              "ci_high": 0.45,
+              "n": 20
+            },
+            "p_val_sign_flip": 0.23995200959808038
+          }
+        },
+        "24": {
+          "prompts": 20,
+          "control": {
+            "coverage_recall": {
+              "mean": 0.05674284120631671,
+              "ci_low": 0.03192809510975346,
+              "ci_high": 0.09046044775261533,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.775,
+              "ci_low": 0.5873958333333333,
+              "ci_high": 0.9416666666666667,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 0.85,
+              "ci_low": 0.65,
+              "ci_high": 1.05,
+              "n": 20
+            }
+          },
+          "order_only": {
+            "coverage_recall": {
+              "mean": 0.07328078933751425,
+              "ci_low": 0.04280453303397382,
+              "ci_high": 0.11014305015080897,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.8104166666666668,
+              "ci_low": 0.6354166666666667,
+              "ci_high": 0.95,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 1.2,
+              "ci_low": 0.85,
+              "ci_high": 1.6,
+              "n": 20
+            }
+          },
+          "delta": {
+            "coverage_recall": {
+              "mean": 0.016537948131197557,
+              "ci_low": 0.004166666666666667,
+              "ci_high": 0.03263825324180014,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.035416666666666666,
+              "ci_low": -0.008333333333333331,
+              "ci_high": 0.09166666666666667,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 0.35,
+              "ci_low": 0.1,
+              "ci_high": 0.7,
+              "n": 20
+            }
+          },
+          "coverage_recall_p": 0.061493850614938506,
+          "equal_hit_rarefaction": {
+            "n_questions": 20,
+            "n_nonzero_hit_questions": 16,
+            "total_matched_hits": 369,
+            "sum_expected_groups_a": 23.0,
+            "sum_expected_groups_b": 17.0,
+            "mean_prompt_diff_a_minus_b": {
+              "mean": 0.3,
+              "ci_low": 0.05,
+              "ci_high": 0.65,
+              "n": 20
+            },
+            "p_val_sign_flip": 0.122375524895021
+          }
+        },
+        "32": {
+          "prompts": 20,
+          "control": {
+            "coverage_recall": {
+              "mean": 0.05674284120631671,
+              "ci_low": 0.03192809510975346,
+              "ci_high": 0.09046044775261533,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.778125,
+              "ci_low": 0.59375,
+              "ci_high": 0.9453125,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 0.85,
+              "ci_low": 0.65,
+              "ci_high": 1.05,
+              "n": 20
+            }
+          },
+          "order_only": {
+            "coverage_recall": {
+              "mean": 0.07328078933751425,
+              "ci_low": 0.04280453303397382,
+              "ci_high": 0.11014305015080897,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.8125,
+              "ci_low": 0.6390234375,
+              "ci_high": 0.9515625,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 1.2,
+              "ci_low": 0.85,
+              "ci_high": 1.6,
+              "n": 20
+            }
+          },
+          "delta": {
+            "coverage_recall": {
+              "mean": 0.016537948131197557,
+              "ci_low": 0.004166666666666667,
+              "ci_high": 0.03263825324180014,
+              "n": 20
+            },
+            "per_draw_accuracy": {
+              "mean": 0.034375,
+              "ci_low": -0.009375,
+              "ci_high": 0.090625,
+              "n": 20
+            },
+            "empty_rate": {
+              "mean": 0.0,
+              "ci_low": 0.0,
+              "ci_high": 0.0,
+              "n": 20
+            },
+            "distinct_groups_per_prompt": {
+              "mean": 0.35,
+              "ci_low": 0.1,
+              "ci_high": 0.7,
+              "n": 20
+            }
+          },
+          "coverage_recall_p": 0.061493850614938506,
+          "equal_hit_rarefaction": {
+            "n_questions": 20,
+            "n_nonzero_hit_questions": 16,
+            "total_matched_hits": 494,
+            "sum_expected_groups_a": 23.0,
+            "sum_expected_groups_b": 17.0,
+            "mean_prompt_diff_a_minus_b": {
+              "mean": 0.3,
+              "ci_low": 0.05,
+              "ci_high": 0.65,
+              "n": 20
+            },
+            "p_val_sign_flip": 0.122375524895021
+          }
+        }
+      }
+    }
+  }
+}
