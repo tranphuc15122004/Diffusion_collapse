@@ -52,14 +52,19 @@ Phương pháp ứng viên Phase B chỉ được phép mở `test_unseen` khi �
 - **Đa dạng mở (`InfChat`):** Giảm `Mean Pairwise Cosine ↓` và tăng `SymValidPair ↑` so với cả `C00` và `C10`, giữ `Clean Response Rate` không tụt quá `-0.03`.
 - **Guardrails cứng:** `Rep-4% < 2.0%` trên cả hai model, `Short-Answer Strict Compliance >= 85%` trên `short_suite (24q)`, và `GeoPPL` (`Mistral-7B-v0.3`) không xấu đi vượt ngưỡng chấp nhận.
 - **Chuyển giao Block Diffusion:** Lặp lại hướng tăng độ phủ + bảo toàn Accuracy trên **`LLaDA2.0-mini`** và **`SDAR-8B-Chat-b32`**.
-- **Đối chiếu Baseline mạnh 2025–2026 (`Card 3`) & Chuẩn Prompt Phase B/C:**
+- **Đối chiếu Baseline 3 Tầng (`Card 3` — Đã chốt bổ sung cho Phase B & C) & Chuẩn Prompt:**
   - Khóa bắt buộc **`open_prompt_mode = chat_template`** cho mọi Instruct/Chat model (`Dream-7B-Inst`, `LLaDA-8B-Inst`, `LLaDA2.0-mini`, `SDAR-8B-Chat-b32`) trên `INFINITY-CHAT100` & `short_suite` (chạy lại baseline `Control` & `Order-Only` đồng chuẩn `chat_template` ngay trong vòng Phase B để bảng so sánh sạch tuyệt đối).
   - Chạy bù `GeoPPL` (`Mistral-7B-v0.3`, ~30s A100) cho 12 run `Card 1` + `Task 5A/5B` ngay đầu phiên Phase B đầu tiên.
-  - So sánh trực diện trên cùng `val_unseen` và cùng **nhiệt độ khớp** với `C00`, `C10 (EOSER)`, `Order-Only (Card 2)`, `DAEDAL` (chạy đúng đồng nhiệt độ `0.6`/`1.0`), tùy chọn 1 dòng cổ điển `origin` (nếu muốn chốt baseline cổ điển trên `val_unseen`), và (nếu Phase B dùng gating theo entropy tiền tố / remasking) `RPD` / `ReMDM-cap`.
+  - **Tầng 1 — Đối thủ trực tiếp cùng phạm vi (*Fixed-Weight, Training-Free, `i.i.d.` Single-Sample, Matched-NFE*):**
+    - `C00` (Default `maskgit_plus` / `low_confidence`, `T=0.6` & `1.0`), **`origin`** (Classical random unmasking MDLM), `EOSER (C10)`, `TAPS (C01)` & `C11`, `Order-Only` (`alg_temp=0.20`), `DAEDAL` (đồng nhiệt độ `0.6`/`1.0`, báo cáo rõ `Mean NFE`), **`ReMDM-cap`** (`arXiv:2503.00307`, $\sigma_t = \min(\eta_{\text{cap}}, (1-\alpha_s)/\alpha_t)$ ở cùng `NFE`), và **`EGI`** (`arXiv:2609.34509`, select-then-sample đã có sẵn từ `WS-2`).
+  - **Tầng 2 — Đối thủ nới lỏng phạm vi (*Relaxed-Scope: Non-`i.i.d.` Coupled-Batch & AR Anchors*, tách khối `\midrule` riêng trong bảng Main Results):**
+    - **`Self-Repulsive Sampling (SR)`** (`arXiv:2609.39560`, coupled `K=8` batch peer-commitment logit penalty trong cùng forward pass), kèm phép kiểm chứng tính trực giao **`SAS + SN-COE + SR`** (xem phương pháp của ta có cộng dồn được với batch repulsion khi cho phép batching không).
+    - **`AR Twins`** (`Qwen2.5-7B-Inst`, `Llama-3.1-8B-Inst`) ở cả `T=0.6` và `T=1.0`.
+  - **Tầng 3 — Ngoài phạm vi (chỉ đối chiếu khái niệm trong `§2 Related Work`, nêu rõ lý do):** Training-time (`Rainbow Padding`, `VoidPadding`, `CJ-GRPO`/`JustGRPO`); `Verbalized Sampling` (không vừa 8 câu trả lời đầy đủ trong canvas cố định `L=64/128`); `Fork-First Sampling (FFS)` (đòi biết trước thuộc tính fork như giới tính/quan điểm); `IMH`/`SAKE` (nhiều vòng không giới hạn NFE / cần Gram state ngoài).
 
 ---
 
-## 4. Lộ trình Phase C — Xác nhận Tập Giữ kín & Kiểm toán Con người (`Card 4 + Card 5`)
+## 4. Lộ trình Phase C — Xác nhận Tập Giữ kín & Kiểm toán Độc lập (`Card 4 + Card 5`)
 
 **Chỉ thực hiện ĐÚNG 1 LẦN sau khi chốt xong toàn bộ thiết kế & siêu tham số tại Cổng B:**
 
@@ -68,15 +73,18 @@ Phương pháp ứng viên Phase B chỉ được phép mở `test_unseen` khi �
   - `test_unseen`: **`95 CoverageQA`** + **`50 INFINITY-CHAT100`** (`145` câu trong [configs/split_manifest.json](../../configs/split_manifest.json)).
   - `short_test`: **`30` câu hỏi ngắn mới** (khóa danh sách trước khi chạy, tách biệt hoàn toàn với `short_suite 24q`, cùng 5 nhóm ràng buộc).
 - **Bộ comparator khóa trước (Native BF16, `K = 8` bảng chính + `K = 32` cho lát cắt scaling `CovQA` chọn lọc):**
-  - `Dream-7B-Inst` & `LLaDA-8B-Inst`: `C00`, `C10 (EOSER)`, `Order-Only (Card 2)`, `DAEDAL`, và **Phase B Method (`V3.4`)** (+ `Base` tham chiếu nếu cần cho bảng chính).
-  - Block Diffusion: `LLaDA2.0-mini`, `SDAR-8B-Chat-b32` (control vs order/method trên `95 CovQA`, mở rộng `50 InfChat` nếu phương pháp Phase B có tín hiệu mạnh).
-  - AR tham chiếu đồng nhiệt độ: `Qwen2.5-7B-Inst` & `Llama-3.1-8B-Inst` ở **cả `T = 0.6` lẫn `T = 1.0`** (chi phí AR rất thấp).
+  - `Dream-7B-Inst` & `LLaDA-8B-Inst`:
+    - *Tầng 1 (`i.i.d.`):* `C00`, `origin`, `C10 (EOSER)`, `Order-Only`, `DAEDAL`, `ReMDM-cap`, `EGI` (nếu vượt sàng lọc Phase B), và **Phase B Method (`SAS + SN-COE`)**.
+    - *Tầng 2 (Relaxed-Scope):* **`Self-Repulsive (SR)`**, **`SAS + SN-COE + SR`**, và **AR Twins** (`Qwen2.5-7B-Inst`, `Llama-3.1-8B-Inst`) ở cả `T=0.6` và `T=1.0`.
+  - Block Diffusion: `LLaDA2.0-mini`, `SDAR-8B-Chat-b32` (control vs order vs `SAS + SN-COE`, đồng chuẩn `chat_template`, trên `95 CovQA`, `50 InfChat`, `short_test`).
 
-### 4.2 Card 5 — Blind Dual-Annotator Set-Level Human Audit
-- **Mẫu chấm (từ đầu ra `test_unseen` của Card 4):**
-  - `INFINITY-CHAT100`: `15–20` prompt phân tầng × `K = 8` × `4` cấu hình cốt lõi (`C10`, `Phase B Method`, `DAEDAL`, `AR`) → `120–160` câu trả lời / cấu hình.
-  - `CoverageQA`: `15` prompt × `K = 8` kiểm tra thực tế các mẫu unmatched / nghi ngờ đồng nghĩa.
-- **Mù hóa & Tiêu chí đồng thuận:** Xáo trộn ẩn hoàn toàn tên model/decoder (`seed = 42`), 2 người chấm độc lập chấm: (1) Response-level `{Complete Substantive, Premature Cutoff, Spurious Refusal, Degenerate Loop/Junk}` + `Valid/On-topic` + Fluency `1–5`; (2) Set-level **`Distinct Valid Ideas@8` (`0..8`)**. Yêu cầu **Krippendorff's $\alpha \ge 0.70$**; báo cáo ma trận nhầm lẫn với `SymClean%` và tương quan Spearman giữa `Distinct Valid Ideas@8` với `Pairwise Cosine` / `SymValidPair`.
+### 4.2 Card 5 — External Audit Protocol *(Bản dự thảo nghiên cứu trước khi chốt — KHÔNG do tác giả tự chấm)*
+- **Hai lớp kiểm chứng khách quan (tham chiếu chuẩn *NoveltyBench v1.1*, *Verbalized Sampling*, *Who Gets Unmasked? Appendix E*, và *ACL Responsible NLP Checklist Section D*):**
+  1. **Lớp 1 — Frontier/70B LLM Partition Judge (`NoveltyBench v1.1`-style, 100% `test_unseen`):** Đo `distinct_k` (phân hoạch tương đương chức năng) và `utility_k` (mới × hữu ích), bắt buộc vượt **`12/12`** adversarial gate (thay thế `Mistral-7B` chỉ đạt `9/12`).
+  2. **Lớp 2 — External Blind Human Measurement Audit (người chấm hoàn toàn ngoài danh sách tác giả — Prolific hoặc đồng nghiệp độc lập, tuân thủ đủ mục `D1–D4` ACL Checklist):**
+     - Mẫu: `15–20` prompt `InfChat` phân tầng × `K = 8` × `4` hệ thống (`C10`, `SAS+SN-COE`, `DAEDAL/SR`, `AR`) + `15` prompt `CovQA` kiểm tra synonym unmatched.
+     - Mù hóa hoàn toàn + ngẫu nhiên hóa thứ tự; 2–3 người chấm độc lập chấm: (a) độ sạch/hợp lệ response (`Complete / Cutoff / Refusal / Degenerate`), (b) thang Likert 4 mức chất lượng & độ khác biệt (*Verbalized Sampling*), (c) phân hoạch `Functional Equivalence` → `Distinct Valid Ideas@8` (*NoveltyBench*).
+     - Báo cáo đồng thời **Krippendorff's $\alpha$** (ordinal/set) và **Gwet's $AC_1$** (ổn định khi nhãn lệch lớp), cộng với tương quan Spearman/ARI giữa người chấm và `SymValidPair` / `NoveltyBench Judge`. *(Chi tiết nhân sự, rubric, và giao diện sẽ chốt riêng trước Phase C.)*
 
 ---
 
@@ -85,7 +93,21 @@ Phương pháp ứng viên Phase B chỉ được phép mở `test_unseen` khi �
 | Giai đoạn tiếp theo | Ước tính giờ A100 | Ước tính CU | Số dư dự kiến còn lại |
 | :--- | :---: | :---: | :---: |
 | Số dư hiện tại sau Stage 1 + Wave 2 (`Gate M0 + 5A + 5B`) | — | — | **`137.35 CU`** |
-| **Phase B:** `Card 1 GeoPPL` (`~30s`) + ablation `SAS + SN-COE` + `Card 3` trên `val_unseen (40q)` + `short_suite (24q)` | ~`2.5 – 3.5` giờ | ~`24 – 34 CU` | ~`103 – 113 CU` |
-| **Phase C (`Card 4`):** Confirmatory run 1 lần trên `test_unseen (145q)` + `short_test (30q)` (Full-Canvas + Block Diffusion + AR) | ~`6.5 – 8.5` giờ | ~`62 – 82 CU` | **~`21 – 51 CU` dư dự phòng** |
+| **Phase B:** `Card 1 GeoPPL` (`~30s`) + ablation `SAS + SN-COE` + **`Card 3` 3 tầng** (`origin`, `ReMDM-cap`, `EGI`, `SR`, `SAS+SN-COE+SR`, Block `chat_template` `T=0.6/1.0`) trên `val_unseen (40q)` + `short_suite (24q)` | ~`3.2 – 4.3` giờ | ~`31 – 42 CU` | ~`95 – 106 CU` |
+| **Phase C (`Card 4`):** Confirmatory run 1 lần trên `test_unseen (145q)` + `short_test (30q)` (Full-Canvas + Block Diffusion + `SR` + `ReMDM-cap` + `origin` + AR) | ~`7.2 – 9.2` giờ | ~`70 – 88 CU` | **~`7 – 36 CU` dư dự phòng** |
 
-→ **Kết luận tài nguyên:** Với **`137.35 CU`** còn lại, chúng ta hoàn toàn đủ ngân sách A100 Native BF16 để chạy gọn cả **Phase B** lẫn **Phase C (`test_unseen 145q`)** mà không cần chạm vào Modal free tier.
+→ **Kết luận tài nguyên:** Với **`137.35 CU`** còn lại, quỹ A100 vẫn đủ bao trọn toàn bộ **Phase B + Phase C mở rộng 3 tầng baseline** (vẫn giữ đệm dự phòng; ưu tiên chạy `ReMDM-cap`/`EGI` sàng lọc ở Phase B trước, chỉ mang các đối thủ cạnh tranh nhất lên `test_unseen` nếu cần tiết kiệm CU).
+
+---
+
+## 6. Bố cục Chuẩn ACL Đã Chốt (*Classic Zero-Risk Structure*)
+
+Đặt `Related Work` ở đúng vị trí truyền thống **`§2`**, nhưng vẫn đưa ngay **Hình Teaser + 3 insight cốt lõi + Bảng định vị** ở cuối `§1` để reviewer nắm ngay đóng góp từ Trang 1–2:
+1. **`§1` Introduction:** Câu hỏi *Reachability*, Teaser 3 tầng, tóm lược 3 đóng góp chính.
+2. **`§2` Related Work:** Chia 3 nhóm gọn (~0.8–1 trang) — *LLM Homogenization*, *dLLM Stopping/Length Control*, *dLLM Unmasking Order & Diversity* — kèm bảng định vị phạm vi (`Fixed-Weight × Training-Free × i.i.d. × Matched-NFE × Block-Diff`).
+3. **`§3` Background & Symmetric Evaluation Protocol (`C0`):** Formalize dLLM masked denoising, `EOSER`/`TAPS`, 10 model, 3 benchmark, kiểm định `E6 V2`.
+4. **`§4` Disentangling Decoding-Time Homogenization (`C1–C5`):** Phân tích 3 tầng cơ chế (Tầng 1 Matched-T & Temperature Asymmetry → Tầng 2 Stopping Trade-off → Tầng 3 Order Lock-In × `<eos>` Canvas Dominance × `T × Order`).
+5. **`§5` Method (`C6`):** `SAS` (State-Aware Stopping) + `SN-COE` (Scale-Normalized Non-Stop Order Exploration) — gọn, trực giác, matched-NFE.
+6. **`§6` Main Results & Ablations (`Card 3–4`):** Bảng chính 3 tầng (`i.i.d.` vs `Non-i.i.d. SR` vs `AR Twins`), ablation $2\times 2$, chuyển giao Block Diffusion (`LLaDA2.0-mini`, `SDAR-8B-Chat`), `K=8→32` scaling.
+7. **`§7` External Audit & Qualitative Analysis (`Card 5`):** `NoveltyBench v1.1` Judge + External Blind Human Audit + phân tích lỗi định tính.
+8. **`§8` Conclusion, Limitations & Ethics Statement** (kèm ACL Responsible NLP Checklist `D1–D4`).
