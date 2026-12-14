@@ -7,7 +7,9 @@ import pytest
 
 from scripts.analyze_stage1_trajectories import (
     compute_branching_step_metrics,
+    compute_eos_timing_metrics,
     compute_first_eos_metrics,
+    compute_length_stratified_order_metrics,
     compute_order_lockin_jaccard,
     compute_pos0_commit_step,
     stratify_order_control_by_eos_shift,
@@ -106,3 +108,31 @@ def test_pos0_commit_step_and_eos_shift_stratification(tmp_path) -> None:
     assert strat["high_shift"]["n_prompts"] == 1
     assert strat["low_shift"]["delta_groups_sum"] == pytest.approx(1.0)
     assert strat["high_shift"]["delta_acc"] == pytest.approx(-1.0)
+
+
+def test_earliest_vs_boundary_eos_and_length_stratified_metrics() -> None:
+    stop_ids = (99,)
+    # Draw 0: pos 0 committed at step 12, pos 2 (boundary EOS) at step 15, pos 3 (earliest EOS) at step 2
+    # Draw 1: pos 0 committed at step 8, pos 2 (boundary EOS) at step 10, pos 3 (earliest EOS) at step 4
+    unmask = np.array([
+        [12, 8, 15, 2, 5],
+        [8, 6, 10, 4, 7],
+    ])
+    gen_ids = np.array([
+        [10, 11, 99, 99, 99],
+        [20, 11, 99, 99, 99],
+    ])
+    et = compute_eos_timing_metrics(unmask, gen_ids, stop_ids)
+    assert et["earliest_eos_commit_step"] == pytest.approx(3.0)
+    assert et["boundary_eos_commit_step"] == pytest.approx(12.5)
+    assert et["eos_before_pos0_rate"] == pytest.approx(1.0)
+    assert et["boundary_eos_before_pos0_rate"] == pytest.approx(0.0)
+    assert et["eos_before_content_rate"] == pytest.approx(1.0)
+
+    ls = compute_length_stratified_order_metrics(unmask, gen_ids, stop_ids, early_step_k=8)
+    assert ls["n_common_positions"] == 2
+    assert ls["n_contributing_pairs"] == 1
+    assert ls["lockin_act4_length_confounded"] is True
+    assert ls["h_order_stratified"]["short_2_7"]["n_draws"] == 2
+    # Draw 0 & 1 share (pos 1, tok 11) in <=8 steps, differ at pos 0 (step 12 vs step 8)
+    assert ls["early_window_content_diversity"] == pytest.approx(0.5)

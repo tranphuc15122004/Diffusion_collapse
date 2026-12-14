@@ -1,7 +1,7 @@
 # 02. Toàn bộ Bằng chứng Thực nghiệm & 7 Insight Cốt lõi (`V3.4.2`)
 
 > **Nguồn kiểm chứng:** Mọi con số dưới đây được trích nguyên trạng (không ngoại suy) từ [MATCHED_TEMP_REPORT.md](../../results/phase_b_matched_temp/MATCHED_TEMP_REPORT.md), [order_control_report.json](../../results/phase_b_order_control/val_unseen/order_control_report.json), [order_control.llada_report.json](../../results/phase_b_order_control_t10/val_unseen/order_control.llada_report.json), [BLOCK_OPEN_VAL_REPORT.md](../../results/phase_b_block_open_val/BLOCK_OPEN_VAL_REPORT.md), [TRAJECTORY_MECHANISMS.md](../../results/phase_b_stage1_diagnostics/TRAJECTORY_MECHANISMS.md), [STEP1_ENTROPY_PROBE.md](../../results/phase_b_stage1_diagnostics/STEP1_ENTROPY_PROBE.md), [PHASE_A_FINAL_REPORT.md](../current/PHASE_A_FINAL_REPORT.md), và [PHASE_A5_PLUS_REPORT.md](../PHASE_A5_PLUS_REPORT.md).
-> **Điểm nâng cấp đo lường `V3.4.2`:** (1) Đánh dấu tường minh các run `ActLen <= 4` nơi `LockIn Act@4` bị nhiễu trần độ dài (`llada_c00`, `sdar`), ưu tiên `H_order`; (2) Bổ sung cột chỉ dấu thời điểm **`First EOS < Pos0`** vào Bảng 4; (3) Tổng hợp **Bảng 5** (bằng chứng `WS-2 TPP/EGI`, `WS-3 BF16/E7`, `InfChat C00 vs C10`, và `E6 V2 NLI`) để chặn trực tiếp các điểm mù trong phản biện reviewer.
+> **Điểm nâng cấp đo lường `V3.4.2-Final`:** (1) Đánh dấu tường minh các run `ActLen <= 4` nơi `LockIn Act@4` bị nhiễu trần độ dài (`llada_c00`, `sdar`), ưu tiên `H_order` (kèm `length-stratified H_order`, `N_common`, và $D_t$ ở Wave 0); (2) Ghi rõ cột `First EOS Step` cũ trong Bảng 4 là **`boundary_eos_commit_step`** ($\tau(\min\{i: y_i=\mathrm{EOS}\})$), cần tách cùng **`earliest_eos_commit_step`** ($\min_{i: y_i=\mathrm{EOS}}\tau(i)$) và per-draw `eos_before_pos0_rate` ở Wave 0; (3) Tổng hợp **Bảng 5** (`WS-2 TPP/EGI`, `WS-3 BF16/E7`, `InfChat C00 vs C10`, `E6 V2 NLI`).
 
 ---
 
@@ -77,9 +77,9 @@ Toàn bộ cặp `Base` và `Instruct` của 2 họ (`Dream/Qwen`, `LLaDA/Llama`
 
 ---
 
-## 3. Bảng 3 — Đối chứng Thuần Thứ tự (`OSE`-Style Plackett–Luce, `alg_temp = 0.20`, `Card 2` & `Wave 2`)
+## 3. Bảng 3 — Đối chứng Thuần Thứ tự (`Fixed-Scale Plackett–Luce`, `alg_temp = 0.20`, `Card 2` & `Wave 2`)
 
-Về mặt toán học, bước chọn vị trí `torch.multinomial(softmax(scores / 0.20), k, replacement=False)` không hoàn lại trong [src/llada_sampler.py](../../src/llada_sampler.py#L86-L87) và [src/block_order_sampler.py](../../src/block_order_sampler.py#L80-L83) chính là **lấy mẫu Plackett–Luce trên tập non-stop** (cùng cơ chế toán học với `Order-Space Exploration / OSE`).
+Về mặt toán học, bước chọn vị trí `torch.multinomial(softmax(scores / 0.20), k, replacement=False)` không hoàn lại trong [src/llada_sampler.py](../../src/llada_sampler.py#L86-L87) và [src/block_order_sampler.py](../../src/block_order_sampler.py#L80-L83) là **Fixed-Scale Order Sampling (Plackett–Luce)** trên tập non-stop *(lưu ý: KHÔNG tuyên bố kết quả này bác bỏ phương pháp hoàn chỉnh của `OSE` khi chưa tái lập đầy đủ cấu hình của họ)*.
 
 | Model (`T = 0.6`, `NFE = 32`, `TAPS = 0`) | `Frac Pos Changed` | `ΔFirst EOS Step` | `K` | `Ctrl Groups` (`Recall`, `Acc`) | `Order-Only Groups` (`Recall`, `Acc`) | `ΔRecall [95% CI]` | `p_perm` | `Rarefaction ΔGrps` (`p`) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -120,9 +120,9 @@ Về mặt toán học, bước chọn vị trí `torch.multinomial(softmax(scor
 ## 4. Bảng 4 — Chẩn đoán Cơ chế Quỹ đạo (`20` Run `CovQA val_unseen`) & Gate M0 (`V3.4.2` Upgraded)
 
 > [!IMPORTANT]
-> **Hai hiệu chỉnh đo lường của `V3.4.2` trên Bảng 4:**
-> 1. **Cảnh báo `LockIn Act@4` trên chuỗi cực ngắn:** Các run có `ActLen <= 4` (`llada_c00_t06 = 2.02`, `llada_c00_t10 = 1.51`, `oc_sdar_block_conf = 3.41`, `oc_sdar_nonstop_order = 4.03`) có số vị trí tiền-`<eos>` nhỏ hơn hoặc xấp xỉ 4 nên `LockIn Act@4` tự động tiến tới `1.0` một cách cơ học. Với các run này, **KHÔNG dùng `LockIn Act@4`** làm bằng chứng khóa; chỉ dùng **`H_order (bits)`** (`0.060–0.373` bits) và chỉ số ổn định thứ hạng ở Wave 0 (`Task 0.1`).
-> 2. **Chỉ dấu thời điểm cam kết (`First EOS < Pos0`):** Tại `C00` (cả Dream lẫn LLaDA ở `T=0.6` và `T=1.0`) và `SDAR`, `First EOS Step` diễn ra **trước** `Pos0 Step` — chứng minh decoder chốt `<eos>` trước khi mở khóa token nội dung đầu tiên.
+> **Hai hiệu chỉnh đo lường của `V3.4.2-Final` trên Bảng 4:**
+> 1. **Cảnh báo `LockIn Act@4` & `H_order` trên chuỗi cực ngắn:** Các run có `ActLen <= 4` (`llada_c00_t06 = 2.02`, `llada_c00_t10 = 1.51`, `oc_sdar_block_conf = 3.41`, `oc_sdar_nonstop_order = 4.03`) khiến `LockIn Act@4` tự động tiến tới `1.0` một cách cơ học; bản thân `H_order` cũng chịu điều kiện hóa vào vùng active nên Wave 0 bổ sung **`length-stratified H_order`**, **`common-support size`**, và **`early-window content diversity` $D_t$**.
+> 2. **Làm rõ định nghĩa `First EOS Step` cũ = `Boundary EOS Step`:** Hàm `compute_first_eos_metrics` hiện tại đo **leftmost EOS** ($\tau(\min\{i: y_i=\mathrm{EOS}\})$), chưa phải **earliest EOS** ($\min_{i: y_i=\mathrm{EOS}}\tau(i)$). Wave 0 sẽ báo cáo riêng cả hai chỉ số cùng **per-draw `eos_before_pos0_rate`** (và lưu ý minh bạch rằng `llada_base_c00_t10` cũng có `8.90 < 10.84`, không khẳng định hiện tượng này vắng mặt ở `Base`). Hơn nữa, $t_{\mathrm{EOS}} < t_{\mathrm{pos0}}$ chỉ là chỉ dấu chẩn đoán — phân loại *benign* vs *harmful EOS* dựa trên bằng chứng can thiệp đối chứng.
 
 | Run (`CovQA val_unseen`, `K=8`) | `LockIn Act@4` | `H_order (bits)` | `Pos0 Step` | `First EOS Step` | `EOS < Pos0?` | `ActLen (tok)` | `Branch DiffGrp` | `Branch SameGrp` | `Step1 H_mask (bits*)` |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -171,21 +171,21 @@ Bảng tổng hợp này khóa lại các bằng chứng từ Phase A/A.5+ vốn
 
 ---
 
-## 6. Tổng hợp 7 Insight Cốt lõi (`I1–I7`, Nâng cấp & Phân tầng `V3.4.2`)
+## 6. Tổng hợp 7 Insight → Tổ chức quanh 3 Scientific Discoveries (`V3.4.2-Final`)
 
-1. **`I6` *(Core Mechanism #1 — Tiềm năng cao nhất)*: `First EOS < Pos0` + Độ sắc `NonEOS` + Siêu cộng tính `T × Order` (`Gate M0-B` + `Gate B1`):**
-   - Trong `C00`, cả `Dream` và `LLaDA` đều chốt `<eos>` **trước khi mở khóa vị trí `0`** (`7.22 < 15.41` và `16.11 < 21.48`), đồng thời `66.1%–94.1%` ô canvas bước 1 dự đoán `<eos>` (vs `0.000` ở Base).
-   - **Gate M0-B** bác bỏ giả thuyết cũ "Pos0 Entropy Collapse" (`LLaDA-Inst T=0.6 Pos0 = 1.46 bits`, ngang `SDAR 1.47` và `Dream-Base 1.48`). Nút thắt thực sự nằm ở **vị trí `<eos>` thắng cuộc cạnh tranh** + **độ sắc phân phối `NonEOS` của `LLaDA-Inst` (`1.04 bits` @`T=0.6` → bật `2.56 bits` @`T=1.0`)**.
-   - Điều này trực tiếp **bác bỏ khẩu hiệu *"Sample the Order, Not the Token"* (`OSE`)** trên factual/open-ended reachability: `LLaDA-Inst` chỉ bùng nổ **`K=32: 22 → 48` (>2×)** khi kết hợp **`T = 1.0` + `Order-Only`** (`Task 5A`, `ΔEOS = -0.44`), chứ không phải thuần order ở `T=0.6`.
-2. **`I3` *(Core Mechanism #2 — Đánh đổi 2 chiều của Stopping)*: `EOSER (C10)` cứu `InfChat T=0.6` nhưng ép `Pos0 Step` sớm và khóa `CovQA`:**
-   - `EOSER` giảm cụt ngắn trên `InfChat T=0.6` (`Short<12w 65–68% → 21–31%`, `GeoPPL 40–43 → 10–13`), nhưng trên cả 20 câu `CovQA` nó kéo `Pos0 Step` lên sớm (`LLaDA 21.48→10.03`, `Dream 15.41→10.73`), tăng `Rep4%` có ý nghĩa thống kê ở cả 4 cặp `C10−C00` (`p_raw=0.0025–0.0365`), làm tụt `Cov Groups` so với `C00` (đặc biệt ở `T=1.0`: `LLaDA ΔRecall=-0.014, p_raw=0.0169`), và khóa cứng `Dream` trước tăng nhiệt độ (`22→22`).
-3. **`I1` *(Foundational Anchor)*: Khoảng cách Reachability xuất hiện ngay tại `Base` model và bất biến qua nhiệt độ:**
-   - Ở cả `T=0.6` và `T=1.0`, Base dLLM chỉ đạt ~40–50% độ phủ của Base AR (`17 vs 43` & `23 vs 50` Dream/Qwen; `21 vs 44` & `27 vs 56` LLaDA/Llama; `p_holm = 0.0084 / 0.0091`). Đồng nhất hóa trong dLLM bắt đầu từ bộ giải mã trước cả căn chỉnh RLHF.
-4. **`I5` *(Cross-Architecture Generalization)*: Order Lock-In nghiêm trọng hơn trên Block Diffusion hiện đại (`b = 32`):**
-   - Đo bằng `H_order` (không bị nhiễu trần độ dài ngắn của `LockIn Act@4`), `LLaDA2.0-mini` đạt `H_order = 0.070 bits` (đóng băng `17.0` nhóm từ `K=8→32`) và `SDAR-8B-Chat-b32` đạt `0.373 bits` (`ActLen = 3.41`, `First EOS < Pos0`). Nhiễu thứ tự phá khóa hiệu quả trên `LLaDA2` (`CovQA K=32: 17→24`, `Acc 0.781→0.812`; `InfChat SVP 0.132→0.175, p_raw=0.0176`).
-5. **`I4` *(Causal Case Study)*: `TAPS` gây sập rỗng `pos-0 <eos>` đặc thù trên `Dream`:**
-   - Đúng bước kích hoạt $s^\star$, `P(stop@0)` vọt `>110×–186×` (`74–96/160` rỗng); veto duy nhất `pos-0` khôi phục `74 → 0` (`7→22` nhóm, `p_holm = 0.032`). Giữ trong paper như **causal case study về độ mong manh của `<eos>` ở bước chuyển tiếp**, không biến thành câu chuyện chính.
-6. **`I2` *(Motivation)*: Bất đối xứng nhạy nhiệt độ (`AR` mở nhanh, `dLLM` mở chậm):**
-   - Nâng `T = 0.6 → 1.0` mở mạnh AR (`Qwen-Inst K=32: 26→49`, `Llama-Inst K=32: 47→86`), mở vừa `C00`, còn `Dream C10` đứng yên (`22→22`).
-7. **`I7` *(Method Design Motivation)*: Nhiễu Plackett–Luce thang cố định (`alg_temp = 0.20` / `OSE`-style) không bất biến giữa các kiến trúc:**
-   - Cùng `alg_temp = 0.20` đổi `92.9%` vị trí trên `Dream` (kéo theo `ΔEOS=+7.33` trên 18/20 câu, `ΔAcc=-3.75%`), `65.3%` trên `LLaDA`, `23.0%` trên `LLaDA2`, và chỉ `9.6%` trên `SDAR` (`28→28`) — trực tiếp đòi hỏi **`SN-COE`** chuẩn hóa thang điểm vị trí và **`SAS`** kiểm soát rò rỉ `<eos>`.
+Để bản thảo 8 trang tập trung và dễ nhớ, 7 insight (`I1–I7`) được gom thành **3 Discoveries** (khóa cấu trúc câu hỏi, giữ mở kết luận cơ chế cuối cùng theo kết quả `Gate B1` & `Phase C`):
+
+### Discovery 1 — Restricted Answer Reachability Beyond Preference Alignment (`I1 + I2`)
+1. **`I1` — Khoảng cách Reachability xuất hiện ngay tại `Base` model và bất biến qua nhiệt độ:** Ở cả `T=0.6` và `T=1.0`, Base dLLM chỉ đạt ~40–50% độ phủ của Base AR (`17 vs 43` & `23 vs 50` Dream/Qwen; `21 vs 44` & `27 vs 56` LLaDA/Llama; `p_holm = 0.0084 / 0.0091`). Kết hợp với các can thiệp trên cùng trọng số (*same-weight*), kết quả mở rộng góc nhìn homogenization ra ngoài preference alignment.
+2. **`I2` — Bất đối xứng nhạy nhiệt độ (`AR` mở nhanh, `dLLM` mở chậm):** Nâng `T = 0.6 → 1.0` mở mạnh AR (`Qwen-Inst K=32: 26→49`, `Llama-Inst K=32: 47→86`), mở vừa `C00`, còn `Dream C10` đứng yên (`22→22`).
+
+### Discovery 2 — Stopping Trade-off: Benign vs Harmful EOS & Hidden Cost of `EOSER` (`I3 + I4`)
+3. **`I3` — `EOSER (C10)` là đánh đổi 2 chiều xuyên tác vụ:** `EOSER` cải thiện mạnh usable yield trên `InfChat T=0.6` (`Short<12w 65–68% → 21–31%`, `GeoPPL 40–43 → 10–13`), nhưng trên `CovQA` nó kéo `Pos0 Step` lên sớm (`LLaDA 21.48→10.03`, `Dream 15.41→10.73`), tăng `Rep4%` ở cả 4 cặp `C10−C00` (`p_raw=0.0025–0.0365`), làm tụt `Cov Groups` so với `C00`, và khóa cứng `Dream` ở `T=1.0` (`22→22`).
+4. **`I4` *(Causal Case Study)* — `TAPS` gây sập rỗng `pos-0 <eos>` đặc thù trên `Dream`:** Đúng bước kích hoạt $s^\star$, `P(stop@0)` vọt `>110×–186×` (`74–96/160` rỗng); veto duy nhất `pos-0` khôi phục `74 → 0` (`7→22` nhóm, `p_holm = 0.032`). Giữ trong paper như causal case study về độ nhạy của `<eos>`.
+
+### Discovery 3 — Confidence-Role Entanglement (`I5 + I6 + I7` → Khóa cuối tại `Gate B1`)
+5. **`I6` — Tương tác `Stopping × Filtering × Temperature × Order` (`Gate M0-B` + `Gate B1`):**
+   - **Gate M0-B** bác bỏ giả thuyết cũ "Pos0 Entropy Collapse" (`LLaDA-Inst T=0.6 Pos0 = 1.46 bits`, ngang `SDAR 1.47` và `Dream-Base 1.48`). Trên các ô `NonEOS`, `LLaDA-Inst` sắc nhất ở `T=0.6` (`1.04 bits`) và bật `2.46×` lên `2.56 bits` ở `T=1.0`.
+   - Cấu hình `Fixed-Scale Plackett–Luce (alg_temp = 0.20)` đơn lẻ ở `T=0.6` hầu như kẹt trên `LLaDA-Inst` (`K=32: 22→26`, `InfChat SVP: 0.133→0.136`), nhưng khi mở **`T = 1.0` + `Order-Only`** (`Task 5A`, `ΔEOS = -0.44`), `LLaDA-Inst` bật mạnh lên **`K=32: 48`** (`>2×`). **`Gate B1`** sẽ tách dứt điểm phần đóng góp của `LCR` vs `Strict TPP`, `T_rank` vs `T_sample`, và empirical acceptance $\hat{a}(B)$.
+6. **`I5` — Nồng độ thứ tự cam kết cao xuyên kiến trúc (*Commitment-Order Concentration*):** Trong các giao thức block diffusion fixed-budget confidence-based được đánh giá, `LLaDA2.0-mini` đạt `H_order = 0.070 bits` (đóng băng `17.0` nhóm qua `K=8..32`) và `SDAR-8B-Chat-b32` đạt `0.373 bits`; nhiễu thứ tự mở khóa `LLaDA2` (`CovQA K=32: 17→24`, `Acc 0.781→0.812`; `InfChat SVP 0.132→0.175, p_raw=0.0176`). *(Wave 0 bổ sung length-stratified `H_order`, `N_common`, và $D_t$.)*
+7. **`I7` *(Method Design Motivation)* — Lệch thang điểm confidence giữa các kiến trúc:** Cùng `alg_temp = 0.20` (Fixed-Scale Plackett–Luce) đảo `92.9%` vị trí trên `Dream` (kéo theo `ΔEOS=+7.33`, `ΔAcc=-3.75%`), `65.3%` trên `LLaDA`, `23.0%` trên `LLaDA2`, và chỉ `9.6%` trên `SDAR` (`28→28`) — tạo động cơ kiểm chứng hiệu quả calibration của **`SN-COE`** qua chỉ số local commitment-set displacement $d_t$.

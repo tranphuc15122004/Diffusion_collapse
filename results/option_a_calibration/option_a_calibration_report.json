@@ -1,0 +1,276 @@
+{
+  "provenance": {
+    "humans_jsonl": {
+      "n_prompts": 100,
+      "responses_per_prompt": 8,
+      "mean_gold_distinct_k": 5.58,
+      "has_complete_partition": true,
+      "has_utility_scores": true
+    },
+    "val_jsonl": {
+      "n_pairs": 100,
+      "has_pairwise_equivalence_labels": true
+    },
+    "shuffle_seeds": [
+      42,
+      43,
+      44,
+      45,
+      46
+    ]
+  },
+  "evaluators": {
+    "deberta_nb_0102": {
+      "key": "deberta_nb_0102",
+      "model_id": "yimingzhang/deberta-v3-large-generation-similarity",
+      "family": "DeBERTa-v3-large",
+      "protocol": "Pairwise classifier (thr=0.102)",
+      "threshold": 0.102,
+      "adversarial_pass": "9/12",
+      "val_pairwise": {
+        "n": 100,
+        "accuracy": 0.8,
+        "f1": 0.8181818181818182,
+        "precision": 0.75,
+        "recall": 0.9
+      },
+      "humans_partition": {
+        "n": 100,
+        "mean_ari_vs_human": 0.2713553023929901,
+        "cc_order_invariant_ari": 0.18611112925316844,
+        "distinct_spearman_rho": 0.08042801460861307,
+        "mean_pred_distinct_k": 3.02,
+        "mean_gold_distinct_k": 5.58,
+        "shuffled_order_ari": 0.750733087804035,
+        "shuffle_seeds": [
+          42,
+          43,
+          44,
+          45,
+          46
+        ]
+      },
+      "elapsed_sec": 179.7
+    },
+    "deberta_nb_0500": {
+      "key": "deberta_nb_0500",
+      "model_id": "yimingzhang/deberta-v3-large-generation-similarity",
+      "family": "DeBERTa-v3-large",
+      "protocol": "Pairwise classifier (thr=0.500)",
+      "threshold": 0.5,
+      "adversarial_pass": "6/12",
+      "val_pairwise": {
+        "n": 100,
+        "accuracy": 0.76,
+        "f1": 0.7333333333333333,
+        "precision": 0.825,
+        "recall": 0.66
+      },
+      "humans_partition": {
+        "n": 100,
+        "mean_ari_vs_human": 0.5477572347229863,
+        "cc_order_invariant_ari": 0.5477805742802015,
+        "distinct_spearman_rho": 0.4283078594680699,
+        "mean_pred_distinct_k": 7.61,
+        "mean_gold_distinct_k": 5.58,
+        "shuffled_order_ari": 0.9934741374269006,
+        "shuffle_seeds": [
+          42,
+          43,
+          44,
+          45,
+          46
+        ]
+      },
+      "elapsed_sec": 179.7
+    },
+    "deberta_nli_060": {
+      "key": "deberta_nli_060",
+      "model_id": "MoritzLaurer/DeBERTa-v3-large-mnli-fever-anli-ling-wanli",
+      "family": "DeBERTa-v3-large-NLI",
+      "protocol": "Bidirectional NLI (thr=0.60)",
+      "threshold": 0.6,
+      "adversarial_pass": "9/12",
+      "val_pairwise": {
+        "n": 100,
+        "accuracy": 0.51,
+        "f1": 0.24615384615384617,
+        "precision": 0.5333333333333333,
+        "recall": 0.16
+      },
+      "humans_partition": {
+        "n": 100,
+        "mean_ari_vs_human": 0.5559776364903919,
+        "cc_order_invariant_ari": 0.5516451218063003,
+        "distinct_spearman_rho": 0.4606315835026106,
+        "mean_pred_distinct_k": 7.05,
+        "mean_gold_distinct_k": 5.58,
+        "shuffled_order_ari": 0.9486709950021373,
+        "shuffle_seeds": [
+          42,
+          43,
+          44,
+          45,
+          46
+        ]
+      },
+      "elapsed_sec": 84.7
+    },
+    "deberta_nli_070": {
+      "key": "deberta_nli_070",
+      "model_id": "MoritzLaurer/DeBERTa-v3-large-mnli-fever-anli-ling-wanli",
+      "family": "DeBERTa-v3-large-NLI",
+      "protocol": "Bidirectional NLI (thr=0.70)",
+      "threshold": 0.7,
+      "adversarial_pass": "9/12",
+      "val_pairwise": {
+        "n": 100,
+        "accuracy": 0.5,
+        "f1": 0.1935483870967742,
+        "precision": 0.5,
+        "recall": 0.12
+      },
+      "humans_partition": {
+        "n": 100,
+        "mean_ari_vs_human": 0.5678506206981307,
+        "cc_order_invariant_ari": 0.5609244843344944,
+        "distinct_spearman_rho": 0.4530558992843497,
+        "mean_pred_distinct_k": 7.1,
+        "mean_gold_distinct_k": 5.58,
+        "shuffled_order_ari": 0.9738195641279431,
+        "shuffle_seeds": [
+          42,
+          43,
+          44,
+          45,
+          46
+        ]
+      },
+      "elapsed_sec": 84.7
+    },
+    "mistral_pairwise": {
+      "key": "mistral_pairwise",
+      "model_id": "mistralai/Mistral-7B-Instruct-v0.3",
+      "family": "Mistral-7B-NF4",
+      "protocol": "Pairwise clustering (partition_pairwise, n=100)",
+      "threshold": 0.5,
+      "adversarial_pass": "12/12",
+      "val_pairwise": {
+        "n": 100,
+        "accuracy": 0.61,
+        "f1": 0.7022900763358778,
+        "precision": 0.5679012345679012,
+        "recall": 0.92
+      },
+      "humans_partition": {
+        "n": 100,
+        "mean_ari_vs_human": 0.45013436963365644,
+        "cc_order_invariant_ari": 0.43008154358638934,
+        "distinct_spearman_rho": 0.41022716297390294,
+        "mean_pred_distinct_k": 6.27,
+        "mean_gold_distinct_k": 5.58,
+        "shuffled_order_ari": 0.8277662872426046,
+        "shuffle_seeds": [
+          42,
+          43,
+          44,
+          45,
+          46
+        ]
+      },
+      "elapsed_sec": 717.7
+    },
+    "mistral_listwise": {
+      "key": "mistral_listwise",
+      "model_id": "mistralai/Mistral-7B-Instruct-v0.3",
+      "family": "Mistral-7B-NF4",
+      "protocol": "Listwise set-level JSON (n=30)",
+      "adversarial_pass": "12/12",
+      "val_pairwise": {
+        "n": 100,
+        "accuracy": 0.61,
+        "f1": 0.7022900763358778,
+        "precision": 0.5679012345679012,
+        "recall": 0.92
+      },
+      "humans_partition": {
+        "n": 30,
+        "mean_ari_vs_human": 0.23718703545147854,
+        "distinct_spearman_rho": 0.41335449368831884,
+        "mean_pred_distinct_k": 6.4,
+        "mean_gold_distinct_k": 5.5,
+        "shuffled_order_ari": 0.2910587474014737
+      },
+      "elapsed_sec": 249.3
+    }
+  },
+  "deberta_nb_classifier": {
+    "key": "deberta_nb_0102",
+    "model_id": "yimingzhang/deberta-v3-large-generation-similarity",
+    "family": "DeBERTa-v3-large",
+    "protocol": "Pairwise classifier (thr=0.102)",
+    "threshold": 0.102,
+    "adversarial_pass": "9/12",
+    "val_pairwise": {
+      "n": 100,
+      "accuracy": 0.8,
+      "f1": 0.8181818181818182,
+      "precision": 0.75,
+      "recall": 0.9
+    },
+    "humans_partition": {
+      "n": 100,
+      "mean_ari_vs_human": 0.2713553023929901,
+      "cc_order_invariant_ari": 0.18611112925316844,
+      "distinct_spearman_rho": 0.08042801460861307,
+      "mean_pred_distinct_k": 3.02,
+      "mean_gold_distinct_k": 5.58,
+      "shuffled_order_ari": 0.750733087804035,
+      "shuffle_seeds": [
+        42,
+        43,
+        44,
+        45,
+        46
+      ]
+    },
+    "elapsed_sec": 179.7
+  },
+  "mistral_7b_judge": {
+    "key": "mistral_pairwise",
+    "model_id": "mistralai/Mistral-7B-Instruct-v0.3",
+    "family": "Mistral-7B-NF4",
+    "protocol": "Pairwise clustering (partition_pairwise, n=100)",
+    "threshold": 0.5,
+    "adversarial_pass": "12/12",
+    "val_pairwise": {
+      "n": 100,
+      "accuracy": 0.61,
+      "f1": 0.7022900763358778,
+      "precision": 0.5679012345679012,
+      "recall": 0.92
+    },
+    "humans_partition": {
+      "n": 100,
+      "mean_ari_vs_human": 0.45013436963365644,
+      "cc_order_invariant_ari": 0.43008154358638934,
+      "distinct_spearman_rho": 0.41022716297390294,
+      "mean_pred_distinct_k": 6.27,
+      "mean_gold_distinct_k": 5.58,
+      "shuffled_order_ari": 0.8277662872426046,
+      "shuffle_seeds": [
+        42,
+        43,
+        44,
+        45,
+        46
+      ]
+    },
+    "elapsed_sec": 717.7
+  },
+  "cross_judge_ari": {
+    "nb0102_vs_mistral_pw": 0.13984521830688926,
+    "nli070_vs_mistral_pw": 0.5394721716987578,
+    "nb0500_vs_nli070": 0.7222602932924951
+  }
+}

@@ -156,6 +156,9 @@ def test_rarefaction_and_k_scaling_exactness() -> None:
     }
     pair = compute_prompt_matched_rarefaction_pair(q_data, q_b, n_mc=100, seed=42)
     assert pair["sum_expected_groups_a"] > pair["sum_expected_groups_b"]
+    assert pair["n_common"] == 2
+    assert pair["n_informative"] == 2
+    assert pair["m_q_distribution"]["ge_2"] == 2
 
     ks = compute_k_scaling_and_4chunk_stability(q_data, ks=(8, 16), chunk_size=8, n_perm_avg=50)
     assert len(ks["chunk_blocks_k8"]) == 2

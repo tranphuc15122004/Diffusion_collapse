@@ -72,31 +72,141 @@ def compute_order_lockin_jaccard(
     return float(np.mean(overlaps)) if overlaps else float("nan")
 
 
+def compute_eos_timing_metrics(
+    unmask_steps: np.ndarray,
+    gen_ids: np.ndarray,
+    stop_token_ids: Sequence[int],
+) -> dict[str, float]:
+    """Separate earliest-in-time EOS commit from final-boundary EOS commit and per-draw precedence."""
+    k_draws, canvas_len = unmask_steps.shape
+    stop_arr = np.asarray(tuple(int(x) for x in stop_token_ids), dtype=gen_ids.dtype)
+    is_stop = np.isin(gen_ids, stop_arr)
+    first_eos_pos = _first_eos_positions(gen_ids, stop_token_ids)
+
+    earliest_eos_steps: list[float] = []
+    boundary_eos_steps: list[float] = []
+    active_lens: list[float] = []
+    pos0_cnt = 0
+    before_pos0_cnt = 0
+    boundary_before_pos0_cnt = 0
+    before_content_cnt = 0
+
+    for d in range(k_draws):
+        b_pos = int(first_eos_pos[d])
+        active_lens.append(float(b_pos))
+        steps_d = unmask_steps[d]
+        pos0_step = int(steps_d[0]) if canvas_len > 0 else 0
+
+        if b_pos < canvas_len:
+            b_step = int(steps_d[b_pos])
+            if b_step > 0:
+                boundary_eos_steps.append(float(b_step))
+                if pos0_step > 0 and b_step < pos0_step:
+                    boundary_before_pos0_cnt += 1
+            if b_pos == 0:
+                pos0_cnt += 1
+
+        eos_mask_d = is_stop[d] & (steps_d > 0)
+        if np.any(eos_mask_d):
+            e_step = int(np.min(steps_d[eos_mask_d]))
+            earliest_eos_steps.append(float(e_step))
+            if pos0_step > 0 and e_step < pos0_step:
+                before_pos0_cnt += 1
+            content_mask_d = (~is_stop[d]) & (steps_d > 0)
+            if np.any(content_mask_d):
+                first_content_step = int(np.min(steps_d[content_mask_d]))
+                if e_step < first_content_step:
+                    before_content_cnt += 1
+            else:
+                before_content_cnt += 1
+
+    denom = float(k_draws) if k_draws > 0 else 1.0
+    return {
+        "earliest_eos_commit_step": float(np.mean(earliest_eos_steps)) if earliest_eos_steps else float("nan"),
+        "boundary_eos_commit_step": float(np.mean(boundary_eos_steps)) if boundary_eos_steps else float("nan"),
+        "first_eos_step": float(np.mean(boundary_eos_steps)) if boundary_eos_steps else float("nan"),
+        "active_len_tokens": float(np.mean(active_lens)) if active_lens else float("nan"),
+        "pos0_eos_rate": float(pos0_cnt / denom) if k_draws else float("nan"),
+        "eos_before_pos0_rate": float(before_pos0_cnt / denom) if k_draws else float("nan"),
+        "boundary_eos_before_pos0_rate": float(boundary_before_pos0_cnt / denom) if k_draws else float("nan"),
+        "eos_before_content_rate": float(before_content_cnt / denom) if k_draws else float("nan"),
+        "eos_present_rate": float(len(boundary_eos_steps) / denom) if k_draws else float("nan"),
+    }
+
+
 def compute_first_eos_metrics(
     unmask_steps: np.ndarray,
     gen_ids: np.ndarray,
     stop_token_ids: Sequence[int],
 ) -> dict[str, float]:
     """Summarize commit step and position of the first stop token across K draws."""
-    k_draws, canvas_len = unmask_steps.shape
-    first_eos = _first_eos_positions(gen_ids, stop_token_ids)
-    eos_steps: list[float] = []
-    active_lens: list[float] = []
-    pos0_cnt = 0
+    return compute_eos_timing_metrics(unmask_steps, gen_ids, stop_token_ids)
+
+
+def compute_length_stratified_order_metrics(
+    unmask_steps: np.ndarray,
+    gen_ids: np.ndarray,
+    stop_token_ids: Sequence[int],
+    *,
+    early_step_k: int = 4,
+) -> dict[str, Any]:
+    """Compute common-support size, length-stratified H_order, and early-window content diversity D_t."""
+    k_draws, _ = unmask_steps.shape
+    masked_tau, active_lens = mask_tau_active_pre_eos(gen_ids, unmask_steps, stop_token_ids=tuple(stop_token_ids))
+    n_common_positions = int(np.sum(np.sum(masked_tau > 0, axis=0) >= 2))
+    n_contributing_pairs = 0
+    for i in range(k_draws):
+        for j in range(i + 1, k_draws):
+            if np.sum((masked_tau[i] > 0) & (masked_tau[j] > 0)) >= 2:
+                n_contributing_pairs += 1
+
+    strata_defs = {
+        "short_2_7": (2, 7),
+        "mid_8_23": (8, 23),
+        "long_24_plus": (24, 10**9),
+    }
+    h_order_stratified: dict[str, dict[str, float | int]] = {}
+    for name, (lo, hi) in strata_defs.items():
+        idx = np.where((active_lens >= lo) & (active_lens <= hi))[0]
+        if idx.size < 2:
+            h_order_stratified[name] = {"n_draws": int(idx.size), "h_order_bits": float("nan"), "n_common_positions": 0}
+        else:
+            sub_tau = masked_tau[idx]
+            sub_m = compute_unmask_order_metrics(sub_tau, min_active_tokens=min(3, lo))
+            sub_common = int(np.sum(np.sum(sub_tau > 0, axis=0) >= 2))
+            h_order_stratified[name] = {
+                "n_draws": int(idx.size),
+                "h_order_bits": float(sub_m["h_order_bits"]),
+                "n_common_positions": sub_common,
+            }
+
+    # Early-window content commitment diversity D_t = 1 - mean pairwise Jaccard(E_t^(a), E_t^(b))
+    early_sets: list[set[tuple[int, int]]] = []
     for d in range(k_draws):
-        pos = int(first_eos[d])
-        active_lens.append(float(pos))
-        if pos < canvas_len:
-            step = int(unmask_steps[d, pos])
-            if step > 0:
-                eos_steps.append(float(step))
-            if pos == 0:
-                pos0_cnt += 1
+        lim = int(active_lens[d])
+        ev: set[tuple[int, int]] = set()
+        for pos in range(lim):
+            st = int(unmask_steps[d, pos])
+            if 0 < st <= early_step_k:
+                ev.add((pos, int(gen_ids[d, pos])))
+        early_sets.append(ev)
+
+    pair_div: list[float] = []
+    for i in range(k_draws):
+        for j in range(i + 1, k_draws):
+            u = early_sets[i] | early_sets[j]
+            if not u:
+                pair_div.append(0.0)
+            else:
+                pair_div.append(1.0 - len(early_sets[i] & early_sets[j]) / float(len(u)))
+
+    mean_act = float(np.mean(active_lens)) if active_lens.size else 0.0
     return {
-        "first_eos_step": float(np.mean(eos_steps)) if eos_steps else float("nan"),
-        "active_len_tokens": float(np.mean(active_lens)) if active_lens else float("nan"),
-        "pos0_eos_rate": float(pos0_cnt / k_draws) if k_draws else float("nan"),
-        "eos_present_rate": float(len(eos_steps) / k_draws) if k_draws else float("nan"),
+        "n_common_positions": n_common_positions,
+        "n_contributing_pairs": n_contributing_pairs,
+        "lockin_act4_length_confounded": bool(mean_act < 8.0),
+        "h_order_stratified": h_order_stratified,
+        "early_window_content_diversity": float(np.mean(pair_div)) if pair_div else float("nan"),
     }
 
 
@@ -269,7 +379,10 @@ def analyze_run_trajectories(
                 preds_by_id[row["id"]] = list(row["predictions"])[:k_limit]
 
     lock_act4, lock_all4, h_bits, rho_ltr = [], [], [], []
-    eos_step, act_len, pos0_eos, pos0_step = [], [], [], []
+    eos_step, earliest_eos_step, act_len, pos0_eos, pos0_step = [], [], [], [], []
+    eos_before_pos0, eos_before_content, early_div_dt = [], [], []
+    common_pos_counts, common_pair_counts = [], []
+    strat_h: dict[str, list[float]] = {"short_2_7": [], "mid_8_23": [], "long_24_plus": []}
     branch_diff, branch_same, step1_ent = [], [], []
     n_trajs = 0
 
@@ -293,10 +406,22 @@ def analyze_run_trajectories(
         h_bits.append(float(ord_m["h_order_bits"]))
         rho_ltr.append(float(ord_m["rho_ltr"]))
 
-        em = compute_first_eos_metrics(unmask, gids, stop_token_ids)
-        eos_step.append(em["first_eos_step"])
+        ls_m = compute_length_stratified_order_metrics(unmask, gids, stop_token_ids, early_step_k=4)
+        common_pos_counts.append(float(ls_m["n_common_positions"]))
+        common_pair_counts.append(float(ls_m["n_contributing_pairs"]))
+        early_div_dt.append(float(ls_m["early_window_content_diversity"]))
+        for sk in strat_h:
+            val_s = ls_m["h_order_stratified"][sk]["h_order_bits"]
+            if np.isfinite(val_s):
+                strat_h[sk].append(float(val_s))
+
+        em = compute_eos_timing_metrics(unmask, gids, stop_token_ids)
+        eos_step.append(em["boundary_eos_commit_step"])
+        earliest_eos_step.append(em["earliest_eos_commit_step"])
         act_len.append(em["active_len_tokens"])
         pos0_eos.append(em["pos0_eos_rate"])
+        eos_before_pos0.append(em["eos_before_pos0_rate"])
+        eos_before_content.append(em["eos_before_content_rate"])
         pos0_step.append(compute_pos0_commit_step(unmask))
 
         if qid in preds_by_id and qid in covqa_meta:
@@ -307,17 +432,28 @@ def analyze_run_trajectories(
             branch_diff.append(float(bm["branch_step_diff_group"]))
             branch_same.append(float(bm["branch_step_same_group"]))
 
+    act_len_ci = bootstrap_ci(act_len, n_boot=5000, seed=42)
+    act_len_mean = float(act_len_ci["mean"]) if act_len_ci.get("n", 0) > 0 else float("nan")
     return {
         "run_dir": str(run_dir),
         "n_trajectories": n_trajs,
         "k_limit": k_limit,
         "stop_token_ids": list(stop_token_ids),
+        "lockin_act4_length_confounded": bool(np.isfinite(act_len_mean) and act_len_mean < 8.0),
         "order_lockin_active_top4": bootstrap_ci(lock_act4, n_boot=5000, seed=42),
         "order_lockin_canvas_top4": bootstrap_ci(lock_all4, n_boot=5000, seed=42),
         "h_order_bits": bootstrap_ci(h_bits, n_boot=5000, seed=42),
+        "h_order_stratified": {sk: bootstrap_ci(vals, n_boot=2000, seed=42) for sk, vals in strat_h.items()},
+        "n_common_positions": bootstrap_ci(common_pos_counts, n_boot=2000, seed=42),
+        "n_contributing_pairs": bootstrap_ci(common_pair_counts, n_boot=2000, seed=42),
+        "early_window_content_diversity_dt": bootstrap_ci(early_div_dt, n_boot=5000, seed=42),
         "rho_ltr": bootstrap_ci(rho_ltr, n_boot=5000, seed=42),
         "first_eos_step": bootstrap_ci(eos_step, n_boot=5000, seed=42),
-        "active_len_tokens": bootstrap_ci(act_len, n_boot=5000, seed=42),
+        "boundary_eos_commit_step": bootstrap_ci(eos_step, n_boot=5000, seed=42),
+        "earliest_eos_commit_step": bootstrap_ci(earliest_eos_step, n_boot=5000, seed=42),
+        "eos_before_pos0_rate": bootstrap_ci(eos_before_pos0, n_boot=5000, seed=42),
+        "eos_before_content_rate": bootstrap_ci(eos_before_content, n_boot=5000, seed=42),
+        "active_len_tokens": act_len_ci,
         "pos0_eos_rate": bootstrap_ci(pos0_eos, n_boot=5000, seed=42),
         "pos0_commit_step": bootstrap_ci(pos0_step, n_boot=5000, seed=42),
         "branch_step_diff_group": bootstrap_ci(branch_diff, n_boot=5000, seed=42),
@@ -418,20 +554,26 @@ def main() -> None:
     lines = [
         f"# Stage 1 Mechanistic Trajectory Diagnostics (`{args.split}`, `K={args.k_limit}`)",
         "",
-        "| Run | `N_traj` | `LockIn Act@4 ↑` | `LockIn All@4 ↑` | `H_order (bits)` | `Pos0 Step` | `First EOS Step` | `ActLen (tok)` | `Pos0 EOS` | `Branch DiffGrp` | `Branch SameGrp` | `Step1 H_mask (bits*)` |",
-        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+        "| Run | `N_traj` | `LockIn Act@4 ↑` | `H_order (bits)` | `CommonPos` | `D_t (Early Div)` | `Pos0 Step` | `Boundary EOS` | `Earliest EOS` | `EOS<Pos0 Rate` | `ActLen (tok)` | `Branch DiffGrp` | `Branch SameGrp` | `Step1 H_mask (bits*)` |",
+        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
     for label, r in results.items():
+        lock_str = _fmt_mean(r["order_lockin_active_top4"])
+        if r.get("lockin_act4_length_confounded"):
+            lock_str = f"{lock_str}*"
         lines.append(
-            f"| `{label}` | {r['n_trajectories']} | {_fmt_mean(r['order_lockin_active_top4'])} | "
-            f"{_fmt_mean(r['order_lockin_canvas_top4'])} | {_fmt_mean(r['h_order_bits'])} | "
-            f"{_fmt_mean(r['pos0_commit_step'], 2)} | {_fmt_mean(r['first_eos_step'], 2)} | "
-            f"{_fmt_mean(r['active_len_tokens'], 2)} | {_fmt_mean(r['pos0_eos_rate'])} | "
+            f"| `{label}` | {r['n_trajectories']} | {lock_str} | "
+            f"{_fmt_mean(r['h_order_bits'])} | {_fmt_mean(r['n_common_positions'], 1)} | "
+            f"{_fmt_mean(r['early_window_content_diversity_dt'])} | "
+            f"{_fmt_mean(r['pos0_commit_step'], 2)} | {_fmt_mean(r['boundary_eos_commit_step'], 2)} | "
+            f"{_fmt_mean(r['earliest_eos_commit_step'], 2)} | {_fmt_mean(r['eos_before_pos0_rate'])} | "
+            f"{_fmt_mean(r['active_len_tokens'], 2)} | "
             f"{_fmt_mean(r['branch_step_diff_group'], 2)} | {_fmt_mean(r['branch_step_same_group'], 2)} | "
             f"{_fmt_mean(r['step1_mask_entropy'], 2)} |"
         )
     lines.extend([
         "",
+        "*Note on `LockIn Act@4*`: Asterisk marks runs with `ActLen < 8` where top-4 active-position overlap is length-confounded; rely on `H_order`, `CommonPos`, and `D_t`.",
         "*Note on `Step1 H_mask (bits*)`: All trajectories use `log2` (bits), NOT nats. However, `Dream` logs pre-temperature (`T=1.0`) logits over 64 canvas slots, `LLaDA` logs post-`(T, top_p)` logits over 64 slots, and `BlockDiff` (`LLaDA2`/`SDAR`) logs post-`(T, top_p)` logits over 32 Block-1 slots. See `STEP1_ENTROPY_PROBE.md` for unified `pos0` / `non_eos` bits.",
     ])
     if dream_eos_strat is not None:

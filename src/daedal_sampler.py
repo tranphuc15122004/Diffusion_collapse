@@ -121,6 +121,7 @@ def generate_daedal_batch(
     x = torch.full((bsz, prompt_len + init_len), mask_token_id, dtype=torch.long, device=device)
     x[:, :prompt_len] = input_ids
     nfe = 0
+    stage1_nfe = 0
 
     # Stage 1: Initial Length Adjustment via trailing EOS confidence
     max_stage1_iters = max(1, (max_new_tokens - init_len) // max(1, expansion_factor) + 2)
@@ -129,6 +130,7 @@ def generate_daedal_batch(
         attn_pre = _build_attn_mask(total_lengths, x.shape[1])
         logits_pre = _forward_daedal_logits(model, x, attn_pre, arch=arch)
         nfe += 1
+        stage1_nfe += 1
         eos_conf = _calculate_eos_confidence(logits_pre, total_lengths, prompt_len, check_toks, stop_tuple)
         to_expand = (eos_conf < eos_confidence_threshold) & (gen_lengths < max_new_tokens)
         if not bool(torch.any(to_expand).item()):
@@ -169,6 +171,7 @@ def generate_daedal_batch(
 
     max_stage2_steps = max_new_tokens + 32
     stage2_step = 0
+    stage2_nfe = 0
     while bool((current_pos < prompt_len + gen_lengths).any().item()) and stage2_step < max_stage2_steps:
         stage2_step += 1
         total_lengths = prompt_len + gen_lengths
@@ -181,6 +184,7 @@ def generate_daedal_batch(
         attn_cur = _build_attn_mask(total_lengths, x.shape[1])
         logits = _forward_daedal_logits(model, x, attn_cur, arch=arch)
         nfe += 1
+        stage2_nfe += 1
 
         if temperature > 0.0:
             u = torch.rand_like(logits, dtype=torch.float32)
@@ -383,4 +387,7 @@ def generate_daedal_batch(
         "unmask_steps": unmask_steps,
         "unmask_probs": unmask_probs,
         "nfe": nfe,
+        "stage1_nfe": int(stage1_nfe),
+        "stage2_nfe": int(stage2_nfe),
+        "final_gen_lengths": [int(v) for v in gen_lengths.tolist()],
     }

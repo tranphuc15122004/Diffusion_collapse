@@ -7,7 +7,22 @@ from typing import Any
 import torch
 import torch.nn.functional as F
 
-from src.llada_sampler import _sample_block_predictions, select_nonstop_positions
+from src.llada_sampler import (
+    CandidateAcceptanceTracker,
+    sample_candidates_and_rank_stats,
+    select_nonstop_positions,
+)
+from src.rac_sampler import (
+    DEFAULT_PRIOR_MODE,
+    Stage2StepTelemetryAccumulator,
+    compute_boundary_pos,
+    compute_stop_content_signals,
+    select_stage2_positions,
+)
+from src.ws5_samplers import (
+    compute_sas_commit_eligibility,
+    select_decoupled_positions,
+)
 
 BLOCK_ARCHS = ("sdar", "llada2")
 
@@ -28,10 +43,36 @@ def generate_block_order_batch(
     seed: int,
     mask_token_id: int,
     stop_token_ids: tuple[int, ...],
+    alg: str = "maskgit_plus",
+    rank_temperature: float | None = None,
+    rank_apply_top_p: bool = True,
+    preserve_stop_commitments: bool = True,
+    log_candidate_acceptance: bool = False,
+    sas_commit: bool = False,
+    sas_early_frac: float = 0.85,
+    sas_min_content_tokens: int = 1,
+    sn_coe_mode: str = "none",
+    sn_coe_target_disp: float = 0.35,
+    sn_coe_z_temp: float = 0.40,
+    tlc_tpos: float = 1.0,
+    rac_enable: bool = False,
+    rac_prior: str = DEFAULT_PRIOR_MODE,
+    rac_alpha: float = 3.0,
+    rac_gamma: float = 6.0,
+    rac_eta_h: float = 0.0,
+    rac_risk_mode: str = "all",
+    rac_u_mode: str = "visible",
+    rac_interaction_mode: str | None = None,
+    rac_kl_cap: float = 0.0,
+    rac_early_window_frac: float | None = None,
+    hazard_eta_max: float = 0.0,
+    hazard_kl_budget: float = 0.02,
 ) -> dict[str, Any]:
     """Decode aligned blocks with the same number of forwards in both arms."""
     if arch not in BLOCK_ARCHS or block_length <= 0 or max_new_tokens % block_length:
         raise ValueError("Block order decoding requires supported architecture and whole output blocks")
+    if alg not in ("maskgit_plus", "strict_tpp", "tpp", "tlc"):
+        raise ValueError(f"Unsupported block order alg='{alg}'. Expected maskgit_plus, strict_tpp, tpp, or tlc")
     n_blocks = max_new_tokens // block_length
     if not n_blocks or steps % n_blocks or not 0 < steps // n_blocks <= block_length:
         raise ValueError("Denoising steps must divide evenly into the generated blocks")
@@ -59,8 +100,18 @@ def generate_block_order_batch(
     unmask_probs = torch.zeros_like(unmask_steps, dtype=torch.float32)
     mask_entropy = []
     stop_ids = x.new_tensor(stop_token_ids)
+    acceptance_tracker = CandidateAcceptanceTracker(stop_token_ids, total_steps=steps) if log_candidate_acceptance else None
+    stage2_telemetry = (
+        Stage2StepTelemetryAccumulator(total_steps=steps)
+        if (rac_enable or alg == "tlc" or float(hazard_eta_max) > 0.0 or log_candidate_acceptance)
+        else None
+    )
     per_step, extra = divmod(block_length, steps_per_block)
     nfe = 0
+    sas_fallback_steps = 0
+    sas_total_steps = 0
+    sas_fallback_slots = 0
+    sas_total_slots = 0
     for offset in range(0, max_new_tokens, block_length):
         start = prompt_len + offset
         end = start + block_length
@@ -72,17 +123,220 @@ def generate_block_order_batch(
             nfe += 1
             logits = out.logits[:, start:end].float()
             logits[..., mask_token_id] = -torch.inf
-            tokens, raw_prob, scores, _, _, _, entropy = _sample_block_predictions(logits, temperature, top_p)
+            st = sample_candidates_and_rank_stats(
+                logits,
+                temperature=temperature,
+                top_p=top_p,
+                rank_temperature=rank_temperature,
+                rank_apply_top_p=rank_apply_top_p,
+            )
+            tokens = st["x0"]
+            raw_prob = st["chosen_raw_probs"]
+            chosen_sample = st["chosen_sample_probs"]
+            raw_probs_full = st["raw_probs"]
+            sample_probs_full = st["sample_probs"]
+            scores = st["max_prob"] if alg in ("strict_tpp", "tpp", "tlc") else st["chosen_rank_probs"]
+            entropy = st["tok_entropy_bits"]
             mask_entropy.append(((entropy * masked).sum(1) / masked.sum(1).clamp_min(1)).cpu())
             k = per_step + int(step < extra)
-            if alg_temp > 0:
+            det_selected = scores.masked_fill(~masked, -torch.inf).topk(k, dim=-1).indices
+            if rac_enable or alg == "tlc":
+                sel_rows = []
+                for i in range(bsz):
+                    b_global = compute_boundary_pos(
+                        x[i, prompt_len:end],
+                        x[i, prompt_len:end] == mask_token_id,
+                        stop_token_ids,
+                    )
+                    b_local = max(0, min(block_length, b_global - offset))
+                    s2 = select_stage2_positions(
+                        max_prob_row=scores[i],
+                        sample_probs_row=sample_probs_full[i],
+                        gen_tokens_row=block[i],
+                        gen_mask_row=masked[i],
+                        stop_token_ids=stop_token_ids,
+                        k_tok=k,
+                        step_idx=nfe - 1,
+                        total_steps=steps,
+                        alg=alg,
+                        tlc_tpos=tlc_tpos,
+                        rac_enable=rac_enable,
+                        rac_prior=rac_prior,
+                        rac_alpha=rac_alpha,
+                        rac_gamma=rac_gamma,
+                        rac_eta_h=rac_eta_h,
+                        rac_risk_mode=rac_risk_mode,
+                        rac_u_mode=rac_u_mode,
+                        rac_interaction_mode=rac_interaction_mode,
+                        rac_kl_cap=rac_kl_cap,
+                        rac_early_window_frac=rac_early_window_frac,
+                        boundary_pos_override=b_local,
+                        hazard_eta_max=hazard_eta_max,
+                        hazard_kl_budget=hazard_kl_budget,
+                        generator=position_rng,
+                    )
+                    sel_i = s2["selected_idx"]
+                    if s2["tilde_probs_sel"] is not None:
+                        new_tok = (
+                            torch.multinomial(s2["tilde_probs_sel"], num_samples=1).squeeze(-1)
+                            if temperature > 0.0
+                            else torch.argmax(s2["tilde_probs_sel"], dim=-1)
+                        )
+                        tokens[i, sel_i] = new_tok
+                        chosen_sample[i, sel_i] = s2["tilde_probs_sel"].gather(-1, new_tok.unsqueeze(-1)).squeeze(-1)
+                        raw_prob[i, sel_i] = raw_probs_full[i, sel_i].gather(-1, new_tok.unsqueeze(-1)).squeeze(-1)
+                    sel_rows.append(sel_i)
+                    if acceptance_tracker is not None:
+                        acceptance_tracker.update(
+                            step_idx=nfe - 1,
+                            mask_row=masked[i],
+                            sample_probs_chosen_row=chosen_sample[i],
+                            x0_row=tokens[i],
+                            selected_idx=sel_i,
+                            det_idx=det_selected[i],
+                        )
+                    if stage2_telemetry is not None:
+                        stage2_telemetry.record(
+                            step_idx=nfe - 1,
+                            rac_res=s2["rac_res"],
+                            selected_idx=sel_i,
+                            x0_row=tokens[i],
+                            gen_tokens_row=block[i],
+                            gen_mask_row=masked[i],
+                            stop_token_ids=stop_token_ids,
+                            boundary_pos=b_local,
+                            sample_c_row=s2["sample_c"],
+                            hazard_info=s2["hazard_res"],
+                            wall_ms=s2["wall_ms"],
+                        )
+                selected = torch.stack(sel_rows)
+            elif alg_temp > 0 and preserve_stop_commitments and alg != "strict_tpp":
                 stops = torch.isin(tokens, stop_ids)
                 selected = torch.stack([
                     select_nonstop_positions(scores[i], masked[i], stops[i], k, alg_temp, position_rng)[0]
                     for i in range(bsz)
                 ])
+                if acceptance_tracker is not None:
+                    for i in range(bsz):
+                        acceptance_tracker.update(
+                            step_idx=nfe - 1,
+                            mask_row=masked[i],
+                            sample_probs_chosen_row=chosen_sample[i],
+                            x0_row=tokens[i],
+                            selected_idx=selected[i],
+                            det_idx=det_selected[i],
+                            eligible_row=masked[i] & ~stops[i],
+                        )
+            elif sas_commit or sn_coe_mode != "none":
+                committed_nonstop_blk = (~masked) & ~torch.isin(block, stop_ids) if sas_commit else None
+                prior_nonstop = (
+                    (~torch.isin(x[:, prompt_len:start], stop_ids) & (x[:, prompt_len:start] != mask_token_id)).sum(dim=1)
+                    if (sas_commit and offset > 0)
+                    else None
+                )
+                sel_rows = []
+                for i in range(bsz):
+                    if sas_commit and committed_nonstop_blk is not None:
+                        prior_c = int(prior_nonstop[i].item()) if prior_nonstop is not None else 0
+                        elig_i, _ = compute_sas_commit_eligibility(
+                            masked[i],
+                            tokens[i],
+                            committed_nonstop_blk[i],
+                            stop_token_ids,
+                            step_idx=step,
+                            total_steps=steps_per_block,
+                            sas_early_frac=sas_early_frac,
+                            sas_min_content_tokens=sas_min_content_tokens,
+                            prior_nonstop_count=prior_c,
+                        )
+                    else:
+                        elig_i = masked[i]
+                    k_eff = min(k, int(masked[i].sum().item()))
+                    sel_i, _, fb_slots = select_decoupled_positions(
+                        scores[i],
+                        masked[i],
+                        k_eff,
+                        eligible_row=elig_i,
+                        sn_coe_mode=sn_coe_mode,
+                        sn_coe_target_disp=sn_coe_target_disp,
+                        sn_coe_z_temp=sn_coe_z_temp,
+                        alg_temp=alg_temp,
+                        generator=position_rng,
+                    )
+                    sel_rows.append(sel_i)
+                    if sas_commit and k_eff > 0:
+                        sas_total_steps += 1
+                        sas_total_slots += k_eff
+                        if fb_slots > 0:
+                            sas_fallback_steps += 1
+                            sas_fallback_slots += fb_slots
+                    if acceptance_tracker is not None:
+                        acceptance_tracker.update(
+                            step_idx=nfe - 1,
+                            mask_row=masked[i],
+                            sample_probs_chosen_row=chosen_sample[i],
+                            x0_row=tokens[i],
+                            selected_idx=sel_i,
+                            det_idx=det_selected[i],
+                            eligible_row=elig_i,
+                        )
+                selected = torch.stack(sel_rows)
+            elif alg_temp > 0:
+                sel_rows = []
+                for i in range(bsz):
+                    n_m = int(masked[i].sum().item())
+                    if k >= n_m:
+                        sel_i = torch.where(masked[i])[0]
+                    else:
+                        m_vals = scores[i][masked[i]].float()
+                        m_idx = torch.where(masked[i])[0]
+                        probs_pos = F.softmax(m_vals / alg_temp, dim=-1).clamp_min(1e-12)
+                        probs_pos = probs_pos / probs_pos.sum()
+                        picked = torch.multinomial(probs_pos, num_samples=k, replacement=False, generator=position_rng)
+                        sel_i = m_idx[picked]
+                    sel_rows.append(sel_i)
+                    if acceptance_tracker is not None:
+                        acceptance_tracker.update(
+                            step_idx=nfe - 1,
+                            mask_row=masked[i],
+                            sample_probs_chosen_row=chosen_sample[i],
+                            x0_row=tokens[i],
+                            selected_idx=sel_i,
+                            det_idx=det_selected[i],
+                        )
+                selected = torch.stack(sel_rows)
             else:
-                selected = scores.masked_fill(~masked, -torch.inf).topk(k, dim=-1).indices
+                selected = det_selected
+                if acceptance_tracker is not None:
+                    for i in range(bsz):
+                        acceptance_tracker.update(
+                            step_idx=nfe - 1,
+                            mask_row=masked[i],
+                            sample_probs_chosen_row=chosen_sample[i],
+                            x0_row=tokens[i],
+                            selected_idx=selected[i],
+                            det_idx=det_selected[i],
+                        )
+            if stage2_telemetry is not None and not (rac_enable or alg == "tlc"):
+                for i in range(bsz):
+                    b_global = compute_boundary_pos(
+                        x[i, prompt_len:end],
+                        x[i, prompt_len:end] == mask_token_id,
+                        stop_token_ids,
+                    )
+                    b_local = max(0, min(block_length, b_global - offset))
+                    sig_i = compute_stop_content_signals(sample_probs_full[i], stop_token_ids, return_content_probs=False)
+                    stage2_telemetry.record(
+                        step_idx=nfe - 1,
+                        rac_res=None,
+                        selected_idx=selected[i],
+                        x0_row=tokens[i],
+                        gen_tokens_row=block[i],
+                        gen_mask_row=masked[i],
+                        stop_token_ids=stop_token_ids,
+                        boundary_pos=b_local,
+                        sample_c_row=sig_i["c"],
+                    )
             block.scatter_(1, selected, tokens.gather(1, selected))
             positions = selected + offset
             unmask_steps.scatter_(1, positions, nfe)
@@ -92,7 +346,7 @@ def generate_block_order_batch(
     stop_mask = torch.isin(gen_ids, stop_ids.cpu())
     lengths = torch.where(stop_mask.any(1), stop_mask.long().argmax(1), max_new_tokens)
     texts = [tokenizer.decode(row[:n].tolist(), skip_special_tokens=True) for row, n in zip(gen_ids, lengths)]
-    return {
+    out_dict = {
         "texts": texts,
         "gen_ids": gen_ids,
         "unmask_steps": unmask_steps.cpu(),
@@ -100,3 +354,15 @@ def generate_block_order_batch(
         "step_mask_entropy": torch.stack(mask_entropy, dim=1),
         "nfe": nfe,
     }
+    if acceptance_tracker is not None:
+        out_dict["candidate_acceptance_summary"] = acceptance_tracker.summary()
+    if stage2_telemetry is not None:
+        out_dict["stage2_telemetry"] = stage2_telemetry.summary()
+    if sas_commit:
+        out_dict["sas_stats"] = {
+            "sas_fallback_steps": int(sas_fallback_steps),
+            "sas_total_steps": int(sas_total_steps),
+            "sas_fallback_slots": int(sas_fallback_slots),
+            "sas_total_slots": int(sas_total_slots),
+        }
+    return out_dict

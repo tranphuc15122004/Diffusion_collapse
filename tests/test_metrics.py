@@ -31,7 +31,12 @@ from src.metrics.knowledge import (
     compute_popqa_metrics,
     compute_thr,
 )
-from src.metrics.stats import bootstrap_ci, paired_permutation_test
+from src.metrics.stats import (
+    bootstrap_ci,
+    paired_interaction_contrast,
+    paired_non_inferiority_ci,
+    paired_permutation_test,
+)
 from src.metrics.trajectory import (
     compute_eblr,
     compute_unmask_order_metrics,
@@ -205,4 +210,32 @@ def test_pairwise_cross_and_claim_clustering():
     assert classify_open_query("Write me a 200-word cover letter.") == "creative_writing"
     assert classify_open_query("Suggest 5 ideas for a startup.") == "brainstorming_ideation"
     assert classify_open_query("Explain why the sky is blue.") == "explanation_analysis"
+
+
+def test_paired_non_inferiority_and_interaction_contrast():
+    base = [0.60] * 20
+    # Candidate equal to base -> point & CI non-inferior at margin -0.03
+    ni_pass = paired_non_inferiority_ci(base, base, margin=-0.03, n_boot=500, seed=42)
+    assert ni_pass["non_inferior_ci"] is True
+    assert ni_pass["non_inferior_point"] is True
+    assert ni_pass["diff_mean"] == pytest.approx(0.0)
+
+    # Candidate drops by -0.10 -> fails NI
+    bad = [0.50] * 20
+    ni_fail = paired_non_inferiority_ci(base, bad, margin=-0.03, n_boot=500, seed=42)
+    assert ni_fail["non_inferior_ci"] is False
+    assert ni_fail["non_inferior_point"] is False
+
+    # Super-additive 2x2 factorial interaction: (r11 - r10) - (r01 - r00) = 0.20 - 0.05 = +0.15
+    ic = paired_interaction_contrast(
+        r00=[0.10] * 12,
+        r01=[0.15] * 12,
+        r10=[0.15] * 12,
+        r11=[0.35] * 12,
+        n_boot=500,
+        n_perm=1000,
+        seed=42,
+    )
+    assert ic["interaction_mean"] == pytest.approx(0.15)
+    assert ic["p_value"] < 0.01
 

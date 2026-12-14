@@ -100,6 +100,162 @@ def apply_pos0_stop_veto(
     return out
 
 
+def compute_sas_commit_eligibility(
+    mask_row: torch.Tensor,
+    x0_row: torch.Tensor,
+    committed_nonstop_row: torch.Tensor,
+    stop_token_ids: Sequence[int],
+    *,
+    step_idx: int,
+    total_steps: int,
+    sas_early_frac: float = 0.85,
+    sas_min_content_tokens: int = 1,
+    prior_nonstop_count: int = 0,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Identify eligible masked slots by gating premature floating stop commitments.
+
+    A masked stop candidate at position `i` is marked premature (ineligible) during early
+    denoising (`step_idx / total_steps < sas_early_frac`) when either any preceding position
+    `< i` in the active region is still masked or fewer than `sas_min_content_tokens`
+    non-stop content tokens have already been committed strictly before `i`.
+    """
+    mask_b = mask_row.bool()
+    premature_zero = torch.zeros_like(mask_b, dtype=torch.bool)
+    step_frac = float(step_idx) / float(max(1, int(total_steps)))
+    if not stop_token_ids or step_frac >= float(sas_early_frac):
+        return mask_b, premature_zero
+
+    stop_tensor = x0_row.new_tensor([int(s) for s in stop_token_ids])
+    is_stop_cand = torch.isin(x0_row, stop_tensor)
+    if not bool(torch.any(mask_b & is_stop_cand)):
+        return mask_b, premature_zero
+
+    mask_int = mask_b.to(torch.int64)
+    has_masked_left = (torch.cumsum(mask_int, dim=0) - mask_int) > 0
+
+    nonstop_int = committed_nonstop_row.bool().to(torch.int64)
+    content_left = int(prior_nonstop_count) + (torch.cumsum(nonstop_int, dim=0) - nonstop_int)
+
+    premature_stop = mask_b & is_stop_cand & (has_masked_left | (content_left < int(sas_min_content_tokens)))
+    eligible = mask_b & ~premature_stop
+    return eligible, premature_stop
+
+
+def calibrate_sn_coe_probs(
+    elig_scores: torch.Tensor,
+    k_select: int,
+    *,
+    sn_coe_mode: str = "target_disp",
+    sn_coe_target_disp: float = 0.35,
+    sn_coe_z_temp: float = 0.40,
+) -> tuple[torch.Tensor, float]:
+    """Standardize eligible scores and return Plackett-Luce sampling probs + normalized entropy."""
+    n_elig = int(elig_scores.numel())
+    if n_elig <= 1:
+        return torch.ones((n_elig,), device=elig_scores.device, dtype=torch.float32), 0.0
+
+    scores_f = elig_scores.float()
+    mu = scores_f.mean()
+    sigma = scores_f.std(unbiased=False)
+    if float(sigma.item()) <= 1e-6:
+        probs = torch.full((n_elig,), 1.0 / float(n_elig), device=elig_scores.device, dtype=torch.float32)
+        return probs, 1.0
+
+    z = (scores_f - mu) / sigma.clamp_min(1e-6)
+    if sn_coe_mode == "zscore":
+        tau = max(1e-4, float(sn_coe_z_temp))
+        probs = torch.softmax(z / tau, dim=-1).clamp_min(1e-12)
+        probs = probs / probs.sum()
+    elif sn_coe_mode == "target_disp":
+        k_eff = min(int(k_select), n_elig)
+        det_idx = torch.topk(z, k=k_eff).indices
+        uniform_mass = float(k_eff) / float(n_elig)
+        target_mass = max(uniform_mass + 1e-4, min(0.995, 1.0 - float(sn_coe_target_disp)))
+        lo, hi = 1e-3, 50.0
+        for _ in range(20):
+            mid = math.sqrt(lo * hi)
+            p_mid = torch.softmax(z / mid, dim=-1)
+            mass = float(p_mid[det_idx].sum().item())
+            if mass > target_mass:
+                lo = mid
+            else:
+                hi = mid
+        tau = math.sqrt(lo * hi)
+        probs = torch.softmax(z / tau, dim=-1).clamp_min(1e-12)
+        probs = probs / probs.sum()
+    else:
+        raise ValueError(f"Unknown sn_coe_mode='{sn_coe_mode}'. Expected 'none', 'target_disp', or 'zscore'.")
+
+    ent = -float(torch.special.xlogy(probs, probs).sum().item())
+    norm_ent = float(max(0.0, min(1.0, ent / math.log(n_elig))))
+    return probs, norm_ent
+
+
+def select_decoupled_positions(
+    scores_row: torch.Tensor,
+    mask_row: torch.Tensor,
+    k_tok: int,
+    *,
+    eligible_row: torch.Tensor | None = None,
+    sn_coe_mode: str = "none",
+    sn_coe_target_disp: float = 0.35,
+    sn_coe_z_temp: float = 0.40,
+    alg_temp: float = 0.0,
+    generator: torch.Generator | None = None,
+) -> tuple[torch.Tensor, float, int]:
+    """Select exact `k_tok` masked slots under SAS gating + optional SN-COE / Plackett-Luce.
+
+    Guarantees |S_t| == k_tok without hidden resampling: if eligible < k_tok, fills
+    the deficit deterministically from rightmost gated slots and reports `fallback_slots`.
+    """
+    if k_tok <= 0:
+        return torch.empty((0,), dtype=torch.long, device=mask_row.device), 0.0, 0
+
+    mask_b = mask_row.bool()
+    elig = mask_b if eligible_row is None else (mask_b & eligible_row.bool())
+    elig_idx = torch.where(elig)[0]
+    n_elig = int(elig_idx.numel())
+
+    if n_elig >= k_tok:
+        if k_tok >= n_elig:
+            return elig_idx, 0.0, 0
+        elig_scores = scores_row[elig_idx].float()
+        if sn_coe_mode != "none":
+            probs, norm_ent = calibrate_sn_coe_probs(
+                elig_scores,
+                k_tok,
+                sn_coe_mode=sn_coe_mode,
+                sn_coe_target_disp=sn_coe_target_disp,
+                sn_coe_z_temp=sn_coe_z_temp,
+            )
+            picked = (
+                torch.multinomial(probs, num_samples=k_tok, replacement=False, generator=generator)
+                if generator is not None
+                else torch.multinomial(probs, num_samples=k_tok, replacement=False)
+            )
+            return elig_idx[picked], norm_ent, 0
+        if alg_temp > 0.0:
+            probs = torch.softmax(elig_scores / float(alg_temp), dim=-1).clamp_min(1e-12)
+            probs = probs / probs.sum()
+            picked = (
+                torch.multinomial(probs, num_samples=k_tok, replacement=False, generator=generator)
+                if generator is not None
+                else torch.multinomial(probs, num_samples=k_tok, replacement=False)
+            )
+            ent = -float(torch.special.xlogy(probs, probs).sum().item())
+            norm_ent = float(max(0.0, min(1.0, ent / math.log(n_elig))))
+            return elig_idx[picked], norm_ent, 0
+        top_local = torch.topk(elig_scores, k=k_tok).indices
+        return elig_idx[top_local], 0.0, 0
+
+    # Budget-preserving fallback: rightmost gated masked slots fill missing budget cleanly
+    fallback_slots = k_tok - n_elig
+    gated_idx = torch.where(mask_b & ~elig)[0]
+    fill_idx = gated_idx[-fallback_slots:]
+    selected = torch.cat((elig_idx, fill_idx)) if n_elig > 0 else fill_idx
+    return selected, 0.0, fallback_slots
+
+
 def get_ass_transfer_counts(max_new_tokens: int) -> list[int]:
     """Build Ascending Step-Size (ASS) power-of-2 token budget covering all `max_new_tokens`."""
     if max_new_tokens < 1:

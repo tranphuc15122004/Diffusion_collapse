@@ -24,7 +24,12 @@ sys.path.insert(0, str(ROOT))
 
 from src.data_utils import load_frozen_dataset
 from src.metrics.knowledge import match_coverageqa_group
-from src.metrics.stats import bootstrap_ci, holm_bonferroni, paired_permutation_test
+from src.metrics.stats import (
+    bootstrap_ci,
+    exact_hypergeometric_expected_groups,
+    holm_bonferroni,
+    paired_permutation_test,
+)
 
 
 def extract_covqa_matched_groups_per_question(
@@ -70,10 +75,10 @@ def compute_rarefied_distinct_groups(
     n_mc: int = 1000,
     seed: int = 42,
 ) -> dict[str, Any]:
-    """Corpus-level equal-hit rarefaction: subsample exactly `target_hits` valid draws (without replacement).
+    """Corpus-level equal-hit rarefaction: exact hypergeometric expected groups at `target_hits` valid draws.
 
     Each valid hit carries its `(qid, group_idx)` identity so distinct `(qid, group_idx)` pairs
-    equals total distinct answer groups across the 20 questions at identical valid-hit yield!
+    equals total distinct answer groups across questions at identical valid-hit yield!
     """
     pool: list[tuple[str, int]] = []
     for qid in sorted(q_data):
@@ -81,8 +86,16 @@ def compute_rarefied_distinct_groups(
             pool.append((qid, g))
     n_avail = len(pool)
     if n_avail == 0 or target_hits <= 0:
-        return {"n_avail_hits": n_avail, "target_hits": target_hits, "mean_groups": float("nan"), "ci_low": float("nan"), "ci_high": float("nan")}
+        return {
+            "n_avail_hits": n_avail,
+            "target_hits": target_hits,
+            "mean_groups": float("nan"),
+            "ci_low": float("nan"),
+            "ci_high": float("nan"),
+            "method": "exact_hypergeometric",
+        }
     eff_target = min(target_hits, n_avail)
+    exact_mean = exact_hypergeometric_expected_groups(pool, eff_target)
     rng = np.random.default_rng(seed)
     counts = np.empty(n_mc, dtype=np.float64)
     for i in range(n_mc):
@@ -91,9 +104,10 @@ def compute_rarefied_distinct_groups(
     return {
         "n_avail_hits": n_avail,
         "target_hits": int(eff_target),
-        "mean_groups": round(float(np.mean(counts)), 2),
+        "mean_groups": round(float(exact_mean), 4),
         "ci_low": round(float(np.percentile(counts, 2.5)), 2),
         "ci_high": round(float(np.percentile(counts, 97.5)), 2),
+        "method": "exact_hypergeometric",
     }
 
 
@@ -103,39 +117,58 @@ def compute_prompt_matched_rarefaction_pair(
     n_mc: int = 500,
     seed: int = 42,
 ) -> dict[str, Any]:
-    """Prompt-matched equal-hit rarefaction: for each question q, subsample both A and B to
-    m_q = min(hits_A(q), hits_B(q)) valid hits and compute paired prompt-level difference CI."""
+    """Prompt-matched equal-hit rarefaction using exact hypergeometric expectation per prompt.
+
+    For each question q, sets m_q = min(hits_A(q), hits_B(q)) and computes exact
+    E[U_q(m_q)] = sum_g (1 - C(h_q - h_{qg}, m_q) / C(h_q, m_q)) for both arms,
+    removing Monte Carlo rarefaction noise completely.
+    """
+    del n_mc, seed  # exact analytic calculation requires no MC subsampling noise
     common_q = sorted(set(q_data_a) & set(q_data_b))
-    rng = np.random.default_rng(seed)
     a_means: list[float] = []
     b_means: list[float] = []
     matched_q_count = 0
+    informative_q_count = 0
+    mq_values: list[int] = []
     total_m = 0
 
     for qid in common_q:
         ha = q_data_a[qid]["valid_hits"]
         hb = q_data_b[qid]["valid_hits"]
         m_q = min(len(ha), len(hb))
+        mq_values.append(int(m_q))
         if m_q == 0:
             a_means.append(0.0)
             b_means.append(0.0)
             continue
         matched_q_count += 1
+        if m_q >= 2:
+            informative_q_count += 1
         total_m += m_q
-        ca = np.mean([len({ha[int(j)] for j in rng.choice(len(ha), size=m_q, replace=False)}) for _ in range(n_mc)])
-        cb = np.mean([len({hb[int(j)] for j in rng.choice(len(hb), size=m_q, replace=False)}) for _ in range(n_mc)])
-        a_means.append(float(ca))
-        b_means.append(float(cb))
+        a_means.append(exact_hypergeometric_expected_groups(ha, m_q))
+        b_means.append(exact_hypergeometric_expected_groups(hb, m_q))
 
     diffs = [a - b for a, b in zip(a_means, b_means)]
+    nz_mq = [v for v in mq_values if v > 0]
     return {
+        "method": "exact_hypergeometric",
         "n_questions": len(common_q),
+        "n_common": matched_q_count,
         "n_nonzero_hit_questions": matched_q_count,
+        "n_informative": informative_q_count,
+        "m_q_distribution": {
+            "min": int(min(nz_mq)) if nz_mq else 0,
+            "median": float(np.median(nz_mq)) if nz_mq else 0.0,
+            "max": int(max(nz_mq)) if nz_mq else 0,
+            "ge_1": matched_q_count,
+            "ge_2": informative_q_count,
+            "ge_4": int(sum(1 for v in nz_mq if v >= 4)),
+        },
         "total_matched_hits": int(total_m),
-        "sum_expected_groups_a": round(float(sum(a_means)), 2),
-        "sum_expected_groups_b": round(float(sum(b_means)), 2),
+        "sum_expected_groups_a": round(float(sum(a_means)), 4),
+        "sum_expected_groups_b": round(float(sum(b_means)), 4),
         "mean_prompt_diff_a_minus_b": bootstrap_ci(diffs, n_boot=5000, seed=42),
-        "p_val_sign_flip": float(paired_permutation_test(a_means, b_means, n_perm=5000, seed=42)["p_value"]),
+        "p_val_sign_flip": float(paired_permutation_test(a_means, b_means, n_perm=10000, seed=42)["p_value"]),
     }
 
 

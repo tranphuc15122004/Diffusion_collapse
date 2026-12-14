@@ -53,20 +53,20 @@ from src.model_loader import (
 def select_items(datasets: list[str], split: str) -> list[dict]:
     items: list[dict] = []
     if split == "smoke10":
-        cov = load_frozen_dataset("coverageqa", pilot_only=True)[:4]
-        pop = load_frozen_dataset("popqa_stratified", pilot_only=True)
+        cov = load_frozen_dataset("coverageqa", pilot_only=True, allow_test_unseen=False)[:4]
+        pop = load_frozen_dataset("popqa_stratified", pilot_only=True, allow_test_unseen=False)
         pop_head = [r for r in pop if r["stratum"] == "head"][:2]
         pop_tail = [r for r in pop if r["stratum"] == "tail"][:2]
-        inf = load_frozen_dataset("infinity_chat100", pilot_only=True)[:2]
+        inf = load_frozen_dataset("infinity_chat100", pilot_only=True, allow_test_unseen=False)[:2]
         pool = {"coverageqa": cov, "popqa_stratified": pop_head + pop_tail, "infinity_chat100": inf}
         for ds in datasets:
             items.extend(pool[ds])
         return items
 
     if split == "fm4_30":
-        cov = load_frozen_dataset("coverageqa", pilot_only=True)[:10]
-        pop_tail = [r for r in load_frozen_dataset("popqa_stratified", pilot_only=True) if r["stratum"] == "tail"][:10]
-        inf = load_frozen_dataset("infinity_chat100", pilot_only=True)[:10]
+        cov = load_frozen_dataset("coverageqa", pilot_only=True, allow_test_unseen=False)[:10]
+        pop_tail = [r for r in load_frozen_dataset("popqa_stratified", pilot_only=True, allow_test_unseen=False) if r["stratum"] == "tail"][:10]
+        inf = load_frozen_dataset("infinity_chat100", pilot_only=True, allow_test_unseen=False)[:10]
         pool = {"coverageqa": cov, "popqa_stratified": pop_tail, "infinity_chat100": inf}
         for ds in datasets:
             items.extend(pool[ds])
@@ -75,23 +75,216 @@ def select_items(datasets: list[str], split: str) -> list[dict]:
     if split in ("val_unseen", "test_unseen"):
         manifest = json.loads((ROOT / "configs" / "split_manifest.json").read_text(encoding="utf-8"))
         splits = manifest["splits"]
+        allow_test = split == "test_unseen"
         for ds in datasets:
             if ds in splits:
                 keep = set(splits[ds][split])
-                items.extend(r for r in load_frozen_dataset(ds, pilot_only=False) if r["id"] in keep)
+                items.extend(
+                    load_frozen_dataset(
+                        ds,
+                        pilot_only=False,
+                        allowed_ids=keep,
+                        allow_test_unseen=allow_test,
+                    )
+                )
         return items
 
-    if split == "short_suite":
-        short_path = ROOT / "data" / "short_answer_suite.jsonl"
+    if split in ("short_suite", "short_test"):
+        fname = "short_answer_suite.jsonl" if split == "short_suite" else "short_test_30.jsonl"
+        short_path = ROOT / "data" / fname
         for line in short_path.read_text(encoding="utf-8").splitlines():
             if line.strip():
                 items.append(json.loads(line))
         return items
 
     pilot_only = split == "pilot"
+    allow_test = split == "full"
     for ds in datasets:
-        items.extend(load_frozen_dataset(ds, pilot_only=pilot_only))
+        items.extend(load_frozen_dataset(ds, pilot_only=pilot_only, allow_test_unseen=allow_test))
     return items
+
+
+def compute_run_config_hash(payload: dict[str, Any]) -> str:
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:16]
+
+
+def _merge_acceptance_summaries(summaries: list[dict[str, Any]]) -> dict[str, Any]:
+    acc_buckets: dict[tuple[int, int, bool, bool], list[int]] = {}
+    disp_tot = 0.0
+    disp_cont = 0.0
+    disp_stop = 0.0
+    disp_cnt = 0
+    cond_sum = 0.0
+    cond_cnt = 0
+    sel_stop_sum = 0.0
+    det_stop_sum = 0.0
+    phase_acc: dict[str, dict[str, float]] = {
+        ph: {
+            "dt_total_sum": 0.0,
+            "dt_content_sum": 0.0,
+            "dt_stop_sum": 0.0,
+            "sel_stop_share_sum": 0.0,
+            "det_stop_share_sum": 0.0,
+            "count": 0.0,
+        }
+        for ph in ("early", "mid", "late")
+    }
+    for acc_s in summaries:
+        d_cnt = int(acc_s.get("n_displacement_steps", 0))
+        if d_cnt > 0:
+            disp_tot += float(acc_s.get("local_displacement_dt", 0.0)) * d_cnt
+            disp_cont += float(acc_s.get("local_displacement_dt_content", 0.0)) * d_cnt
+            disp_stop += float(acc_s.get("local_displacement_dt_stop", 0.0)) * d_cnt
+            sel_stop_sum += float(acc_s.get("sel_stop_budget_share", 0.0)) * d_cnt
+            det_stop_sum += float(acc_s.get("det_stop_budget_share", 0.0)) * d_cnt
+            disp_cnt += d_cnt
+        c_cnt = int(acc_s.get("n_content_cond_steps", 0))
+        if c_cnt > 0:
+            cond_sum += float(acc_s.get("content_cond_displacement_dt", 0.0)) * c_cnt
+            cond_cnt += c_cnt
+        for ph, ps in acc_s.get("by_phase", {}).items():
+            if ph not in phase_acc:
+                continue
+            pc = int(ps.get("n_steps", 0))
+            if pc > 0:
+                phase_acc[ph]["dt_total_sum"] += float(ps.get("dt_total", 0.0)) * pc
+                phase_acc[ph]["dt_content_sum"] += float(ps.get("dt_content", 0.0)) * pc
+                phase_acc[ph]["dt_stop_sum"] += float(ps.get("dt_stop", 0.0)) * pc
+                phase_acc[ph]["sel_stop_share_sum"] += float(ps.get("sel_stop_budget_share", 0.0)) * pc
+                phase_acc[ph]["det_stop_share_sum"] += float(ps.get("det_stop_budget_share", 0.0)) * pc
+                phase_acc[ph]["count"] += pc
+        for b in acc_s.get("bins", []):
+            bkey = (int(b["step"]), int(b["prob_bin"]), bool(b["is_stop"]), bool(b["is_eligible"]))
+            cur = acc_buckets.setdefault(bkey, [0, 0, 0])
+            cur[0] += int(b["n_sampled"])
+            cur[1] += int(b["n_selected"])
+            cur[2] += int(b["n_selected_by_det"])
+
+    by_phase: dict[str, dict[str, Any]] = {}
+    for ph, ps in phase_acc.items():
+        cnt = int(ps["count"])
+        by_phase[ph] = {
+            "n_steps": cnt,
+            "dt_total": float(ps["dt_total_sum"] / cnt) if cnt > 0 else 0.0,
+            "dt_content": float(ps["dt_content_sum"] / cnt) if cnt > 0 else 0.0,
+            "dt_stop": float(ps["dt_stop_sum"] / cnt) if cnt > 0 else 0.0,
+            "sel_stop_budget_share": float(ps["sel_stop_share_sum"] / cnt) if cnt > 0 else 0.0,
+            "det_stop_budget_share": float(ps["det_stop_share_sum"] / cnt) if cnt > 0 else 0.0,
+        }
+    return {
+        "local_displacement_dt": float(disp_tot / disp_cnt) if disp_cnt > 0 else 0.0,
+        "local_displacement_dt_content": float(disp_cont / disp_cnt) if disp_cnt > 0 else 0.0,
+        "local_displacement_dt_stop": float(disp_stop / disp_cnt) if disp_cnt > 0 else 0.0,
+        "content_cond_displacement_dt": float(cond_sum / cond_cnt) if cond_cnt > 0 else 0.0,
+        "n_content_cond_steps": int(cond_cnt),
+        "sel_stop_budget_share": float(sel_stop_sum / disp_cnt) if disp_cnt > 0 else 0.0,
+        "det_stop_budget_share": float(det_stop_sum / disp_cnt) if disp_cnt > 0 else 0.0,
+        "n_displacement_steps": int(disp_cnt),
+        "by_phase": by_phase,
+        "bins": [
+            {
+                "step": st,
+                "prob_bin": pb,
+                "is_stop": is_s,
+                "is_eligible": is_e,
+                "n_sampled": vals[0],
+                "n_selected": vals[1],
+                "n_selected_by_det": vals[2],
+            }
+            for (st, pb, is_s, is_e), vals in sorted(acc_buckets.items())
+        ],
+    }
+
+
+def _merge_stage2_telemetry(summaries: list[dict[str, Any]]) -> dict[str, Any]:
+    tot_n = sum(int(s.get("n_steps", 0)) for s in summaries)
+    d_tot = max(1.0, float(tot_n))
+    float_keys = (
+        "expected_u", "expected_r", "expected_h", "std_q0_u", "std_q0_r", "cov_q0_ur",
+        "policy_kl_vs_q0", "ess", "exact_step_frac", "boundary_eos_event_rate", "wall_ms", "hazard_kl",
+    )
+    out: dict[str, Any] = {"n_steps": int(tot_n), "by_phase": {}}
+    for k in float_keys:
+        wsum = sum(float(s.get(k, 0.0)) * float(s.get("n_steps", 0)) for s in summaries)
+        out[k] = round(wsum / d_tot, 5)
+    for ik in ("eos_committed_before_boundary", "eos_committed_behind_boundary", "committed_content_occluded_tokens"):
+        out[ik] = int(sum(int(s.get(ik, 0)) for s in summaries))
+    out["masked_content_occluded_mass"] = round(sum(float(s.get("masked_content_occluded_mass", 0.0)) for s in summaries), 3)
+    out["hazard_saturated_eos_frac"] = round(
+        sum(float(s.get("hazard_saturated_eos_frac", 0.0)) * float(s.get("n_steps", 0)) for s in summaries) / d_tot, 4
+    )
+    for ph in ("early", "mid", "late"):
+        ph_n = sum(int(s.get("by_phase", {}).get(ph, {}).get("n_steps", 0)) for s in summaries)
+        dpn = max(1.0, float(ph_n))
+        ph_out: dict[str, Any] = {"n_steps": int(ph_n)}
+        for k in ("expected_u", "expected_r", "expected_h", "std_q0_u", "std_q0_r", "policy_kl_vs_q0", "ess", "boundary_eos_event_rate"):
+            wsum = sum(
+                float(s.get("by_phase", {}).get(ph, {}).get(k, 0.0))
+                * float(s.get("by_phase", {}).get(ph, {}).get("n_steps", 0))
+                for s in summaries
+            )
+            ph_out[k] = round(wsum / dpn, 5) if ph_n else 0.0
+        for ik in ("eos_before_boundary", "eos_behind_boundary", "committed_content_occluded_tokens"):
+            ph_out[ik] = int(sum(int(s.get("by_phase", {}).get(ph, {}).get(ik, 0)) for s in summaries))
+        out["by_phase"][ph] = ph_out
+    return out
+
+
+def _aggregate_per_dataset_telemetry(pred_path: Path) -> tuple[list[int], dict[str, dict[str, Any]]]:
+    if not pred_path.exists():
+        return [], {}
+    all_nfe: list[int] = []
+    by_ds: dict[str, dict[str, Any]] = {}
+    with open(pred_path, "r", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            rec = json.loads(line)
+            ds = str(rec.get("dataset", "unknown"))
+            ent = by_ds.setdefault(
+                ds,
+                {
+                    "n_items": 0,
+                    "nfe_chunks": [],
+                    "total_forward_passes": 0,
+                    "wall_sec": 0.0,
+                    "daedal_stage1_chunks": [],
+                    "daedal_stage2_chunks": [],
+                    "final_gen_lengths": [],
+                },
+            )
+            ent["n_items"] += 1
+            chunks = [int(x) for x in rec.get("nfe_chunks", [])]
+            if chunks:
+                ent["nfe_chunks"].extend(chunks)
+                all_nfe.extend(chunks)
+                ent["total_forward_passes"] += int(sum(chunks))
+            if "wall_sec_item" in rec and rec["wall_sec_item"] is not None:
+                ent["wall_sec"] += float(rec["wall_sec_item"])
+            for s1 in rec.get("daedal_stage1_nfe_chunks", []):
+                ent["daedal_stage1_chunks"].append(int(s1))
+            for s2 in rec.get("daedal_stage2_nfe_chunks", []):
+                ent["daedal_stage2_chunks"].append(int(s2))
+            for gl in rec.get("final_gen_lengths", []):
+                ent["final_gen_lengths"].append(int(gl))
+
+    summary: dict[str, dict[str, Any]] = {}
+    for ds, ent in sorted(by_ds.items()):
+        ds_out: dict[str, Any] = {
+            "n_items": int(ent["n_items"]),
+            "mean_nfe": round(float(np.mean(ent["nfe_chunks"])), 2) if ent["nfe_chunks"] else None,
+            "total_forward_passes": int(ent["total_forward_passes"]) if ent["nfe_chunks"] else None,
+            "wall_sec": round(float(ent["wall_sec"]), 2) if ent["wall_sec"] > 0 else None,
+        }
+        if ent["daedal_stage1_chunks"]:
+            ds_out["daedal_stage1_nfe_mean"] = round(float(np.mean(ent["daedal_stage1_chunks"])), 2)
+            ds_out["daedal_stage2_nfe_mean"] = round(float(np.mean(ent["daedal_stage2_chunks"])), 2)
+        if ent["final_gen_lengths"]:
+            ds_out["final_gen_length_mean"] = round(float(np.mean(ent["final_gen_lengths"])), 2)
+        summary[ds] = ds_out
+    return all_nfe, summary
 
 
 def load_completed_ids(pred_path: Path) -> set[str]:
@@ -127,7 +320,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--revision", help="Hugging Face revision shared by weights, model code, and tokenizer")
     parser.add_argument("--arch", choices=("dream", "llada", *BLOCK_ARCHS, "ar"), required=True)
     parser.add_argument("--datasets", default="coverageqa,popqa_stratified,infinity_chat100")
-    parser.add_argument("--split", choices=["smoke10", "fm4_30", "val_unseen", "test_unseen", "short_suite", "pilot", "full"], default="pilot")
+    parser.add_argument("--split", choices=["smoke10", "fm4_30", "val_unseen", "test_unseen", "short_suite", "short_test", "pilot", "full"], default="pilot")
     parser.add_argument("--k", type=int, default=8)
     parser.add_argument("--steps", type=int, default=0, help="Denoising steps; 0 = auto match dataset max_new_tokens")
     parser.add_argument("--steps-ratio", type=float, default=None, help="Optional fraction of max_new_tokens when --steps == 0")
@@ -135,6 +328,33 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--alg", default="entropy")
     parser.add_argument("--block-length", type=int, default=None, help="Block length for Semi-AR decoding (default 32)")
     parser.add_argument("--temperature", type=float, default=None, help="Override decoding temperature")
+    parser.add_argument("--rank-temperature", type=float, default=None, help="Optional decoupled position-ranking temperature")
+    parser.add_argument("--rank-pre-top-p", action="store_true", help="Compute position-ranking probs before top-p truncation")
+    parser.add_argument("--log-candidate-acceptance", action="store_true", help="Log candidate-level acceptance histogram and local d_t")
+    parser.add_argument("--sas-commit", action="store_true", help="Enable contiguous-prefix Stop-Content Decoupling at commitment time")
+    parser.add_argument("--sas-early-frac", type=float, default=0.85, help="Fraction of denoising steps where SAS-Commit guards floating stops")
+    parser.add_argument("--sas-min-content", type=int, default=1, help="Minimum committed non-stop content tokens required before allowing stop")
+    parser.add_argument(
+        "--sn-coe-mode",
+        choices=["none", "target_disp", "zscore"],
+        default="none",
+        help="Scale-Normalized Calibrated Order Exploration mode",
+    )
+    parser.add_argument("--sn-coe-target-disp", type=float, default=0.35, help="Target local displacement d_t for sn-coe-mode=target_disp")
+    parser.add_argument("--sn-coe-z-temp", type=float, default=0.40, help="Normalized temperature for sn-coe-mode=zscore")
+    parser.add_argument("--tlc-tpos", type=float, default=1.0, help="Position temperature T_pos for faithful --alg tlc")
+    parser.add_argument("--rac-enable", action="store_true", help="Enable Stage II Reachability-Aware Commitment (RAC)")
+    parser.add_argument("--rac-prior", choices=["pl05", "pl10", "pl15", "pl20", "midrank15"], default="pl15")
+    parser.add_argument("--rac-alpha", type=float, default=3.0, help="RAC visible content utility weight alpha")
+    parser.add_argument("--rac-gamma", type=float, default=6.0, help="RAC boundary truncation risk weight gamma")
+    parser.add_argument("--rac-eta-h", type=float, default=0.0, help="RAC boundary-shift probability penalty eta_h")
+    parser.add_argument("--rac-risk-mode", choices=["all", "mask"], default="all")
+    parser.add_argument("--rac-u-mode", choices=["visible", "additive"], default="visible")
+    parser.add_argument("--rac-interaction-mode", choices=["joint", "u_additive", "full_additive"], default=None)
+    parser.add_argument("--rac-kl-cap", type=float, default=0.0, help="Optional KL trust-region cap per step (0 = off)")
+    parser.add_argument("--rac-early-window-frac", type=float, default=None, help="Optional cutoff fraction rho; switch to Strict Det after rho*T")
+    parser.add_argument("--hazard-eta-max", type=float, default=0.0, help="Optional Direction 3 factorized stop hazard max strength")
+    parser.add_argument("--hazard-kl-budget", type=float, default=0.02, help="Per-step Bernoulli KL budget for Direction 3 hazard")
     parser.add_argument("--alg-temp", type=float, default=None, help="Override position-selection Gumbel temperature")
     parser.add_argument(
         "--preserve-stop-commitments", action="store_true",
@@ -173,11 +393,28 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> None:
     parser = build_parser()
     args = parser.parse_args()
+    if args.alg in ("strict_tpp", "tlc") and (args.preserve_stop_commitments or float(args.eoser_min_gamma) < 1.0):
+        parser.error("--alg strict_tpp/tlc forbids candidate-dependent --preserve-stop-commitments and --eoser-min-gamma < 1.0")
+    if args.rac_enable and (args.preserve_stop_commitments or float(args.eoser_min_gamma) < 1.0 or args.sas_commit or args.sn_coe_mode != "none"):
+        parser.error("--rac-enable cannot be combined with EOSER, --preserve-stop-commitments, SAS, or SN-COE")
+    if args.sas_commit and args.preserve_stop_commitments:
+        parser.error("--sas-commit cannot be combined with --preserve-stop-commitments")
+    if args.sn_coe_mode != "none" and args.alg_temp is not None and float(args.alg_temp) > 0.0:
+        parser.error("--sn-coe-mode cannot be combined with non-zero --alg-temp")
     if args.preserve_stop_commitments and (args.arch == "ar" or args.alg != "maskgit_plus"):
         parser.error("--preserve-stop-commitments requires a diffusion model and --alg maskgit_plus")
     is_block = args.arch in BLOCK_ARCHS
     if is_block and not (
-        args.block_length and args.preserve_stop_commitments and args.alg_temp_schedule == "constant"
+        args.block_length
+        and args.alg in ("maskgit_plus", "strict_tpp", "tpp", "tlc")
+        and (
+            args.preserve_stop_commitments
+            or args.alg in ("strict_tpp", "tlc")
+            or args.rac_enable
+            or args.sas_commit
+            or args.sn_coe_mode != "none"
+        )
+        and args.alg_temp_schedule == "constant"
         and args.eoser_min_gamma == 1.0 and args.taps_sigma == args.eos_suppress_frac == 0.0
         and not (args.run_lem or args.use_ass_schedule or args.forbid_stop_at_pos0)
     ):
@@ -197,9 +434,93 @@ def main() -> None:
 
     out_dir = Path(args.out_dir)
     traj_dir = out_dir / "trajectories"
+    item_metrics_dir = out_dir / "item_metrics"
     out_dir.mkdir(parents=True, exist_ok=True)
     traj_dir.mkdir(parents=True, exist_ok=True)
+    item_metrics_dir.mkdir(parents=True, exist_ok=True)
     pred_path = out_dir / "predictions.jsonl"
+    meta_path = out_dir / "run_meta.json"
+
+    is_diff = args.arch != "ar"
+    top_p = float(proto["decoding"]["top_p"])
+    eps = float(proto["decoding"]["eps"])
+    alg_temp = float(args.alg_temp) if args.alg_temp is not None else float(proto["decoding"]["alg_temp"])
+    eos_suppress_frac = float(args.eos_suppress_frac)
+    semi_ar_blk = args.block_length or int(proto["decoding"].get("semi_ar_block_length", 32))
+    semi_ar_inner = str(proto["decoding"].get("semi_ar_inner_alg", "maskgit_plus"))
+    bp_tokens = proto["metrics"]["eblr_boilerplate_tokens"]
+    early_frac = float(proto["metrics"]["early_phase_frac"])
+    base_seed = int(args.seed) if args.seed is not None else int(proto["seed"])
+    stop_ids = tuple(int(x) for x in model_spec.get("stop_token_ids", (151643, 151645)))
+    rank_apply_top_p = not bool(args.rank_pre_top_p)
+
+    config_payload = {
+        "model": args.model,
+        "revision": args.revision,
+        "arch": args.arch,
+        "precision": precision_used,
+        "datasets": datasets,
+        "split": args.split,
+        "k": int(args.k),
+        "alg": args.alg if is_diff else "ar",
+        "steps": int(args.steps) if is_diff else None,
+        "steps_ratio": float(args.steps_ratio) if (is_diff and args.steps_ratio is not None) else None,
+        "max_new_tokens": int(args.max_new_tokens) if args.max_new_tokens is not None else None,
+        "temperature": temp,
+        "rank_temperature": float(args.rank_temperature) if (is_diff and args.rank_temperature is not None) else None,
+        "rank_apply_top_p": bool(rank_apply_top_p) if is_diff else None,
+        "top_p": top_p,
+        "alg_temp": alg_temp if is_diff else None,
+        "alg_temp_schedule": args.alg_temp_schedule if is_diff else None,
+        "preserve_stop_commitments": bool(args.preserve_stop_commitments) if is_diff else None,
+        "sas_commit": bool(args.sas_commit) if is_diff else None,
+        "sas_early_frac": float(args.sas_early_frac) if (is_diff and args.sas_commit) else None,
+        "sas_min_content": int(args.sas_min_content) if (is_diff and args.sas_commit) else None,
+        "sn_coe_mode": str(args.sn_coe_mode) if is_diff else None,
+        "sn_coe_target_disp": float(args.sn_coe_target_disp) if (is_diff and args.sn_coe_mode == "target_disp") else None,
+        "sn_coe_z_temp": float(args.sn_coe_z_temp) if (is_diff and args.sn_coe_mode == "zscore") else None,
+        "eos_suppress_frac": eos_suppress_frac if is_diff else None,
+        "eoser_min_gamma": float(args.eoser_min_gamma) if is_diff else None,
+        "eoser_mode": args.eoser_mode if is_diff else None,
+        "taps_sigma": float(args.taps_sigma) if is_diff else None,
+        "use_ass_schedule": bool(args.use_ass_schedule) if is_diff else None,
+        "forbid_stop_at_pos0": bool(args.forbid_stop_at_pos0) if is_diff else None,
+        "block_length": semi_ar_blk if args.alg == "semi_ar_b32" else args.block_length,
+        "prompt_mode": args.prompt_mode,
+        "open_prompt_mode": args.open_prompt_mode or args.prompt_mode,
+        "seed": base_seed,
+    }
+    if is_diff and args.alg == "tlc":
+        config_payload["tlc_tpos"] = float(args.tlc_tpos)
+    if is_diff and args.rac_enable:
+        config_payload.update({
+            "rac_enable": True,
+            "rac_prior": str(args.rac_prior),
+            "rac_alpha": float(args.rac_alpha),
+            "rac_gamma": float(args.rac_gamma),
+            "rac_eta_h": float(args.rac_eta_h),
+            "rac_risk_mode": str(args.rac_risk_mode),
+            "rac_u_mode": str(args.rac_u_mode),
+            "rac_interaction_mode": args.rac_interaction_mode,
+            "rac_kl_cap": float(args.rac_kl_cap),
+            "rac_early_window_frac": float(args.rac_early_window_frac) if args.rac_early_window_frac is not None else None,
+        })
+    if is_diff and float(args.hazard_eta_max) > 0.0:
+        config_payload.update({
+            "hazard_eta_max": float(args.hazard_eta_max),
+            "hazard_kl_budget": float(args.hazard_kl_budget),
+        })
+    config_hash = compute_run_config_hash(config_payload)
+
+    existing_meta: dict[str, Any] = {}
+    if meta_path.exists():
+        existing_meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        prev_hash = existing_meta.get("config_hash")
+        if prev_hash and prev_hash != config_hash:
+            raise ValueError(
+                f"Resume config mismatch in {out_dir}: existing config_hash={prev_hash} != current {config_hash}. "
+                "Use a clean --out-dir instead of mixing configurations."
+            )
 
     completed_ids = load_completed_ids(pred_path)
     pending = [it for it in all_items if it["id"] not in completed_ids]
@@ -215,19 +536,6 @@ def main() -> None:
     if not pending:
         print("Nothing pending — already complete.")
         return
-
-    is_diff = args.arch != "ar"
-    top_p = float(proto["decoding"]["top_p"])
-    eps = float(proto["decoding"]["eps"])
-    alg_temp = float(args.alg_temp) if args.alg_temp is not None else float(proto["decoding"]["alg_temp"])
-    eos_suppress_frac = float(args.eos_suppress_frac)
-    semi_ar_blk = args.block_length or int(proto["decoding"].get("semi_ar_block_length", 32))
-    semi_ar_inner = str(proto["decoding"].get("semi_ar_inner_alg", "maskgit_plus"))
-
-    bp_tokens = proto["metrics"]["eblr_boilerplate_tokens"]
-    early_frac = float(proto["metrics"]["early_phase_frac"])
-    base_seed = int(args.seed) if args.seed is not None else int(proto["seed"])
-    stop_ids = tuple(int(x) for x in model_spec.get("stop_token_ids", (151643, 151645)))
 
     prefix_preds_map: dict[str, dict[str, Any]] = {}
     prefix_dir = Path(args.merge_prefix_dir) if args.merge_prefix_dir else None
@@ -263,10 +571,10 @@ def main() -> None:
 
     t_run0 = time.perf_counter()
     processed_now = 0
-    nfe_records: list[int] = []
 
     with open(pred_path, "a", encoding="utf-8") as fout:
         for idx, item in enumerate(pending):
+            t_item0 = time.perf_counter()
             ds_name = item["dataset"]
             default_max_new = int(proto["datasets"].get(ds_name, {}).get("max_new_tokens", 128))
             max_new = int(args.max_new_tokens) if args.max_new_tokens is not None else default_max_new
@@ -276,8 +584,8 @@ def main() -> None:
                 cur_steps = max(1, int(round(max_new * float(args.steps_ratio))))
             else:
                 cur_steps = max_new
-            bsz = batch_size_open if ds_name in ("infinity_chat100", "short_suite") else batch_size_qa
-            pmode = (args.open_prompt_mode or args.prompt_mode) if ds_name in ("infinity_chat100", "short_suite") else args.prompt_mode
+            bsz = batch_size_open if ds_name in ("infinity_chat100", "short_suite", "short_test") else batch_size_qa
+            pmode = (args.open_prompt_mode or args.prompt_mode) if ds_name in ("infinity_chat100", "short_suite", "short_test") else args.prompt_mode
             prompt = format_prompt(item, proto, mode=pmode, tokenizer=tok)
 
             raw_texts: list[str] = []
@@ -288,6 +596,16 @@ def main() -> None:
             ent_chunks: list[np.ndarray] = []
             sel_ent_chunks: list[np.ndarray] = []
             lem_records: list[dict[str, Any]] = []
+            item_nfe_chunks: list[int] = []
+            item_d1_chunks: list[int] = []
+            item_d2_chunks: list[int] = []
+            item_final_lens: list[int] = []
+            item_acc_summaries: list[dict[str, Any]] = []
+            item_s2_summaries: list[dict[str, Any]] = []
+            item_sas_fb_steps = 0
+            item_sas_tot_steps = 0
+            item_sas_fb_slots = 0
+            item_sas_tot_slots = 0
 
             chunk_idx = int(args.start_chunk)
             if chunk_idx > 0:
@@ -326,6 +644,30 @@ def main() -> None:
                         model, tok, prompts_batch, arch=args.arch, max_new_tokens=max_new, steps=cur_steps,
                         block_length=args.block_length, temperature=temp, top_p=top_p, alg_temp=alg_temp,
                         seed=seed, mask_token_id=mask_tok_id, stop_token_ids=stop_ids,
+                        alg=args.alg,
+                        rank_temperature=args.rank_temperature,
+                        rank_apply_top_p=rank_apply_top_p,
+                        preserve_stop_commitments=args.preserve_stop_commitments,
+                        log_candidate_acceptance=args.log_candidate_acceptance,
+                        sas_commit=args.sas_commit,
+                        sas_early_frac=args.sas_early_frac,
+                        sas_min_content_tokens=args.sas_min_content,
+                        sn_coe_mode=args.sn_coe_mode,
+                        sn_coe_target_disp=args.sn_coe_target_disp,
+                        sn_coe_z_temp=args.sn_coe_z_temp,
+                        tlc_tpos=args.tlc_tpos,
+                        rac_enable=args.rac_enable,
+                        rac_prior=args.rac_prior,
+                        rac_alpha=args.rac_alpha,
+                        rac_gamma=args.rac_gamma,
+                        rac_eta_h=args.rac_eta_h,
+                        rac_risk_mode=args.rac_risk_mode,
+                        rac_u_mode=args.rac_u_mode,
+                        rac_interaction_mode=args.rac_interaction_mode,
+                        rac_kl_cap=args.rac_kl_cap,
+                        rac_early_window_frac=args.rac_early_window_frac,
+                        hazard_eta_max=args.hazard_eta_max,
+                        hazard_kl_budget=args.hazard_kl_budget,
                     )
                 elif is_diff and args.alg == "daedal":
                     out = generate_daedal_batch(
@@ -385,6 +727,28 @@ def main() -> None:
                             use_ass_schedule=args.use_ass_schedule,
                             forbid_stop_at_pos0=args.forbid_stop_at_pos0,
                             preserve_stop_commitments=args.preserve_stop_commitments,
+                            rank_temperature=args.rank_temperature,
+                            rank_apply_top_p=rank_apply_top_p,
+                            log_candidate_acceptance=args.log_candidate_acceptance,
+                            sas_commit=args.sas_commit,
+                            sas_early_frac=args.sas_early_frac,
+                            sas_min_content_tokens=args.sas_min_content,
+                            sn_coe_mode=args.sn_coe_mode,
+                            sn_coe_target_disp=args.sn_coe_target_disp,
+                            sn_coe_z_temp=args.sn_coe_z_temp,
+                            tlc_tpos=args.tlc_tpos,
+                            rac_enable=args.rac_enable,
+                            rac_prior=args.rac_prior,
+                            rac_alpha=args.rac_alpha,
+                            rac_gamma=args.rac_gamma,
+                            rac_eta_h=args.rac_eta_h,
+                            rac_risk_mode=args.rac_risk_mode,
+                            rac_u_mode=args.rac_u_mode,
+                            rac_interaction_mode=args.rac_interaction_mode,
+                            rac_kl_cap=args.rac_kl_cap,
+                            rac_early_window_frac=args.rac_early_window_frac,
+                            hazard_eta_max=args.hazard_eta_max,
+                            hazard_kl_budget=args.hazard_kl_budget,
                         )
                 elif args.arch == "llada":
                     out = generate_llada_batch(
@@ -412,6 +776,28 @@ def main() -> None:
                         use_ass_schedule=args.use_ass_schedule,
                         forbid_stop_at_pos0=args.forbid_stop_at_pos0,
                         preserve_stop_commitments=args.preserve_stop_commitments,
+                        rank_temperature=args.rank_temperature,
+                        rank_apply_top_p=rank_apply_top_p,
+                        log_candidate_acceptance=args.log_candidate_acceptance,
+                        sas_commit=args.sas_commit,
+                        sas_early_frac=args.sas_early_frac,
+                        sas_min_content_tokens=args.sas_min_content,
+                        sn_coe_mode=args.sn_coe_mode,
+                        sn_coe_target_disp=args.sn_coe_target_disp,
+                        sn_coe_z_temp=args.sn_coe_z_temp,
+                        tlc_tpos=args.tlc_tpos,
+                        rac_enable=args.rac_enable,
+                        rac_prior=args.rac_prior,
+                        rac_alpha=args.rac_alpha,
+                        rac_gamma=args.rac_gamma,
+                        rac_eta_h=args.rac_eta_h,
+                        rac_risk_mode=args.rac_risk_mode,
+                        rac_u_mode=args.rac_u_mode,
+                        rac_interaction_mode=args.rac_interaction_mode,
+                        rac_kl_cap=args.rac_kl_cap,
+                        rac_early_window_frac=args.rac_early_window_frac,
+                        hazard_eta_max=args.hazard_eta_max,
+                        hazard_kl_budget=args.hazard_kl_budget,
                     )
                 else:
                     out = generate_ar_batch(
@@ -425,7 +811,12 @@ def main() -> None:
                     )
 
                 if is_diff:
-                    nfe_records.append(int(out.get("nfe", cur_steps)))
+                    item_nfe_chunks.append(int(out.get("nfe", cur_steps)))
+                    if "stage1_nfe" in out:
+                        item_d1_chunks.append(int(out["stage1_nfe"]))
+                        item_d2_chunks.append(int(out["stage2_nfe"]))
+                    if "final_gen_lengths" in out:
+                        item_final_lens.extend(int(v) for v in out["final_gen_lengths"])
                     gen_np = out["gen_ids"].numpy()
                     ustep_np = out["unmask_steps"].numpy()
                     uprob_np = out["unmask_probs"].numpy()
@@ -436,6 +827,16 @@ def main() -> None:
                     ent_chunks.append(ent_np)
                     if "step_sel_entropy" in out:
                         sel_ent_chunks.append(out["step_sel_entropy"].numpy())
+                    if "candidate_acceptance_summary" in out:
+                        item_acc_summaries.append(out["candidate_acceptance_summary"])
+                    if "stage2_telemetry" in out:
+                        item_s2_summaries.append(out["stage2_telemetry"])
+                    if "sas_stats" in out:
+                        ss = out["sas_stats"]
+                        item_sas_fb_steps += int(ss.get("sas_fallback_steps", 0))
+                        item_sas_tot_steps += int(ss.get("sas_total_steps", 0))
+                        item_sas_fb_slots += int(ss.get("sas_fallback_slots", 0))
+                        item_sas_tot_slots += int(ss.get("sas_total_slots", 0))
 
                     if args.run_lem and ds_name == "popqa_stratified":
                         p_len = out["prompt_len"]
@@ -512,13 +913,41 @@ def main() -> None:
                     npz_kwargs["step_sel_entropy"] = np.concatenate(sel_ent_chunks, axis=0).astype(np.float16)
                 np.savez_compressed(traj_dir / f"{item['id']}.npz", **npz_kwargs)
 
-            rec_out = {
+            item_wall = time.perf_counter() - t_item0
+            if is_diff and (item_acc_summaries or item_s2_summaries or args.sas_commit):
+                item_metric_payload: dict[str, Any] = {
+                    "id": item["id"],
+                    "dataset": ds_name,
+                    "sas_fallback_steps": int(item_sas_fb_steps),
+                    "sas_total_steps": int(item_sas_tot_steps),
+                    "sas_fallback_slots": int(item_sas_fb_slots),
+                    "sas_total_slots": int(item_sas_tot_slots),
+                }
+                if item_acc_summaries:
+                    item_metric_payload["acceptance"] = _merge_acceptance_summaries(item_acc_summaries)
+                if item_s2_summaries:
+                    item_metric_payload["stage2_telemetry"] = _merge_stage2_telemetry(item_s2_summaries)
+                (item_metrics_dir / f"{item['id']}.json").write_text(
+                    json.dumps(item_metric_payload), encoding="utf-8"
+                )
+
+            rec_out: dict[str, Any] = {
                 "id": item["id"],
                 "dataset": ds_name,
                 "predictions": clean_texts,
                 "eblr_per_sample": eblr_scores,
                 "lem_records": lem_records,
+                "wall_sec_item": round(float(item_wall), 3),
             }
+            if is_diff:
+                rec_out["nfe_chunks"] = item_nfe_chunks
+                rec_out["mean_nfe_item"] = round(float(np.mean(item_nfe_chunks)), 2) if item_nfe_chunks else None
+                rec_out["total_forward_passes_item"] = int(sum(item_nfe_chunks))
+                if item_d1_chunks:
+                    rec_out["daedal_stage1_nfe_chunks"] = item_d1_chunks
+                    rec_out["daedal_stage2_nfe_chunks"] = item_d2_chunks
+                if item_final_lens:
+                    rec_out["final_gen_lengths"] = item_final_lens
             fout.write(json.dumps(rec_out, ensure_ascii=False) + "\n")
             fout.flush()
             processed_now += 1
@@ -530,20 +959,82 @@ def main() -> None:
     total_wall = time.perf_counter() - t_run0
     unload_model(model)
 
-    meta_path = out_dir / "run_meta.json"
+    all_nfe_records, per_dataset_summary = _aggregate_per_dataset_telemetry(pred_path)
+    all_item_acc: list[dict[str, Any]] = []
+    all_item_s2: list[dict[str, Any]] = []
+    sas_fb_steps = 0
+    sas_tot_steps = 0
+    sas_fb_slots = 0
+    sas_tot_slots = 0
+    for mp in sorted(item_metrics_dir.glob("*.json")):
+        m_obj = json.loads(mp.read_text(encoding="utf-8"))
+        sas_fb_steps += int(m_obj.get("sas_fallback_steps", 0))
+        sas_tot_steps += int(m_obj.get("sas_total_steps", 0))
+        sas_fb_slots += int(m_obj.get("sas_fallback_slots", 0))
+        sas_tot_slots += int(m_obj.get("sas_total_slots", 0))
+        if "acceptance" in m_obj:
+            all_item_acc.append(m_obj["acceptance"])
+        if "stage2_telemetry" in m_obj:
+            all_item_s2.append(m_obj["stage2_telemetry"])
+
+    merged_acc: dict[str, Any] | None = None
+    if args.log_candidate_acceptance and is_diff and all_item_acc:
+        merged_acc = _merge_acceptance_summaries(all_item_acc)
+        (out_dir / "acceptance_summary.json").write_text(json.dumps(merged_acc, indent=2) + "\n", encoding="utf-8")
+
+    merged_s2: dict[str, Any] | None = None
+    if is_diff and all_item_s2:
+        merged_s2 = _merge_stage2_telemetry(all_item_s2)
+        (out_dir / "stage2_telemetry.json").write_text(json.dumps(merged_s2, indent=2) + "\n", encoding="utf-8")
+
     meta = {
+        "config_hash": config_hash,
         "model": args.model,
         "revision": args.revision,
         "arch": args.arch,
         "precision": precision_used,
+        "datasets": datasets,
         "alg": args.alg if is_diff else "ar",
         "steps": args.steps if is_diff else None,
         "steps_ratio": args.steps_ratio if is_diff else None,
         "max_new_tokens": args.max_new_tokens,
         "temperature": temp,
+        "rank_temperature": float(args.rank_temperature) if (is_diff and args.rank_temperature is not None) else None,
+        "rank_apply_top_p": bool(rank_apply_top_p) if is_diff else None,
         "top_p": top_p,
         "alg_temp": alg_temp if is_diff else None,
         "preserve_stop_commitments": bool(args.preserve_stop_commitments) if is_diff else None,
+        "local_displacement_dt": merged_acc["local_displacement_dt"] if merged_acc else None,
+        "local_displacement_dt_content": merged_acc["local_displacement_dt_content"] if merged_acc else None,
+        "local_displacement_dt_stop": merged_acc["local_displacement_dt_stop"] if merged_acc else None,
+        "sas_commit": bool(args.sas_commit) if is_diff else None,
+        "sas_early_frac": float(args.sas_early_frac) if (is_diff and args.sas_commit) else None,
+        "sas_min_content": int(args.sas_min_content) if (is_diff and args.sas_commit) else None,
+        "sas_fallback_activation_rate": (float(sas_fb_steps / sas_tot_steps) if sas_tot_steps > 0 else 0.0) if (is_diff and args.sas_commit) else None,
+        "sas_fallback_slot_rate": (float(sas_fb_slots / sas_tot_slots) if sas_tot_slots > 0 else 0.0) if (is_diff and args.sas_commit) else None,
+        "sn_coe_mode": str(args.sn_coe_mode) if is_diff else None,
+        "sn_coe_target_disp": float(args.sn_coe_target_disp) if (is_diff and args.sn_coe_mode == "target_disp") else None,
+        "sn_coe_z_temp": float(args.sn_coe_z_temp) if (is_diff and args.sn_coe_mode == "zscore") else None,
+        "tlc_tpos": float(args.tlc_tpos) if (is_diff and args.alg == "tlc") else None,
+        "rac_enable": bool(args.rac_enable) if is_diff else None,
+        "rac_config": (
+            {
+                "prior": args.rac_prior,
+                "alpha": float(args.rac_alpha),
+                "gamma": float(args.rac_gamma),
+                "eta_h": float(args.rac_eta_h),
+                "risk_mode": args.rac_risk_mode,
+                "u_mode": args.rac_u_mode,
+                "interaction_mode": args.rac_interaction_mode,
+                "kl_cap": float(args.rac_kl_cap),
+                "early_window_frac": float(args.rac_early_window_frac) if args.rac_early_window_frac is not None else None,
+                "hazard_eta_max": float(args.hazard_eta_max),
+                "hazard_kl_budget": float(args.hazard_kl_budget),
+            }
+            if (is_diff and (args.rac_enable or float(args.hazard_eta_max) > 0.0))
+            else None
+        ),
+        "stage2_telemetry_summary": merged_s2,
         "alg_temp_schedule": args.alg_temp_schedule if is_diff else None,
         "eos_suppress_frac": eos_suppress_frac if is_diff else None,
         "eoser_min_gamma": float(args.eoser_min_gamma) if is_diff else None,
@@ -556,7 +1047,8 @@ def main() -> None:
         "seed": base_seed,
         "start_chunk": int(args.start_chunk),
         "merge_prefix_dir": args.merge_prefix_dir,
-        "mean_nfe": round(float(np.mean(nfe_records)), 2) if nfe_records else None,
+        "mean_nfe": round(float(np.mean(all_nfe_records)), 2) if all_nfe_records else None,
+        "per_dataset": per_dataset_summary,
         "block_length": semi_ar_blk if args.alg == "semi_ar_b32" else args.block_length,
         "prompt_mode": args.prompt_mode,
         "batch_size_qa": batch_size_qa,
@@ -572,8 +1064,8 @@ def main() -> None:
         },
         "processed_in_last_invocation": processed_now,
         "load_sec": round(load_sec, 2),
-        "run_sec": round(total_wall, 2),
-        "peak_vram_gb": round(peak_vram_gb, 3),
+        "run_sec": round(total_wall + float(existing_meta.get("run_sec", 0.0)), 2),
+        "peak_vram_gb": round(max(peak_vram_gb, float(existing_meta.get("peak_vram_gb", 0.0))), 3),
     }
     meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
     print(f"Finished {out_dir} | peak_vram={peak_vram_gb:.2f} GB | wall={total_wall:.1f}s")

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Sequence
+from collections import Counter
+import math
+from typing import Any, Hashable, Sequence
 
 import numpy as np
 
@@ -200,3 +202,104 @@ def unpaired_diff_permutation_test(
         "n_a": int(a.size),
         "n_b": int(b.size),
     }
+
+
+def paired_non_inferiority_ci(
+    baseline: Sequence[float],
+    candidate: Sequence[float],
+    *,
+    margin: float = -0.03,
+    n_boot: int = 5000,
+    alpha: float = 0.05,
+    seed: int = 42,
+) -> dict[str, Any]:
+    """Paired bootstrap non-inferiority assessment on mean(candidate - baseline) >= margin."""
+    arr_a = np.asarray(baseline, dtype=np.float64)
+    arr_b = np.asarray(candidate, dtype=np.float64)
+    valid = np.isfinite(arr_a) & np.isfinite(arr_b)
+    diff = arr_b[valid] - arr_a[valid]
+    if diff.size == 0:
+        return {
+            "diff_mean": float("nan"),
+            "ci_low": float("nan"),
+            "ci_high": float("nan"),
+            "paired_sd": float("nan"),
+            "margin": float(margin),
+            "non_inferior_ci": False,
+            "non_inferior_point": False,
+            "n": 0,
+        }
+    ci = bootstrap_ci(diff, n_boot=n_boot, alpha=alpha, seed=seed)
+    paired_sd = float(np.std(diff, ddof=1)) if diff.size > 1 else 0.0
+    return {
+        "diff_mean": float(ci["mean"]),
+        "ci_low": float(ci["ci_low"]),
+        "ci_high": float(ci["ci_high"]),
+        "paired_sd": paired_sd,
+        "margin": float(margin),
+        "non_inferior_ci": bool(ci["ci_low"] >= float(margin)),
+        "non_inferior_point": bool(ci["mean"] >= float(margin)),
+        "n": int(diff.size),
+    }
+
+
+def paired_interaction_contrast(
+    r00: Sequence[float],
+    r01: Sequence[float],
+    r10: Sequence[float],
+    r11: Sequence[float],
+    *,
+    n_boot: int = 5000,
+    n_perm: int = 10000,
+    seed: int = 42,
+) -> dict[str, Any]:
+    """Prompt-level 2x2 factorial interaction I(q) = [r11(q) - r10(q)] - [r01(q) - r00(q)]."""
+    a00 = np.asarray(r00, dtype=np.float64)
+    a01 = np.asarray(r01, dtype=np.float64)
+    a10 = np.asarray(r10, dtype=np.float64)
+    a11 = np.asarray(r11, dtype=np.float64)
+    valid = np.isfinite(a00) & np.isfinite(a01) & np.isfinite(a10) & np.isfinite(a11)
+    if not np.any(valid):
+        return {
+            "interaction_mean": float("nan"),
+            "ci_low": float("nan"),
+            "ci_high": float("nan"),
+            "p_value": float("nan"),
+            "n": 0,
+        }
+    i_vals = (a11[valid] - a10[valid]) - (a01[valid] - a00[valid])
+    obs = float(i_vals.mean())
+    ci = bootstrap_ci(i_vals, n_boot=n_boot, seed=seed)
+    rng = np.random.default_rng(seed)
+    signs = rng.choice([-1.0, 1.0], size=(n_perm, i_vals.size))
+    perm_means = (signs * i_vals[None, :]).mean(axis=1)
+    p_val = float((int(np.sum(np.abs(perm_means) >= abs(obs) - 1e-12)) + 1) / (n_perm + 1))
+    return {
+        "interaction_mean": obs,
+        "ci_low": float(ci["ci_low"]),
+        "ci_high": float(ci["ci_high"]),
+        "delta_high_mean": float((a11[valid] - a10[valid]).mean()),
+        "delta_low_mean": float((a01[valid] - a00[valid]).mean()),
+        "p_value": p_val,
+        "n": int(i_vals.size),
+    }
+
+
+def exact_hypergeometric_expected_groups(hits: Sequence[Hashable], m: int) -> float:
+    """Exact expected number of distinct groups when sampling `m` hits without replacement.
+
+    Computes E[U(m)] = sum_g (1 - C(H - h_g, m) / C(H, m)) analytically using integer math.comb.
+    """
+    n_total = len(hits)
+    if n_total == 0 or m <= 0:
+        return 0.0
+    counts = Counter(hits)
+    if m >= n_total:
+        return float(len(counts))
+    denom = math.comb(n_total, m)
+    expected = 0.0
+    for c_g in counts.values():
+        rem = n_total - c_g
+        prob_absent = (math.comb(rem, m) / denom) if rem >= m else 0.0
+        expected += 1.0 - prob_absent
+    return float(expected)

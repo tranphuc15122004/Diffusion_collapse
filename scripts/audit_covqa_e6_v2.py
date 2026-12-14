@@ -219,7 +219,13 @@ def discover_run_dirs(roots: list[Path], only_val_unseen: bool = True) -> dict[s
         for pred_file in sorted(root.rglob("predictions.jsonl")):
             rdir = pred_file.parent
             rname = rdir.name
-            if only_val_unseen and ("_val_" not in rname and not rname.startswith("b0_val_") and not rname.startswith("b0_e")):
+            if only_val_unseen and (
+                "_val_" not in rname
+                and not rname.endswith("_val")
+                and not rname.endswith("_cov")
+                and not rname.startswith("b0_val_")
+                and not rname.startswith("b0_e")
+            ):
                 continue
             found[rname] = rdir
     return found
