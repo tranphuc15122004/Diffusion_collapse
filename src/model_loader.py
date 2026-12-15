@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import gc
+import importlib.machinery
+import sys
+import types
 from typing import Any
 
 import torch
@@ -36,6 +39,104 @@ from src.ws5_samplers import (
 )
 
 
+def _pytorch_rms_norm_fn(
+    x: torch.Tensor,
+    weight: torch.Tensor,
+    bias: torch.Tensor | None = None,
+    residual: torch.Tensor | None = None,
+    x1: torch.Tensor | None = None,
+    weight1: torch.Tensor | None = None,
+    bias1: torch.Tensor | None = None,
+    eps: float = 1e-6,
+    dropout_p: float = 0.0,
+    rowscale: torch.Tensor | None = None,
+    prenorm: bool = False,
+    residual_in_fp32: bool = False,
+    zero_centered_weight: bool = False,
+    return_dropout_mask: bool = False,
+    out_dtype: torch.dtype | None = None,
+    out: torch.Tensor | None = None,
+    residual_out: torch.Tensor | None = None,
+) -> Any:
+    """Exact FP32-accumulated PyTorch RMSNorm fallback when flash_attn Triton kernels are unavailable."""
+    x_in = F.dropout(x, p=float(dropout_p), training=bool(dropout_p > 0.0 and x.requires_grad))
+    if rowscale is not None:
+        x_in = x_in * rowscale
+
+    if residual is not None:
+        res_dtype = torch.float32 if residual_in_fp32 else residual.dtype
+        res_val = x_in.to(res_dtype) + residual.to(res_dtype)
+        if x1 is not None:
+            res_val = res_val + x1.to(res_dtype)
+        x_f = res_val.float()
+    else:
+        res_val = x_in.float() if (prenorm and residual_in_fp32) else (x_in if prenorm else None)
+        x_f = x_in.float()
+
+    inv_rms = torch.rsqrt(x_f.pow(2).mean(dim=-1, keepdim=True) + float(eps))
+    w = (weight.float() + 1.0) if zero_centered_weight else weight.float()
+    y_f = (x_f * inv_rms) * w
+    if bias is not None:
+        y_f = y_f + bias.float()
+
+    target_dtype = out_dtype if out_dtype is not None else x.dtype
+    y = y_f.to(target_dtype)
+    if out is not None:
+        out.copy_(y)
+        y = out
+
+    if prenorm:
+        if residual_out is not None and res_val is not None:
+            residual_out.copy_(res_val)
+            res_val = residual_out
+        if return_dropout_mask:
+            return y, res_val, None
+        return y, res_val
+
+    if return_dropout_mask:
+        return y, None
+    return y
+
+
+def ensure_sdar_flash_attn_fallback() -> bool:
+    """Provide PyTorch `rms_norm_fn` stub for SDAR when `flash_attn` is missing or ABI-incompatible.
+
+    Returns True if fallback stub was installed/active, False if native `flash_attn` Triton
+    `rms_norm_fn` imported cleanly.
+    """
+    existing = sys.modules.get("flash_attn.ops.triton.layer_norm")
+    if getattr(existing, "_dc_is_fallback", False):
+        return True
+    try:
+        from flash_attn.ops.triton.layer_norm import rms_norm_fn as _native_rms  # noqa: F401
+        return False
+    except Exception:
+        pass
+
+    def _make_stub_mod(name: str, *, is_pkg: bool) -> types.ModuleType:
+        mod = types.ModuleType(name)
+        mod.__spec__ = importlib.machinery.ModuleSpec(name, loader=None, is_package=is_pkg)
+        if is_pkg:
+            mod.__path__ = []  # type: ignore[attr-defined]
+        mod._dc_is_fallback = True  # type: ignore[attr-defined]
+        return mod
+
+    fa = _make_stub_mod("flash_attn", is_pkg=True)
+    fa_ops = _make_stub_mod("flash_attn.ops", is_pkg=True)
+    fa_triton = _make_stub_mod("flash_attn.ops.triton", is_pkg=True)
+    fa_ln = _make_stub_mod("flash_attn.ops.triton.layer_norm", is_pkg=False)
+    fa_ln.rms_norm_fn = _pytorch_rms_norm_fn  # type: ignore[attr-defined]
+    fa_triton.layer_norm = fa_ln  # type: ignore[attr-defined]
+    fa_ops.triton = fa_triton  # type: ignore[attr-defined]
+    fa.ops = fa_ops  # type: ignore[attr-defined]
+
+    sys.modules["flash_attn"] = fa
+    sys.modules["flash_attn.ops"] = fa_ops
+    sys.modules["flash_attn.ops.triton"] = fa_triton
+    sys.modules["flash_attn.ops.triton.layer_norm"] = fa_ln
+    return True
+
+
 def build_bnb_config(protocol: dict[str, Any], precision: str | None = None) -> BitsAndBytesConfig:
     hw = get_hardware_profile(protocol, precision=precision)
     qcfg = hw["quantization"]
@@ -67,6 +168,10 @@ def load_model_and_tokenizer(
     tokenizer.padding_side = "left"
     if tokenizer.pad_token_id is None:
         tokenizer.pad_token_id = tokenizer.eos_token_id
+
+    if block_diffusion and "sdar" in str(model_id).lower():
+        if ensure_sdar_flash_attn_fallback():
+            kwargs["attn_implementation"] = "sdpa"
 
     auto_cls = AutoModel if is_diffusion and not block_diffusion else AutoModelForCausalLM
     kwargs: dict[str, Any] = {

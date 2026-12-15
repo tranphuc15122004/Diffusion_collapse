@@ -699,7 +699,6 @@ def main() -> None:
                             seed=seed,
                             stop_token_ids=stop_ids,
                             eos_suppress_frac=eos_suppress_frac,
-                            log_sel_entropy=args.log_sel_entropy,
                         )
                     else:
                         out = generate_dream_batch(

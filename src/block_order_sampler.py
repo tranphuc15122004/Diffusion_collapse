@@ -71,8 +71,10 @@ def generate_block_order_batch(
     """Decode aligned blocks with the same number of forwards in both arms."""
     if arch not in BLOCK_ARCHS or block_length <= 0 or max_new_tokens % block_length:
         raise ValueError("Block order decoding requires supported architecture and whole output blocks")
-    if alg not in ("maskgit_plus", "strict_tpp", "tpp", "tlc"):
-        raise ValueError(f"Unsupported block order alg='{alg}'. Expected maskgit_plus, strict_tpp, tpp, or tlc")
+    if alg not in ("maskgit_plus", "strict_tpp", "tpp", "tlc", "egi"):
+        raise ValueError(
+            f"Unsupported block order alg='{alg}'. Expected maskgit_plus, strict_tpp, tpp, tlc, or egi"
+        )
     n_blocks = max_new_tokens // block_length
     if not n_blocks or steps % n_blocks or not 0 < steps // n_blocks <= block_length:
         raise ValueError("Denoising steps must divide evenly into the generated blocks")
@@ -135,12 +137,18 @@ def generate_block_order_batch(
             chosen_sample = st["chosen_sample_probs"]
             raw_probs_full = st["raw_probs"]
             sample_probs_full = st["sample_probs"]
-            scores = st["max_prob"] if alg in ("strict_tpp", "tpp", "tlc") else st["chosen_rank_probs"]
             entropy = st["tok_entropy_bits"]
+            use_egi_init = (alg == "egi") and (nfe == 1)
+            if use_egi_init:
+                scores = entropy
+            elif alg in ("strict_tpp", "tpp", "tlc", "egi"):
+                scores = st["max_prob"]
+            else:
+                scores = st["chosen_rank_probs"]
             mask_entropy.append(((entropy * masked).sum(1) / masked.sum(1).clamp_min(1)).cpu())
             k = per_step + int(step < extra)
             det_selected = scores.masked_fill(~masked, -torch.inf).topk(k, dim=-1).indices
-            if rac_enable or alg == "tlc":
+            if (rac_enable or alg == "tlc") and not use_egi_init:
                 sel_rows = []
                 for i in range(bsz):
                     b_global = compute_boundary_pos(
@@ -210,7 +218,7 @@ def generate_block_order_batch(
                             wall_ms=s2["wall_ms"],
                         )
                 selected = torch.stack(sel_rows)
-            elif alg_temp > 0 and preserve_stop_commitments and alg != "strict_tpp":
+            elif alg_temp > 0 and preserve_stop_commitments and alg not in ("strict_tpp", "egi") and not use_egi_init:
                 stops = torch.isin(tokens, stop_ids)
                 selected = torch.stack([
                     select_nonstop_positions(scores[i], masked[i], stops[i], k, alg_temp, position_rng)[0]
@@ -227,7 +235,7 @@ def generate_block_order_batch(
                             det_idx=det_selected[i],
                             eligible_row=masked[i] & ~stops[i],
                         )
-            elif sas_commit or sn_coe_mode != "none":
+            elif (sas_commit or sn_coe_mode != "none") and not use_egi_init:
                 committed_nonstop_blk = (~masked) & ~torch.isin(block, stop_ids) if sas_commit else None
                 prior_nonstop = (
                     (~torch.isin(x[:, prompt_len:start], stop_ids) & (x[:, prompt_len:start] != mask_token_id)).sum(dim=1)
@@ -281,7 +289,7 @@ def generate_block_order_batch(
                             eligible_row=elig_i,
                         )
                 selected = torch.stack(sel_rows)
-            elif alg_temp > 0:
+            elif alg_temp > 0 and not use_egi_init:
                 sel_rows = []
                 for i in range(bsz):
                     n_m = int(masked[i].sum().item())
@@ -317,7 +325,7 @@ def generate_block_order_batch(
                             selected_idx=selected[i],
                             det_idx=det_selected[i],
                         )
-            if stage2_telemetry is not None and not (rac_enable or alg == "tlc"):
+            if stage2_telemetry is not None and not ((rac_enable or alg == "tlc") and not use_egi_init):
                 for i in range(bsz):
                     b_global = compute_boundary_pos(
                         x[i, prompt_len:end],
