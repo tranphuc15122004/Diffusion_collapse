@@ -5,6 +5,7 @@ vectorized dual solver, telemetry, and unconstrained control calibration.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import hashlib
 import math
 import time
 from typing import Any, Sequence
@@ -81,6 +82,8 @@ def build_binary_role_table(
         m_id = None
 
     role_ids = torch.full((v,), ROLE_LEX, dtype=torch.uint8)
+    if m_id is not None and m_id in stop_set:
+        raise ValueError(f"mask_token_id={m_id} overlaps stop_token_ids={sorted(stop_set)}")
     for fid in fmt_set:
         role_ids[fid] = ROLE_FMT
     for sid in stop_set:
@@ -92,6 +95,7 @@ def build_binary_role_table(
     stop_mask = (role_ids == ROLE_STOP).float()
     lex_mask = (role_ids == ROLE_LEX).float()
     fmt_mask = (role_ids == ROLE_FMT).float()
+    role_hash = hashlib.sha256(role_ids.cpu().numpy().tobytes()).hexdigest()[:16]
     audit_meta = {
         "unicode_version": unicodedata.unidata_version,
         "vocab_size": v,
@@ -99,12 +103,14 @@ def build_binary_role_table(
         "n_mask": int((role_ids == ROLE_MASK).sum().item()),
         "n_stop": int(len(stop_set)),
         "n_fmt_special": 0,
+        "n_fmt_unmapped": 0,
         "n_lex_unmapped": 0,
         "n_fmt_unicode": int(len(fmt_set)),
         "n_lex": int((role_ids == ROLE_LEX).sum().item()),
         "n_incomplete_utf8": 0,
         "stop_ids": sorted(stop_set),
         "mask_token_id": m_id,
+        "role_table_hash": role_hash,
     }
     tbl = RoleLookupTable(
         role_ids=role_ids,
@@ -133,26 +139,40 @@ def build_role_lookup_table(
 
     stop_tuple = tuple(sorted({int(s) for s in stop_token_ids if 0 <= int(s) < v}))
     m_id = int(mask_token_id) if (mask_token_id is not None and 0 <= int(mask_token_id) < v) else None
+    if m_id is not None and m_id in stop_tuple:
+        raise ValueError(f"mask_token_id={m_id} cannot belong to stop_token_ids={stop_tuple}")
     tok_name = str(getattr(tokenizer, "name_or_path", "") or id(tokenizer))
+    tok_rev = str(getattr(tokenizer, "_commit_hash", "") or "")
+    tok_cls = type(tokenizer).__name__
     try:
         tok_len = int(len(tokenizer))
     except Exception:
         tok_len = v
 
-    cache_key = (tok_name, v, tok_len, stop_tuple, m_id, unicodedata.unidata_version)
+    raw_specials = set(int(x) for x in (getattr(tokenizer, "all_special_ids", None) or []) if 0 <= int(x) < v)
+    suppressed_specials = raw_specials - set(stop_tuple) - ({m_id} if m_id is not None else set())
+    cache_key = (
+        tok_cls,
+        tok_name,
+        tok_rev,
+        v,
+        tok_len,
+        stop_tuple,
+        m_id,
+        tuple(sorted(suppressed_specials)),
+        unicodedata.unidata_version,
+    )
     cached = _ROLE_TABLE_CACHE.get(cache_key)
     if cached is not None:
         return cached.to(device)
 
     stop_set = set(stop_tuple)
-    raw_specials = set(int(x) for x in (getattr(tokenizer, "all_special_ids", None) or []) if 0 <= int(x) < v)
-    suppressed_specials = raw_specials - stop_set - ({m_id} if m_id is not None else set())
 
     role_ids = torch.full((v,), ROLE_LEX, dtype=torch.uint8)
     unmapped_mask = torch.zeros((v,), dtype=torch.float32)
 
     n_fmt_special = 0
-    n_lex_unmapped = 0
+    n_fmt_unmapped = 0
     n_fmt_unicode = 0
     n_incomplete_utf8 = 0
 
@@ -176,9 +196,9 @@ def build_role_lookup_table(
             role_ids[tid] = ROLE_STOP
             continue
         if tid >= tok_len:
-            role_ids[tid] = ROLE_LEX
+            role_ids[tid] = ROLE_FMT
             unmapped_mask[tid] = 1.0
-            n_lex_unmapped += 1
+            n_fmt_unmapped += 1
             continue
         if tid in suppressed_specials:
             role_ids[tid] = ROLE_FMT
@@ -192,9 +212,9 @@ def build_role_lookup_table(
             except Exception:
                 piece = None
         if piece is None and callable(decode_fn) is False:
-            role_ids[tid] = ROLE_LEX
+            role_ids[tid] = ROLE_FMT
             unmapped_mask[tid] = 1.0
-            n_lex_unmapped += 1
+            n_fmt_unmapped += 1
             continue
 
         try:
@@ -219,19 +239,26 @@ def build_role_lookup_table(
     stop_mask = (role_ids == ROLE_STOP).float()
     lex_mask = (role_ids == ROLE_LEX).float()
     fmt_mask = (role_ids == ROLE_FMT).float()
+    role_hash = hashlib.sha256(role_ids.cpu().numpy().tobytes()).hexdigest()[:16]
     audit_meta = {
         "unicode_version": unicodedata.unidata_version,
+        "tokenizer_class": tok_cls,
+        "tokenizer_name_or_path": tok_name,
+        "tokenizer_revision": tok_rev or None,
         "vocab_size": v,
         "tok_vocab_len": tok_len,
         "n_mask": int((role_ids == ROLE_MASK).sum().item()),
         "n_stop": int(len(stop_set)),
         "n_fmt_special": int(n_fmt_special),
-        "n_lex_unmapped": int(n_lex_unmapped),
+        "n_fmt_unmapped": int(n_fmt_unmapped),
+        "n_lex_unmapped": 0,
         "n_fmt_unicode": int(n_fmt_unicode),
         "n_lex": int((role_ids == ROLE_LEX).sum().item()),
         "n_incomplete_utf8": int(n_incomplete_utf8),
         "stop_ids": list(stop_tuple),
+        "suppressed_special_ids_count": int(len(suppressed_specials)),
         "mask_token_id": m_id,
+        "role_table_hash": role_hash,
     }
     tbl = RoleLookupTable(
         role_ids=role_ids,
@@ -306,13 +333,15 @@ def compute_rcd_exposure(
     tilde_ell = torch.where(mask_b, ell.to(dtype=work_dtype), is_comm_lex.to(dtype=work_dtype))
     tilde_ell = tilde_ell * before_b.to(dtype=work_dtype)
 
-    d_l = tilde_ell.sum(dim=1).clamp_min(1.0)
+    d_l_raw = tilde_ell.sum(dim=1)
+    d_l = d_l_raw.clamp_min(1.0)
     rev_cum = torch.flip(torch.cumsum(torch.flip(tilde_ell, dims=[1]), dim=1), dims=[1])
     right_lex = (rev_cum - tilde_ell).clamp_min(0.0) * before_b.to(dtype=work_dtype)
     r = torch.where(before_b, e.to(dtype=work_dtype) * right_lex / d_l.unsqueeze(1), torch.zeros_like(tilde_ell))
 
     return {
         "boundary_pos": b_pos,
+        "D_l_raw": d_l_raw,
         "D_l": d_l,
         "tilde_ell": tilde_ell,
         "right_lex": right_lex,
@@ -338,6 +367,7 @@ def _solve_uniform_k_batch(
     floor_mode: str,
     neighbor_bit: bool,
     generator: torch.Generator | None,
+    tau_ref: float = 0.15,
 ) -> dict[str, Any]:
     """Exact batched O(kM + IM) ordinary-KL RCD solver on uniform-(M, k_eff) batch."""
     bsz, n_m = u_rows.shape
@@ -351,6 +381,8 @@ def _solve_uniform_k_batch(
             "base_opp": torch.zeros((bsz,), dtype=torch.float64, device=dev),
             "achieved_opp": torch.zeros((bsz,), dtype=torch.float64, device=dev),
             "opp_deficit": torch.zeros((bsz,), dtype=torch.float64, device=dev),
+            "floor_viol": torch.zeros((bsz,), dtype=torch.float64, device=dev),
+            "converged": torch.ones((bsz,), dtype=torch.bool, device=dev),
             "binding": torch.zeros((bsz,), dtype=torch.bool, device=dev),
             "nu": torch.zeros((bsz,), dtype=torch.float64, device=dev),
             "zeta_star": torch.zeros((bsz,), dtype=torch.float64, device=dev),
@@ -360,17 +392,19 @@ def _solve_uniform_k_batch(
             "tv_vs_plam": torch.zeros((bsz,), dtype=torch.float64, device=dev),
             "exp_rbar": torch.zeros((bsz,), dtype=torch.float64, device=dev),
             "logit_tv_cert": torch.zeros((bsz,), dtype=torch.float64, device=dev),
+            "pos0_prob": torch.zeros((bsz,), dtype=torch.float64, device=dev),
+            "pos1_prob": torch.zeros((bsz,), dtype=torch.float64, device=dev),
         }
 
-    # Precompute neighbor penalty when neighbor_bit=True
+    # Exact RCD_METHOD_SPEC neighbor_bit penalty: +lam * e_j * ell_{j-1} / D_l when j-1 in M_t \ S and pos(j) < B
     if neighbor_bit:
         adj = torch.zeros((bsz, n_m), dtype=torch.bool, device=dev)
         if n_m > 1:
             adj[:, 1:] = (mask_pos[:, 1:] == (mask_pos[:, :-1] + 1)) & (mask_pos[:, 1:] < boundary_pos.unsqueeze(1))
-        e_prev = torch.zeros((bsz, n_m), dtype=torch.float64, device=dev)
+        ell_prev = torch.zeros((bsz, n_m), dtype=torch.float64, device=dev)
         if n_m > 1:
-            e_prev[:, 1:] = e_rows[:, :-1]
-        nbr_r = torch.where(adj, e_prev * ell_rows / d_l.unsqueeze(1), torch.zeros_like(e_rows))
+            ell_prev[:, 1:] = ell_rows[:, :-1]
+        nbr_r = torch.where(adj, e_rows * ell_prev / d_l.unsqueeze(1), torch.zeros_like(e_rows))
         nbr_pen = float(lam) * nbr_r
     else:
         nbr_r = torch.zeros_like(r_rows)
@@ -379,13 +413,20 @@ def _solve_uniform_k_batch(
     if k_eff >= n_m:
         picked = torch.arange(n_m, dtype=torch.long, device=dev).unsqueeze(0).expand(bsz, n_m)
         a_val = a_rows[:, 0]
-        exp_rb = r_rows.sum(dim=1) - (nbr_r.sum(dim=1) if neighbor_bit else 0.0)
+        exp_rb = r_rows.sum(dim=1)
+        p0 = (mask_pos[:, 0] == 0).double()
+        if n_m >= 2:
+            p1 = ((mask_pos[:, 0] == 1) | (mask_pos[:, 1] == 1)).double()
+        else:
+            p1 = (mask_pos[:, 0] == 1).double()
         return {
             "picked_local": picked,
             "A_star": a_val,
             "base_opp": a_val,
             "achieved_opp": a_val,
             "opp_deficit": torch.zeros_like(a_val),
+            "floor_viol": torch.zeros_like(a_val),
+            "converged": torch.ones((bsz,), dtype=torch.bool, device=dev),
             "binding": torch.zeros((bsz,), dtype=torch.bool, device=dev),
             "nu": torch.zeros_like(a_val),
             "zeta_star": torch.zeros_like(a_val),
@@ -395,10 +436,12 @@ def _solve_uniform_k_batch(
             "tv_vs_plam": torch.zeros_like(a_val),
             "exp_rbar": exp_rb,
             "logit_tv_cert": torch.zeros_like(a_val),
+            "pos0_prob": p0,
+            "pos1_prob": p1,
         }
 
-    # Build CP15 log-partition E_cp[0, k] (pure confidence, for kl_vs_cp diagnostic)
-    u_cp = m_rows / float(tau)
+    # Build fixed CP(tau_ref=0.15) log-partition E_cp[0, k] (common reference across policies!)
+    u_cp = m_rows / float(tau_ref)
     E_cp = torch.full((bsz, n_m + 1, k_eff + 1), _NEG_INF, dtype=torch.float64, device=dev)
     E_cp[:, :, 0] = 0.0
     for j in range(n_m - 1, -1, -1):
@@ -408,6 +451,7 @@ def _solve_uniform_k_batch(
             u_cp[:, j : j + 1] + E_cp[:, j + 1, 0:max_b],
         )
     logZ_cp = E_cp[:, 0, k_eff]
+    need_m_dp = abs(float(tau) - float(tau_ref)) > 1e-12
 
     # Build risk-adjusted suffix DP E[j, b] (or E[j, b, z] when neighbor_bit=True), independent of nu
     if not neighbor_bit:
@@ -419,8 +463,9 @@ def _solve_uniform_k_batch(
                 E[:, j + 1, 1 : max_b + 1],
                 u_rows[:, j : j + 1] + E[:, j + 1, 0:max_b],
             )
-        # Exact expected rbar in suffix via backward DP R_dp[j, b]
+        # Exact expected rbar (and m when tau != tau_ref) in suffix via backward DP
         R_dp = torch.zeros((bsz, n_m + 1, k_eff + 1), dtype=torch.float64, device=dev)
+        M_dp = torch.zeros((bsz, n_m + 1, k_eff + 1), dtype=torch.float64, device=dev) if need_m_dp else None
         for j in range(n_m - 1, -1, -1):
             max_b = min(k_eff, n_m - j)
             log_take = (u_rows[:, j : j + 1] + E[:, j + 1, 0:max_b] - E[:, j, 1 : max_b + 1]).clamp(max=0.0)
@@ -429,9 +474,15 @@ def _solve_uniform_k_batch(
                 p_take * (r_rows[:, j : j + 1] + R_dp[:, j + 1, 0:max_b])
                 + (1.0 - p_take) * R_dp[:, j + 1, 1 : max_b + 1]
             )
+            if M_dp is not None:
+                M_dp[:, j, 1 : max_b + 1] = (
+                    p_take * (m_rows[:, j : j + 1] + M_dp[:, j + 1, 0:max_b])
+                    + (1.0 - p_take) * M_dp[:, j + 1, 1 : max_b + 1]
+                )
         n_lead = n_m - k_eff + 1
         d_lead = u_rows[:, :n_lead] + E[:, 1 : n_lead + 1, k_eff - 1]
         r_lead = r_rows[:, :n_lead] + R_dp[:, 1 : n_lead + 1, k_eff - 1]
+        m_lead = (m_rows[:, :n_lead] + M_dp[:, 1 : n_lead + 1, k_eff - 1]) if M_dp is not None else None
     else:
         E_nb = torch.full((bsz, n_m + 1, k_eff + 1, 2), _NEG_INF, dtype=torch.float64, device=dev)
         E_nb[:, :, 0, :] = 0.0
@@ -441,29 +492,36 @@ def _solve_uniform_k_batch(
             pen_j = nbr_pen[:, j : j + 1]
             E_nb[:, j, 1 : max_b + 1, 0] = torch.logaddexp(
                 E_nb[:, j + 1, 1 : max_b + 1, 0],
-                u_j + E_nb[:, j + 1, 0:max_b, 1],
+                (u_j - pen_j) + E_nb[:, j + 1, 0:max_b, 1],
             )
             E_nb[:, j, 1 : max_b + 1, 1] = torch.logaddexp(
                 E_nb[:, j + 1, 1 : max_b + 1, 0],
-                (u_j + pen_j) + E_nb[:, j + 1, 0:max_b, 1],
+                u_j + E_nb[:, j + 1, 0:max_b, 1],
             )
         R_dp_nb = torch.zeros((bsz, n_m + 1, k_eff + 1, 2), dtype=torch.float64, device=dev)
+        M_dp_nb = torch.zeros((bsz, n_m + 1, k_eff + 1, 2), dtype=torch.float64, device=dev) if need_m_dp else None
         for j in range(n_m - 1, -1, -1):
             max_b = min(k_eff, n_m - j)
             u_j = u_rows[:, j : j + 1]
             pen_j = nbr_pen[:, j : j + 1]
             for pt in (0, 1):
-                eff_u = (u_j + pen_j) if pt == 1 else u_j
-                eff_r = (r_rows[:, j : j + 1] - nbr_r[:, j : j + 1]) if pt == 1 else r_rows[:, j : j + 1]
+                eff_u = (u_j - pen_j) if pt == 0 else u_j
+                eff_r = (r_rows[:, j : j + 1] + nbr_r[:, j : j + 1]) if pt == 0 else r_rows[:, j : j + 1]
                 log_take = (eff_u + E_nb[:, j + 1, 0:max_b, 1] - E_nb[:, j, 1 : max_b + 1, pt]).clamp(max=0.0)
                 p_take = torch.where(E_nb[:, j, 1 : max_b + 1, pt] > -1e290, torch.exp(log_take), torch.zeros_like(log_take))
                 R_dp_nb[:, j, 1 : max_b + 1, pt] = (
                     p_take * (eff_r + R_dp_nb[:, j + 1, 0:max_b, 1])
                     + (1.0 - p_take) * R_dp_nb[:, j + 1, 1 : max_b + 1, 0]
                 )
+                if M_dp_nb is not None:
+                    M_dp_nb[:, j, 1 : max_b + 1, pt] = (
+                        p_take * (m_rows[:, j : j + 1] + M_dp_nb[:, j + 1, 0:max_b, 1])
+                        + (1.0 - p_take) * M_dp_nb[:, j + 1, 1 : max_b + 1, 0]
+                    )
         n_lead = n_m - k_eff + 1
-        d_lead = u_rows[:, :n_lead] + E_nb[:, 1 : n_lead + 1, k_eff - 1, 1]
-        r_lead = r_rows[:, :n_lead] + R_dp_nb[:, 1 : n_lead + 1, k_eff - 1, 1]
+        d_lead = (u_rows[:, :n_lead] - nbr_pen[:, :n_lead]) + E_nb[:, 1 : n_lead + 1, k_eff - 1, 1]
+        r_lead = (r_rows[:, :n_lead] + nbr_r[:, :n_lead]) + R_dp_nb[:, 1 : n_lead + 1, k_eff - 1, 1]
+        m_lead = (m_rows[:, :n_lead] + M_dp_nb[:, 1 : n_lead + 1, k_eff - 1, 1]) if M_dp_nb is not None else None
 
     a_lead = a_rows[:, :n_lead]
     A_star = a_lead.max(dim=-1).values.clamp(0.0, 1.0)
@@ -533,10 +591,26 @@ def _solve_uniform_k_batch(
 
     achieved_opp = (p_lead * a_lead).sum(dim=-1)
     opp_deficit = (A_star - base_opp).clamp_min(0.0)
+    floor_viol = (target - achieved_opp).clamp_min(0.0)
+    converged = (~active) | ((achieved_opp + 1e-6) >= target)
     exp_rbar = (p_lead * r_lead).sum(dim=-1)
     kl_vs_plam = (nu * achieved_opp - (logZ_q - logZ_plam)).clamp_min(0.0)
     tv_vs_plam = 0.5 * (p_lead - p_lead0).abs().sum(dim=-1)
-    kl_vs_cp = (nu * achieved_opp - float(lam) * exp_rbar - (logZ_q - logZ_cp)).clamp_min(0.0)
+    if m_lead is not None:
+        exp_m = (p_lead * m_lead).sum(dim=-1)
+        kl_vs_cp = ((1.0 / float(tau) - 1.0 / float(tau_ref)) * exp_m + nu * achieved_opp - float(lam) * exp_rbar - (logZ_q - logZ_cp)).clamp_min(0.0)
+    else:
+        kl_vs_cp = (nu * achieved_opp - float(lam) * exp_rbar - (logZ_q - logZ_cp)).clamp_min(0.0)
+
+    pos0_prob = torch.where(mask_pos[:, 0] == 0, p_lead[:, 0], torch.zeros_like(A_star))
+    if n_lead >= 2:
+        pos1_prob = torch.where(
+            mask_pos[:, 0] == 1,
+            p_lead[:, 0],
+            torch.where(mask_pos[:, 1] == 1, p_lead[:, 1], torch.zeros_like(A_star)),
+        )
+    else:
+        pos1_prob = torch.where(mask_pos[:, 0] == 1, p_lead[:, 0], torch.zeros_like(A_star))
 
     # Arbitrary-k logit-only TV(Q_R, Q_Rbar) certificate: min(1, (lam/4) * sum_{j=1}^{k-1} r_{(j)})
     if k_eff <= 1:
@@ -572,7 +646,7 @@ def _solve_uniform_k_batch(
             else:
                 e_take = E_nb[batch_arange, j + 1, b_safe - 1, 1]
                 e_cur = E_nb[batch_arange, j, b_safe, pt_state]
-                eff_u = u_rows[:, j] + torch.where(pt_state == 1, nbr_pen[:, j], torch.zeros_like(nbr_pen[:, j]))
+                eff_u = u_rows[:, j] - torch.where(pt_state == 0, nbr_pen[:, j], torch.zeros_like(nbr_pen[:, j]))
             p_take = torch.exp((eff_u + e_take - e_cur).clamp(max=0.0))
             force_take = b_rem >= (n_m - j)
             take = active_j & ((u_seq[:, j] < p_take) | force_take)
@@ -591,6 +665,8 @@ def _solve_uniform_k_batch(
         "base_opp": base_opp,
         "achieved_opp": achieved_opp,
         "opp_deficit": opp_deficit,
+        "floor_viol": floor_viol,
+        "converged": converged,
         "binding": active,
         "nu": nu,
         "zeta_star": zeta_star,
@@ -600,6 +676,8 @@ def _solve_uniform_k_batch(
         "tv_vs_plam": tv_vs_plam,
         "exp_rbar": exp_rbar,
         "logit_tv_cert": logit_tv_cert,
+        "pos0_prob": pos0_prob,
+        "pos1_prob": pos1_prob,
     }
 
 
@@ -619,6 +697,7 @@ def select_rcd_positions_batch(
     neighbor_bit: bool = False,
     boundary_pos_override: torch.Tensor | Sequence[int] | None = None,
     generator: torch.Generator | None = None,
+    tau_ref: float = 0.15,
 ) -> dict[str, Any]:
     """Batched GPU Role-Constrained Decoding (RCD) position selector for arbitrary k >= 0."""
     t0 = time.perf_counter()
@@ -660,12 +739,13 @@ def select_rcd_positions_batch(
     stat_tensors: dict[str, torch.Tensor] = {
         k: torch.zeros((bsz,), dtype=torch.float64, device=dev)
         for k in (
-            "A_star", "base_opp", "achieved_opp", "opp_deficit",
+            "A_star", "base_opp", "achieved_opp", "opp_deficit", "floor_viol",
             "nu", "zeta_star", "zeta_hi", "kl_vs_cp", "kl_vs_plam",
             "tv_vs_plam", "exp_rbar", "logit_tv_cert", "pos0_prob", "pos1_prob",
         )
     }
     stat_tensors["binding"] = torch.zeros((bsz,), dtype=torch.bool, device=dev)
+    stat_tensors["converged"] = torch.ones((bsz,), dtype=torch.bool, device=dev)
 
     # Group rows by (n_m, k_eff) (usually 1 group for entire batch!)
     groups: dict[tuple[int, int], list[int]] = {}
@@ -708,22 +788,19 @@ def select_rcd_positions_batch(
             floor_mode=floor_mode,
             neighbor_bit=neighbor_bit,
             generator=generator,
+            tau_ref=float(tau_ref),
         )
         abs_sel = mask_pos.gather(1, solved["picked_local"])  # [G, k_eff]
         selected_mask[r_idx.unsqueeze(1), abs_sel] = True
         for local_i, orig_r in enumerate(rows):
             selected_idx_list[orig_r] = abs_sel[local_i]
         for key in (
-            "A_star", "base_opp", "achieved_opp", "opp_deficit", "binding",
-            "nu", "zeta_star", "zeta_hi", "kl_vs_cp", "kl_vs_plam",
-            "tv_vs_plam", "exp_rbar", "logit_tv_cert",
+            "A_star", "base_opp", "achieved_opp", "opp_deficit", "floor_viol",
+            "converged", "binding", "nu", "zeta_star", "zeta_hi", "kl_vs_cp",
+            "kl_vs_plam", "tv_vs_plam", "exp_rbar", "logit_tv_cert",
+            "pos0_prob", "pos1_prob",
         ):
             stat_tensors[key][r_idx] = solved[key]
-
-    if seq_len >= 1:
-        stat_tensors["pos0_prob"] = selected_mask[:, 0].double()
-    if seq_len >= 2:
-        stat_tensors["pos1_prob"] = selected_mask[:, 1].double()
 
     wall_ms = (time.perf_counter() - t0) * 1000.0
     unmapped_masked = float(
@@ -736,6 +813,8 @@ def select_rcd_positions_batch(
         "base_opp": stat_tensors["base_opp"],
         "achieved_opp": stat_tensors["achieved_opp"],
         "opp_deficit": stat_tensors["opp_deficit"],
+        "floor_viol": stat_tensors["floor_viol"],
+        "converged": stat_tensors["converged"],
         "binding": stat_tensors["binding"],
         "nu": stat_tensors["nu"],
         "zeta_star": stat_tensors["zeta_star"],
@@ -761,6 +840,7 @@ def select_rcd_positions_batch(
         "unmapped_mass": sig["unmapped_mass"],
         "r": exp["r"],
         "D_l": exp["D_l"],
+        "D_l_raw": exp["D_l_raw"],
         "metrics": metrics,
     }
 
@@ -782,6 +862,9 @@ class RCDTelemetryTracker:
         self.role_table = role_table
         self._prev_state: dict[str, Any] | None = None
         self.n_row_steps: int = 0
+        self.max_floor_viol: float = 0.0
+        self.non_converged_steps: int = 0
+        self.zero_dl_raw_steps: int = 0
         self.sums: dict[str, float] = {
             "A_star": 0.0,
             "base_opp": 0.0,
@@ -811,6 +894,7 @@ class RCDTelemetryTracker:
             ph: {
                 "n_steps": 0.0,
                 "A_star": 0.0,
+                "achieved_opp": 0.0,
                 "opp_deficit": 0.0,
                 "binding": 0.0,
                 "kl_vs_cp": 0.0,
@@ -898,6 +982,12 @@ class RCDTelemetryTracker:
         self.sums["binding"] += float(m["binding"].float().sum().item())
         self.sums["unmapped_mass"] += float(m["unmapped_mass_mean"]) * float(bsz)
         self.sums["wall_ms"] += float(m["wall_ms"]) * float(bsz)
+        if "floor_viol" in m:
+            self.max_floor_viol = max(self.max_floor_viol, float(m["floor_viol"].max().item()))
+        if "converged" in m:
+            self.non_converged_steps += int((~m["converged"].bool()).sum().item())
+        if "D_l_raw" in rcd_out:
+            self.zero_dl_raw_steps += int((rcd_out["D_l_raw"] <= 0.0).sum().item())
 
         n_b_events = float(has_new_b.sum().item())
         n_before = float(sel_stop_before.sum().item())
@@ -915,7 +1005,7 @@ class RCDTelemetryTracker:
         ph = _phase_name(step_idx, self.total_steps)
         ps = self.phases[ph]
         ps["n_steps"] += float(bsz)
-        for key in ("A_star", "opp_deficit", "kl_vs_cp", "kl_vs_plam", "exp_rbar"):
+        for key in ("A_star", "achieved_opp", "opp_deficit", "kl_vs_cp", "kl_vs_plam", "exp_rbar"):
             ps[key] += float(m[key].sum().item())
         ps["binding"] += float(m["binding"].float().sum().item())
         ps["boundary_eos_events"] += n_b_events
@@ -926,9 +1016,17 @@ class RCDTelemetryTracker:
         if block_index is not None:
             bk = self.by_block.setdefault(
                 int(block_index),
-                {"n_steps": 0.0, "binding": 0.0, "boundary_eos_events": 0.0, "opp_deficit": 0.0},
+                {
+                    "n_steps": 0.0,
+                    "n_steps_visible": 0.0,
+                    "binding": 0.0,
+                    "boundary_eos_events": 0.0,
+                    "opp_deficit": 0.0,
+                },
             )
             bk["n_steps"] += float(bsz)
+            vis_rows = (b_pos > 0)
+            bk["n_steps_visible"] += float(vis_rows.float().sum().item())
             bk["binding"] += float(m["binding"].float().sum().item())
             bk["boundary_eos_events"] += n_b_events
             bk["opp_deficit"] += float(m["opp_deficit"].sum().item())
@@ -985,6 +1083,9 @@ class RCDTelemetryTracker:
             "rcd_mean_r_change": round(self.sums["r_change_sum"] / max(1.0, rc_cnt), 5) if rc_cnt > 0 else 0.0,
             "rcd_r_change_count": int(rc_cnt),
             "rcd_mean_wall_ms": round(self.sums["wall_ms"] / tot, 4),
+            "rcd_max_floor_viol": round(self.max_floor_viol, 9),
+            "rcd_non_converged_steps": int(self.non_converged_steps),
+            "rcd_zero_dl_raw_steps": int(self.zero_dl_raw_steps),
             "occluded_lex_tokens_total": int(self.sums["occluded_lex_tokens"]),
             "occluded_fmt_tokens_total": int(self.sums["occluded_fmt_tokens"]),
             "by_phase": {},
@@ -995,7 +1096,8 @@ class RCDTelemetryTracker:
             dpn = max(1.0, pn)
             out["by_phase"][ph] = {
                 "n_steps": int(pn),
-                "expected_u": round(ps["A_star"] / dpn, 5) if pn else 0.0,
+                "expected_u": round(ps["achieved_opp"] / dpn, 5) if pn else 0.0,
+                "rcd_mean_A_star": round(ps["A_star"] / dpn, 5) if pn else 0.0,
                 "expected_r": round(ps["exp_rbar"] / dpn, 5) if pn else 0.0,
                 "expected_h": 0.0,
                 "std_q0_u": 0.0,
@@ -1012,13 +1114,140 @@ class RCDTelemetryTracker:
             }
         for b_idx, bk in sorted(self.by_block.items()):
             bn = max(1.0, bk["n_steps"])
+            bvis = bk.get("n_steps_visible", 0.0)
             out["by_block"][str(b_idx)] = {
                 "n_steps": int(bk["n_steps"]),
+                "n_steps_visible": int(bvis),
                 "binding_rate": round(bk["binding"] / bn, 5),
+                "binding_rate_visible": round(bk["binding"] / bvis, 5) if bvis > 0 else 0.0,
                 "boundary_eos_event_rate": round(bk["boundary_eos_events"] / bn, 4),
+                "boundary_eos_event_rate_visible": round(bk["boundary_eos_events"] / bvis, 4) if bvis > 0 else 0.0,
                 "mean_opp_deficit": round(bk["opp_deficit"] / bn, 5),
+                "mean_opp_deficit_visible": round(bk["opp_deficit"] / bvis, 5) if bvis > 0 else 0.0,
             }
         return out
+
+
+def _build_qctrl_batches(
+    states: Sequence[tuple[torch.Tensor, torch.Tensor, int]],
+    *,
+    weights: Sequence[float] | None = None,
+    tau_ref: float = 0.15,
+) -> dict[str, Any]:
+    """Group calibration states by `k_eff` with padding mask and precompute CP(tau_ref) logZ_ref."""
+    groups_raw: dict[int, tuple[list[torch.Tensor], list[torch.Tensor], list[float], int]] = {}
+    fixed_r_sum = 0.0
+    total_w = 0.0
+    for idx, (m_vec, r_vec, k_val) in enumerate(states):
+        w_val = float(weights[idx]) if weights is not None else 1.0
+        if w_val <= 0.0:
+            continue
+        m64 = m_vec.detach().double().cpu()
+        r64 = r_vec.detach().double().cpu()
+        n_m = int(m64.numel())
+        k_eff = min(int(k_val), n_m)
+        total_w += w_val
+        if k_eff <= 0 or k_eff >= n_m:
+            if k_eff > 0:
+                fixed_r_sum += w_val * float(r64[:k_eff].sum().item())
+            continue
+        if k_eff not in groups_raw:
+            groups_raw[k_eff] = ([], [], [], n_m)
+        m_list, r_list, w_list, cur_max_m = groups_raw[k_eff]
+        m_list.append(m64)
+        r_list.append(r64)
+        w_list.append(w_val)
+        if n_m > cur_max_m:
+            groups_raw[k_eff] = (m_list, r_list, w_list, n_m)
+
+    batches: list[dict[str, Any]] = []
+    for k_eff, (m_list, r_list, w_list, max_m) in groups_raw.items():
+        bsz = len(m_list)
+        m_b = torch.zeros((bsz, max_m), dtype=torch.float64)
+        r_b = torch.zeros((bsz, max_m), dtype=torch.float64)
+        vm_b = torch.zeros((bsz, max_m), dtype=torch.bool)
+        for i, (mv, rv) in enumerate(zip(m_list, r_list)):
+            ln = int(mv.numel())
+            m_b[i, :ln] = mv
+            r_b[i, :ln] = rv
+            vm_b[i, :ln] = True
+        w_b = torch.tensor(w_list, dtype=torch.float64)
+
+        u_ref = m_b / float(tau_ref)
+        E_ref = torch.full((bsz, max_m + 1, k_eff + 1), _NEG_INF, dtype=torch.float64)
+        E_ref[:, :, 0] = 0.0
+        for j in range(max_m - 1, -1, -1):
+            vj = vm_b[:, j : j + 1]
+            cand_e = torch.logaddexp(E_ref[:, j + 1, 1:], u_ref[:, j : j + 1] + E_ref[:, j + 1, :-1])
+            E_ref[:, j, 1:] = torch.where(vj, cand_e, E_ref[:, j + 1, 1:])
+        batches.append({
+            "max_m": max_m,
+            "k_eff": k_eff,
+            "m_b": m_b,
+            "r_b": r_b,
+            "vm_b": vm_b,
+            "w_b": w_b,
+            "logZ_ref": E_ref[:, 0, k_eff],
+        })
+    return {
+        "batches": batches,
+        "fixed_r_sum": fixed_r_sum,
+        "total_w": total_w,
+        "tau_ref": float(tau_ref),
+    }
+
+
+@torch.no_grad()
+def _eval_qctrl_batches(
+    cache: dict[str, Any],
+    *,
+    tau_prime: float,
+    lam_prime: float,
+) -> tuple[float, float]:
+    total_w = float(cache["total_w"])
+    if total_w <= 0.0:
+        return 0.0, 0.0
+    tau_ref = float(cache["tau_ref"])
+    tot_kl = 0.0
+    tot_r = float(cache["fixed_r_sum"])
+    inv_diff = 1.0 / float(tau_prime) - 1.0 / tau_ref
+
+    for blk in cache["batches"]:
+        max_m = int(blk["max_m"])
+        k_eff = int(blk["k_eff"])
+        m_b = blk["m_b"]
+        r_b = blk["r_b"]
+        vm_b = blk["vm_b"]
+        w_b = blk["w_b"]
+        logZ_ref = blk["logZ_ref"]
+        bsz = m_b.shape[0]
+
+        u_ctrl = m_b / float(tau_prime) - float(lam_prime) * r_b
+        E_ctrl = torch.full((bsz, max_m + 1, k_eff + 1), _NEG_INF, dtype=torch.float64)
+        E_ctrl[:, :, 0] = 0.0
+        for j in range(max_m - 1, -1, -1):
+            vj = vm_b[:, j : j + 1]
+            cand_e = torch.logaddexp(E_ctrl[:, j + 1, 1:], u_ctrl[:, j : j + 1] + E_ctrl[:, j + 1, :-1])
+            E_ctrl[:, j, 1:] = torch.where(vj, cand_e, E_ctrl[:, j + 1, 1:])
+
+        M_dp = torch.zeros((bsz, max_m + 1, k_eff + 1), dtype=torch.float64)
+        R_dp = torch.zeros((bsz, max_m + 1, k_eff + 1), dtype=torch.float64)
+        for j in range(max_m - 1, -1, -1):
+            vj = vm_b[:, j : j + 1]
+            log_take = (u_ctrl[:, j : j + 1] + E_ctrl[:, j + 1, :-1] - E_ctrl[:, j, 1:]).clamp(max=0.0)
+            p_take = torch.where(E_ctrl[:, j, 1:] > -1e290, torch.exp(log_take), torch.zeros_like(log_take))
+            new_m = p_take * (m_b[:, j : j + 1] + M_dp[:, j + 1, :-1]) + (1.0 - p_take) * M_dp[:, j + 1, 1:]
+            new_r = p_take * (r_b[:, j : j + 1] + R_dp[:, j + 1, :-1]) + (1.0 - p_take) * R_dp[:, j + 1, 1:]
+            M_dp[:, j, 1:] = torch.where(vj, new_m, M_dp[:, j + 1, 1:])
+            R_dp[:, j, 1:] = torch.where(vj, new_r, R_dp[:, j + 1, 1:])
+
+        exp_m = M_dp[:, 0, k_eff]
+        exp_r = R_dp[:, 0, k_eff]
+        kl = (inv_diff * exp_m - float(lam_prime) * exp_r - (E_ctrl[:, 0, k_eff] - logZ_ref)).clamp_min(0.0)
+        tot_kl += float((w_b * kl).sum().item())
+        tot_r += float((w_b * exp_r).sum().item())
+
+    return tot_kl / total_w, tot_r / total_w
 
 
 @torch.no_grad()
@@ -1028,53 +1257,13 @@ def _eval_unconstrained_cp_stats(
     tau_prime: float,
     lam_prime: float,
     tau_ref: float = 0.15,
+    weights: Sequence[float] | None = None,
 ) -> tuple[float, float]:
-    """Compute mean (KL(Q_ctrl || CP_ref), E_{Q_ctrl}[R_bar]) across sampled states."""
+    """Compute weighted mean (KL(Q_ctrl || CP_ref), E_{Q_ctrl}[R_bar]) via batched DP."""
     if not states:
         return 0.0, 0.0
-    tot_kl = 0.0
-    tot_r = 0.0
-    for m_vec, r_vec, k_val in states:
-        m64 = m_vec.double()
-        r64 = r_vec.double()
-        n_m = m64.numel()
-        k_eff = min(int(k_val), n_m)
-        if k_eff <= 0 or k_eff >= n_m:
-            tot_r += float(r64[:k_eff].sum().item()) if k_eff > 0 else 0.0
-            continue
-        u_ref = m64 / float(tau_ref)
-        u_ctrl = m64 / float(tau_prime) - float(lam_prime) * r64
-        E_ref = torch.full((n_m + 1, k_eff + 1), _NEG_INF, dtype=torch.float64, device=m64.device)
-        E_ctrl = torch.full((n_m + 1, k_eff + 1), _NEG_INF, dtype=torch.float64, device=m64.device)
-        E_ref[:, 0] = 0.0
-        E_ctrl[:, 0] = 0.0
-        for j in range(n_m - 1, -1, -1):
-            max_b = min(k_eff, n_m - j)
-            E_ref[j, 1 : max_b + 1] = torch.logaddexp(E_ref[j + 1, 1 : max_b + 1], u_ref[j] + E_ref[j + 1, 0:max_b])
-            E_ctrl[j, 1 : max_b + 1] = torch.logaddexp(E_ctrl[j + 1, 1 : max_b + 1], u_ctrl[j] + E_ctrl[j + 1, 0:max_b])
-
-        # Exact expected m and r under Q_ctrl via forward marginal DP
-        M_dp = torch.zeros((n_m + 1, k_eff + 1), dtype=torch.float64, device=m64.device)
-        R_dp = torch.zeros((n_m + 1, k_eff + 1), dtype=torch.float64, device=m64.device)
-        for j in range(n_m - 1, -1, -1):
-            max_b = min(k_eff, n_m - j)
-            log_take = (u_ctrl[j] + E_ctrl[j + 1, 0:max_b] - E_ctrl[j, 1 : max_b + 1]).clamp(max=0.0)
-            p_take = torch.where(E_ctrl[j, 1 : max_b + 1] > -1e290, torch.exp(log_take), torch.zeros_like(log_take))
-            M_dp[j, 1 : max_b + 1] = p_take * (m64[j] + M_dp[j + 1, 0:max_b]) + (1.0 - p_take) * M_dp[j + 1, 1 : max_b + 1]
-            R_dp[j, 1 : max_b + 1] = p_take * (r64[j] + R_dp[j + 1, 0:max_b]) + (1.0 - p_take) * R_dp[j + 1, 1 : max_b + 1]
-
-        exp_m = float(M_dp[0, k_eff].item())
-        exp_r = float(R_dp[0, k_eff].item())
-        kl = (
-            (1.0 / float(tau_prime) - 1.0 / float(tau_ref)) * exp_m
-            - float(lam_prime) * exp_r
-            - float((E_ctrl[0, k_eff] - E_ref[0, k_eff]).item())
-        )
-        tot_kl += max(0.0, kl)
-        tot_r += exp_r
-
-    n = float(len(states))
-    return tot_kl / n, tot_r / n
+    cache = _build_qctrl_batches(states, weights=weights, tau_ref=tau_ref)
+    return _eval_qctrl_batches(cache, tau_prime=tau_prime, lam_prime=lam_prime)
 
 
 def calibrate_unconstrained_control(
@@ -1083,6 +1272,7 @@ def calibrate_unconstrained_control(
     target_kl: float,
     target_rbar: float,
     tau_ref: float = 0.15,
+    weights: Sequence[float] | None = None,
 ) -> dict[str, float]:
     """Calibrate (tau', lam') for Q_ctrl(S) \\propto exp(sum m/tau' - lam' R_bar) to match RCD."""
     if not states:
@@ -1097,16 +1287,23 @@ def calibrate_unconstrained_control(
             "residual_rbar": float(target_rbar),
         }
 
+    cache = _build_qctrl_batches(states, weights=weights, tau_ref=tau_ref)
     kl_scale = max(float(target_kl), 1e-4)
     r_scale = max(float(target_rbar), 1e-4)
+    eval_cache: dict[tuple[float, float], tuple[float, float, float]] = {}
 
     def loss_fn(tp: float, lp: float) -> tuple[float, float, float]:
-        ak, ar = _eval_unconstrained_cp_stats(states, tau_prime=tp, lam_prime=lp, tau_ref=tau_ref)
+        key = (round(float(tp), 7), round(float(lp), 7))
+        cached_val = eval_cache.get(key)
+        if cached_val is not None:
+            return cached_val
+        ak, ar = _eval_qctrl_batches(cache, tau_prime=tp, lam_prime=lp)
         err = ((ak - target_kl) / kl_scale) ** 2 + ((ar - target_rbar) / r_scale) ** 2
+        eval_cache[key] = (err, ak, ar)
         return err, ak, ar
 
     best = (float("inf"), float(tau_ref), 18.0, 0.0, 0.0)
-    tau_grid = [0.08, 0.10, 0.12, 0.15, 0.20, 0.25, 0.35, 0.50]
+    tau_grid = [0.08, 0.12, 0.15, 0.20, 0.30, 0.45]
     lam_grid = [0.0, 6.0, 12.0, 18.0, 24.0, 36.0]
     for tp in tau_grid:
         for lp in lam_grid:
@@ -1118,6 +1315,8 @@ def calibrate_unconstrained_control(
     _, cur_t, cur_l, cur_ak, cur_ar = best
     dt, dl = 0.04, 4.0
     for _ in range(10):
+        if best[0] < 1e-6:
+            break
         improved = False
         for nt, nl in (
             (cur_t + dt, cur_l),

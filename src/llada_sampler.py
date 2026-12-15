@@ -9,6 +9,7 @@ import torch
 import torch.distributions as dists
 import torch.nn.functional as F
 
+from src.data_utils import decode_ids_clipped_at_stop
 from src.metrics.trajectory import safe_decode_ids
 from src.rac_sampler import (
     DEFAULT_PRIOR_MODE,
@@ -927,7 +928,13 @@ def generate_llada_batch(
                 del outputs, gen_logits, cand_stats, x0_gen, chosen_raw_gen, chosen_sample_gen, chosen_rank_gen, max_prob_gen, margin_gen, neg_ent_gen, tok_ent_gen, raw_probs_gen, sample_probs_gen
 
     gen_ids = x[:, prompt_len:].detach().cpu()
-    texts = [safe_decode_ids(tokenizer, row.tolist(), skip_special_tokens=False) for row in gen_ids]
+    if rcd_enable or exclude_mask_logit:
+        texts = [
+            decode_ids_clipped_at_stop(tokenizer, row.tolist(), stop_ids_tuple, skip_special_tokens=True)
+            for row in gen_ids
+        ]
+    else:
+        texts = [safe_decode_ids(tokenizer, row.tolist(), skip_special_tokens=False) for row in gen_ids]
     ent_tensor = (
         torch.stack(step_mask_entropy_list, dim=1)
         if step_mask_entropy_list

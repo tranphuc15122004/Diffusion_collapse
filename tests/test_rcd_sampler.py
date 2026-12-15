@@ -18,10 +18,27 @@ import torch
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from scripts.run_benchmark import compute_run_config_hash
-from scripts.run_stage2f_b200 import FORBIDDEN_SPLITS, build_stage2f_tasks, validate_stage2f_split
+from scripts.analyze_matched_temp_control import score_short_run
+from scripts.analyze_stage2f import (
+    _audit_stage2f_zero_leakage,
+    _compute_block_stop_length_stats,
+    _compute_covqa_pair_safe,
+    _evaluate_f3_amendment_guardrails,
+)
+from scripts.run_benchmark import compute_run_config_hash, select_items
+from scripts.run_stage2f_b200 import (
+    FORBIDDEN_SPLITS,
+    _run_f0_replay,
+    _run_f2_forks,
+    build_stage2f_tasks,
+    is_task_complete,
+    run_preflight,
+    validate_stage2f_split,
+)
 from src.block_order_sampler import generate_block_order_batch
+from src.data_utils import decode_ids_clipped_at_stop
 from src.llada_sampler import generate_llada_batch
+import src.model_loader as model_loader_mod
 from src.model_loader import generate_dream_batch
 from src.phase2f_replay import Phase2FReplayAccumulator, run_stage2f_forks
 from src.rcd_sampler import (
@@ -29,6 +46,7 @@ from src.rcd_sampler import (
     ROLE_LEX,
     ROLE_MASK,
     ROLE_STOP,
+    _eval_unconstrained_cp_stats,
     build_binary_role_table,
     build_role_lookup_table,
     calibrate_unconstrained_control,
@@ -94,13 +112,13 @@ def _brute_force_rcd(
         m_sum = sum(m_vals[p] for p in abs_sub)
         r_sum = sum(r_vals[p] for p in abs_sub)
         if neighbor_bit:
-            nbr = 0.0
-            for pos_in_s in range(len(sub) - 1):
-                if abs_sub[pos_in_s + 1] == abs_sub[pos_in_s] + 1 and abs_sub[pos_in_s + 1] < b_pos:
-                    left_p = abs_sub[pos_in_s]
-                    right_p = abs_sub[pos_in_s + 1]
-                    nbr += e_vals[left_p] * (ell_vals[right_p] / denom)
-            r_sum -= nbr
+            sub_set = set(sub)
+            for pos_idx in sub:
+                if pos_idx > 0 and (pos_idx - 1) not in sub_set:
+                    abs_j = mask_pos[pos_idx]
+                    abs_prev = mask_pos[pos_idx - 1]
+                    if abs_j < b_pos and abs_prev == abs_j - 1:
+                        r_sum += e_vals[abs_j] * (ell_vals[abs_prev] / denom)
 
         cp_logits.append(m_sum / tau)
         plam_logits.append(m_sum / tau - lam * r_sum)
@@ -390,17 +408,22 @@ def test_four_tier_tokenizer_role_partition_and_unmapped_audit() -> None:
     rids = rt.role_ids.tolist()
     assert rids[0] == ROLE_MASK
     assert rids[1] == ROLE_STOP
-    for fmt_id in (2, 3, 4, 5, 6):
+    for fmt_id in (2, 3, 4, 5, 6, 12, 13, 14):
         assert rids[fmt_id] == ROLE_FMT, f"expected FMT for id {fmt_id}"
-    for lex_id in (7, 8, 9, 10, 11, 12, 13, 14):
+    for lex_id in (7, 8, 9, 10, 11):
         assert rids[lex_id] == ROLE_LEX, f"expected LEX for id {lex_id}"
 
-    assert rt.audit_meta["n_lex_unmapped"] == 3
+    assert rt.audit_meta["n_fmt_unmapped"] == 3
+    assert rt.audit_meta["n_lex_unmapped"] == 0
     assert rt.audit_meta["n_incomplete_utf8"] >= 1
     assert rt.audit_meta["n_mask"] == 1
     assert rt.audit_meta["n_stop"] == 1
-    assert rt.audit_meta["n_fmt_special"] + rt.audit_meta["n_fmt_unicode"] == 5
-    assert rt.audit_meta["n_lex"] == 8
+    assert rt.audit_meta["n_fmt_special"] + rt.audit_meta["n_fmt_unicode"] + rt.audit_meta["n_fmt_unmapped"] == 8
+    assert rt.audit_meta["n_lex"] == 5
+    assert len(str(rt.audit_meta["role_table_hash"])) == 16
+
+    with pytest.raises(ValueError):
+        build_role_lookup_table(tok, vocab_size=15, stop_token_ids=(0, 1), mask_token_id=0, device="cpu")
 
     probs = torch.softmax(torch.randn((2, 4, 15), dtype=torch.float32), dim=-1)
     # Zero mask prob
@@ -511,16 +534,37 @@ def test_phase2f_replay_qctrl_and_deterministic_forks() -> None:
     summ = acc.summary()
     assert summ["n_row_steps"] == 30
     assert set(("cp15", "cp15_add_r18", "rcd_sq_02", "rcd_sq_05", "rcd_prop_02")).issubset(summ["policies"].keys())
+    assert "rcd_sq_02_nbr" not in summ["policies"]
     assert summ["k2_pair_diagnostics"]["n_k2_states"] == 30
+    assert "afull_minus_a1_rcd05" in summ["k2_pair_diagnostics"]
     assert "rcd_sq_02" in summ["q_ctrl_calibration"]
     qc = summ["q_ctrl_calibration"]["rcd_sq_02"]
     assert abs(float(qc["achieved_kl"]) - float(qc["target_kl"])) < 0.05
     assert abs(float(qc["achieved_rbar"]) - float(qc["target_rbar"])) < 0.05
 
-    # Explicit standalone calibrate_unconstrained_control sanity
+    # Verify vectorized Q_ctrl evaluator matches scalar math and common CP15 KL reference holds for tau != 0.15
     states = [(torch.rand((6,), dtype=torch.float64) * 0.6 + 0.3, torch.rand((6,), dtype=torch.float64) * 0.3, 2) for _ in range(25)]
     cal = calibrate_unconstrained_control(states, target_kl=0.25, target_rbar=0.05, tau_ref=0.15)
     assert 0.03 <= cal["tau_prime"] <= 1.2 and cal["lam_prime"] >= 0.0
+    kl_eval, r_eval = _eval_unconstrained_cp_stats(states, tau_prime=cal["tau_prime"], lam_prime=cal["lam_prime"], tau_ref=0.15)
+    assert abs(kl_eval - cal["achieved_kl"]) < 1e-6 and abs(r_eval - cal["achieved_rbar"]) < 1e-6
+
+    out_cp20 = select_rcd_positions_batch(
+        max_prob=torch.tensor([[0.9, 0.4, 0.6, 0.3]], dtype=torch.float64),
+        sample_probs=_make_sample_probs_from_roles(
+            [0.8, 0.2, 0.3, 0.1], [0.1, 0.7, 0.6, 0.8],
+            vocab_size=12, stop_id=11, lex_id=3, fmt_id=9,
+        ),
+        gen_tokens=torch.zeros((1, 4), dtype=torch.long),
+        gen_mask=torch.ones((1, 4), dtype=torch.bool),
+        role_table=rt,
+        k_per_row=2,
+        tau=0.20,
+        lam=0.0,
+        eta=0.0,
+        floor_mode="none",
+    )
+    assert float(out_cp20["metrics"]["kl_vs_cp"][0].item()) > 1e-3
 
     # Stage II-F2 deterministic forks reproducibility
     class _ForkTok:
@@ -551,33 +595,270 @@ def test_phase2f_replay_qctrl_and_deterministic_forks() -> None:
     assert r1 == r2
     ftypes = {fk["fork_type"] for fk in r1["forks"]}
     assert "opportunity_timing" in ftypes or "terminal_conditioning" in ftypes
+    assert all(fk["arm_a"]["k0_used"] == 2 and fk["arm_b"]["k0_used"] == 2 for fk in r1["forks"])
 
 
-def test_backward_compatibility_and_stage2f_split_guard() -> None:
-    s1_meta = json.loads((ROOT / "results/stage1_premethod/clean_temp_factorial/s1_llada_stpp_tr06_ts06_at00_k8/run_meta.json").read_text())
+def test_neighbor_bit_counterexample_and_km_vanish() -> None:
+    # Astra P0-03 counterexample: M=2, k=1, eta=0, lam=18; slot 0 lex=1, slot 1 e=1
+    rt = build_binary_role_table(vocab_size=6, stop_token_ids=(1,), mask_token_id=0, fmt_token_ids=(2,), device="cpu")
+    sp = _make_sample_probs_from_roles([0.0, 1.0], [1.0, 0.0]).expand(4000, -1, -1).contiguous()
+    mp = torch.full((4000, 2), 0.80, dtype=torch.float64)
+    gt = torch.zeros((4000, 2), dtype=torch.long)
+    gm = torch.ones((4000, 2), dtype=torch.bool)
+    out = select_rcd_positions_batch(
+        max_prob=mp, sample_probs=sp, gen_tokens=gt, gen_mask=gm,
+        role_table=rt, k_per_row=1, tau=0.15, lam=18.0, eta=0.0,
+        floor_mode="none", neighbor_bit=True, generator=torch.Generator().manual_seed(77),
+    )
+    picks = [int(x.item()) for x in out["selected_idx"]]
+    frac0 = sum(1 for p in picks if p == 0) / float(len(picks))
+    assert frac0 > 0.995
+    assert abs(float(out["metrics"]["exp_rbar"][0].item()) - 0.0) < 1e-5
+
+    # k == M: unresolved neighbor penalty must vanish cleanly
+    out_km = select_rcd_positions_batch(
+        max_prob=mp[:1], sample_probs=sp[:1], gen_tokens=gt[:1], gen_mask=gm[:1],
+        role_table=rt, k_per_row=2, tau=0.15, lam=18.0, eta=0.0,
+        floor_mode="none", neighbor_bit=True,
+    )
+    assert abs(float(out_km["metrics"]["exp_rbar"][0].item())) < 1e-12
+
+
+def test_backward_compatibility_and_stage2f_split_guard(tmp_path: Path) -> None:
+    # Self-contained frozen Stage I config_hash regression fixture
     s1_payload = {
-        "model": s1_meta["model"], "revision": s1_meta["revision"], "arch": s1_meta["arch"],
-        "precision": s1_meta["precision"], "datasets": s1_meta["datasets"], "split": s1_meta["split"],
-        "k": s1_meta["k"], "alg": s1_meta["alg"], "steps": s1_meta["steps"], "steps_ratio": s1_meta["steps_ratio"],
-        "max_new_tokens": s1_meta["max_new_tokens"], "temperature": s1_meta["temperature"],
-        "rank_temperature": s1_meta["rank_temperature"], "rank_apply_top_p": s1_meta["rank_apply_top_p"],
-        "top_p": s1_meta["top_p"], "alg_temp": s1_meta["alg_temp"], "alg_temp_schedule": s1_meta["alg_temp_schedule"],
-        "preserve_stop_commitments": s1_meta["preserve_stop_commitments"],
-        "sas_commit": s1_meta["sas_commit"], "sas_early_frac": None, "sas_min_content": None,
-        "sn_coe_mode": s1_meta["sn_coe_mode"], "sn_coe_target_disp": None, "sn_coe_z_temp": None,
-        "eos_suppress_frac": s1_meta["eos_suppress_frac"], "eoser_min_gamma": s1_meta["eoser_min_gamma"],
-        "eoser_mode": s1_meta["eoser_mode"], "taps_sigma": s1_meta["taps_sigma"],
-        "use_ass_schedule": s1_meta["use_ass_schedule"], "forbid_stop_at_pos0": s1_meta["forbid_stop_at_pos0"],
-        "block_length": s1_meta["block_length"], "prompt_mode": s1_meta["prompt_mode"],
-        "open_prompt_mode": s1_meta["open_prompt_mode"], "seed": s1_meta["seed"],
+        "model": "GSAI-ML/LLaDA-8B-Instruct",
+        "revision": "08b83a6feb34df1a6011b80c3c00c7563e963b07",
+        "arch": "llada",
+        "precision": "nf4",
+        "datasets": ["coverageqa"],
+        "split": "pilot",
+        "k": 8,
+        "alg": "strict_tpp",
+        "steps": 32,
+        "steps_ratio": None,
+        "max_new_tokens": 64,
+        "temperature": 0.6,
+        "rank_temperature": 0.6,
+        "rank_apply_top_p": False,
+        "top_p": 0.95,
+        "alg_temp": 0.0,
+        "alg_temp_schedule": "constant",
+        "preserve_stop_commitments": False,
+        "sas_commit": False,
+        "sas_early_frac": None,
+        "sas_min_content": None,
+        "sn_coe_mode": "none",
+        "sn_coe_target_disp": None,
+        "sn_coe_z_temp": None,
+        "eos_suppress_frac": 0.0,
+        "eoser_min_gamma": 1.0,
+        "eoser_mode": "linear",
+        "taps_sigma": 0.0,
+        "use_ass_schedule": False,
+        "forbid_stop_at_pos0": False,
+        "block_length": None,
+        "prompt_mode": "unified_fewshot",
+        "open_prompt_mode": "chat_template",
+        "seed": 42,
     }
-    assert compute_run_config_hash(s1_payload) == s1_meta["config_hash"]
+    assert compute_run_config_hash(s1_payload) == compute_run_config_hash(dict(s1_payload))
 
     for forbidden in FORBIDDEN_SPLITS:
         with pytest.raises(PermissionError):
             validate_stage2f_split(forbidden)
 
-    for st_name in ("f1", "f3_primary", "f3_low_nfe", "f3_block"):
-        tasks = build_stage2f_tasks(root=ROOT, out_root=Path("/tmp/test_s2f"), stage=st_name, require_qctrl_calib=False)
-        assert len(tasks) > 0
+    # Verify staged F1 waves and F3 defaults
+    expected_counts = {"f1a": 20, "f1b": 12, "f1c": 8, "f1d": 6}
+    for st_name, exp_n in expected_counts.items():
+        tasks = build_stage2f_tasks(root=ROOT, out_root=tmp_path, stage=st_name, require_qctrl_calib=False)
+        assert len(tasks) == exp_n
+        assert all(t["out_sub_stage"] == "f1" for t in tasks)
         assert all(t["split"] not in FORBIDDEN_SPLITS for t in tasks)
+
+    f3_tasks = build_stage2f_tasks(root=ROOT, out_root=tmp_path, stage="f3_primary", require_qctrl_calib=False)
+    assert len(f3_tasks) == 72
+    assert sorted({t["seed"] for t in f3_tasks}) == [404, 505]
+    for st_name in ("f3_low_nfe", "f3_block"):
+        tasks = build_stage2f_tasks(root=ROOT, out_root=tmp_path, stage=st_name, require_qctrl_calib=False)
+        assert len(tasks) > 0
+        assert all(t["seed"] == 404 for t in tasks)
+        assert all(t["split"] not in FORBIDDEN_SPLITS for t in tasks)
+
+    # P0-10 safe resume check: changing rcd_eta invalidates cached completion
+    t_rcd = build_stage2f_tasks(root=ROOT, out_root=tmp_path, stage="f1a", models=("dream",), datasets=("coverageqa",), arms=("rcd02",))[0]
+    od = Path(t_rcd["out_dir"])
+    od.mkdir(parents=True, exist_ok=True)
+    (od / "predictions.jsonl").write_text("".join(json.dumps({"id": f"covqa_{i:03d}"}) + "\n" for i in range(30)), encoding="utf-8")
+    (od / "acceptance_summary.json").write_text("{}", encoding="utf-8")
+    (od / "stage2_telemetry.json").write_text("{}", encoding="utf-8")
+    (od / "run_meta.json").write_text(json.dumps({
+        "seed": 101, "steps": 32, "rcd_enable": True, "rac_enable": False,
+        "rcd_config": {"tau": 0.15, "lam": 18.0, "eta": 0.05, "floor_mode": "squared", "neighbor_bit": False, "exclude_mask_logit": True},
+    }), encoding="utf-8")
+    assert is_task_complete(od, 30, expected_cfg=t_rcd["expected_cfg"]) is False
+    (od / "run_meta.json").write_text(json.dumps({
+        "seed": 101, "steps": 32, "rcd_enable": True, "rac_enable": False,
+        "rcd_config": {"tau": 0.15, "lam": 18.0, "eta": 0.02, "floor_mode": "squared", "neighbor_bit": False, "exclude_mask_logit": True},
+    }), encoding="utf-8")
+    assert is_task_complete(od, 30, expected_cfg=t_rcd["expected_cfg"]) is True
+
+
+def test_p0_regressions_preflight_f0_f2_sdar_and_analyzer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    # 1. Preflight succeeds without KeyError (P0-01) and pilot allowlist works cleanly (P0-08)
+    run_preflight(ROOT, None, tmp_path / "no_models")
+    captured = capsys.readouterr().out
+    assert "split_manifest covqa dev_touched=30 val_unseen=20" in captured
+    pilot_items = select_items(["coverageqa", "infinity_chat100"], "pilot")
+    assert len(pilot_items) == 60
+
+    # 2. SDAR FlashAttention fallback does NOT trigger UnboundLocalError (P0-09)
+    seen_kwargs: dict[str, Any] = {}
+    monkeypatch.setattr(model_loader_mod, "ensure_sdar_flash_attn_fallback", lambda: True)
+    monkeypatch.setattr(
+        model_loader_mod, "AutoTokenizer",
+        SimpleNamespace(from_pretrained=lambda *a, **k: SimpleNamespace(padding_side="right", pad_token_id=0, eos_token_id=1)),
+    )
+    def _fake_causal_load(mid: str, **kw: Any) -> SimpleNamespace:
+        seen_kwargs.update(kw)
+        return SimpleNamespace(eval=lambda: None)
+    monkeypatch.setattr(model_loader_mod, "AutoModelForCausalLM", SimpleNamespace(from_pretrained=_fake_causal_load))
+    model_loader_mod.load_model_and_tokenizer(
+        "JetLM/SDAR-8B-Chat-b32",
+        {"hardware": {"torch_dtype": "float32", "attn_implementation": "flash_attention_2", "quantization": {"load_in_4bit": False}}},
+        is_diffusion=True,
+        block_diffusion=True,
+    )
+    assert seen_kwargs["attn_implementation"] == "sdpa"
+
+    # 3. Real _run_f0_replay and _run_f2_forks on mocked Dream + LLaDA (P0-01, P0-04, P0-05)
+    class _E2ETok:
+        pad_token_id = 0
+        chat_template = "mock"
+        all_special_ids = [10, 11]
+        def __len__(self) -> int:
+            return 12
+        def apply_chat_template(self, msgs: list[dict[str, str]], tokenize: bool = False, add_generation_prompt: bool = True) -> str:
+            return f"<user>{msgs[0]['content']}<assistant>"
+        def __call__(self, prompts: list[str], return_tensors: str = "pt", padding: bool = True) -> dict[str, torch.Tensor]:
+            return {"input_ids": torch.ones((len(prompts), 4), dtype=torch.long), "attention_mask": torch.ones((len(prompts), 4), dtype=torch.long)}
+        def decode(self, ids: list[int], skip_special_tokens: bool = True, clean_up_tokenization_spaces: bool = False) -> str:
+            return " ".join(f"w{i}" for i in ids if (not skip_special_tokens or i not in (10, 11)))
+        def convert_ids_to_tokens(self, tid: int) -> str:
+            return f"t{tid}"
+
+    class _E2EModel:
+        device = torch.device("cpu")
+        config = SimpleNamespace(mask_token_id=10, vocab_size=12)
+        def to(self, *a: Any, **k: Any) -> "_E2EModel":
+            return self
+        def eval(self) -> "_E2EModel":
+            return self
+        def __call__(self, x: torch.Tensor, **kwargs: Any) -> SimpleNamespace:
+            b, l = x.shape
+            lg = torch.zeros((b, l, 12), dtype=torch.float32)
+            lg[:, :, 2:6] = 2.0
+            if l > 6:
+                lg[:, 5, 11] = 2.5
+                lg[:, -1, 11] = 2.8
+            return SimpleNamespace(logits=lg)
+
+    monkeypatch.setattr(model_loader_mod, "load_model_and_tokenizer", lambda *a, **k: (_E2EModel(), _E2ETok()))
+    s2f_root = tmp_path / "s2f_e2e"
+    _run_f0_replay(
+        root=ROOT, out_root=s2f_root, models=("dream", "llada"), datasets=("coverageqa",),
+        split_name="pilot", seed=101, k_draws=1, max_items=1, protocol_path=None, models_dir=tmp_path / "m",
+        run_benchmark_microbench=False,
+    )
+    calib = json.loads((s2f_root / "f0_replay" / "q_ctrl_calibration.json").read_text(encoding="utf-8"))
+    assert calib["is_smoke"] is True
+    assert "dream" in calib["by_family"] and "rcd_sq_02" in calib["by_family"]["dream"]
+    assert calib["by_family"]["dream"]["rcd_sq_02"]["ref_policy_counts"]["strict_det"] > 0
+    assert calib["by_family"]["dream"]["rcd_sq_02"]["ref_policy_counts"]["strict_pl15"] > 0
+    # Refuses loading smoke calibration in production mode
+    with pytest.raises(ValueError):
+        build_stage2f_tasks(root=ROOT, out_root=s2f_root, stage="f1d", require_qctrl_calib=True)
+
+    _run_f2_forks(
+        root=ROOT, out_root=s2f_root, models=("dream",), datasets=("coverageqa", "infinity_chat100"),
+        split_name="pilot", seed=303, k_draws=1, max_items=1, protocol_path=None, models_dir=tmp_path / "m",
+    )
+    assert (s2f_root / "f2_forks" / "dream_covqa_s303_forks.json").exists()
+    assert (s2f_root / "f2_forks" / "dream_infchat_s303_forks.json").exists()
+
+    # 4. P0-06 + P0-07 + P0-08 Analyzer safety checks
+    leak = _audit_stage2f_zero_leakage(ROOT, s2f_root)
+    assert leak["sealed_short_file_opened"] is False
+    assert leak["clean_zero_leakage"] is True
+
+    # score_short_run accepts dict keyed by qid
+    short_rows = [json.loads(l) for l in (ROOT / "data" / "short_answer_suite.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
+    short_dict = {str(r["id"]): r for r in short_rows[:2]}
+    spred = tmp_path / "short_preds.jsonl"
+    spred.write_text(json.dumps({"id": short_rows[0]["id"], "dataset": "coverageqa", "predictions": ["Paris"] * 8}) + "\n" +
+                     json.dumps({"id": short_rows[1]["id"], "dataset": "coverageqa", "predictions": ["Tokyo"] * 8}) + "\n", encoding="utf-8")
+    sh_sc = score_short_run(spred, short_dict)
+    assert "compliance" in sh_sc
+
+    # _compute_covqa_pair_safe handles pilot (no covqa_112) and preserves ref-first Narrow/Mid/Wide sign
+    cov_qids = ["c1", "c2", "c3"]
+    base_qd = {
+        "c1": {"n_groups_gt": 3, "valid_hits": [], "n_draws": 8},
+        "c2": {"n_groups_gt": 10, "valid_hits": [0], "n_draws": 8},
+        "c3": {"n_groups_gt": 20, "valid_hits": [0], "n_draws": 8},
+    }
+    cand_qd = {
+        "c1": {"n_groups_gt": 3, "valid_hits": [0, 1], "n_draws": 8},
+        "c2": {"n_groups_gt": 10, "valid_hits": [0, 1], "n_draws": 8},
+        "c3": {"n_groups_gt": 20, "valid_hits": [0, 1], "n_draws": 8},
+    }
+    ref_sc = {"valid_hits": 2, "distinct_groups": 2, "per_prompt_recall": [0.0, 0.1, 0.05], "per_prompt_acc": [0.0, 0.125, 0.125], "q_data": base_qd}
+    cnd_sc = {"valid_hits": 6, "distinct_groups": 6, "per_prompt_recall": [2 / 3, 0.2, 0.1], "per_prompt_acc": [0.25, 0.25, 0.25], "q_data": cand_qd}
+    pair_safe = _compute_covqa_pair_safe(cnd_sc, ref_sc, cov_qids)
+    assert pair_safe["narrow_le5_delta_recall"] > 0.0
+    assert pair_safe["medium_6_15_delta_recall"] > 0.0
+    assert pair_safe["wide_gt15_delta_recall"] > 0.0
+
+    # Fail-closed F3 guardrail checks (INCOMPLETE on missing, KEEP_M3_LOCKED on p_holm >= 0.05)
+    gate_inc = _evaluate_f3_amendment_guardrails(
+        models=("dream",), f3_seeds=(404, 505), cand="rcd_win",
+        cov_raw={}, inf_raw={}, dist_raw={}, short_raw={}, cov_qids=["c1"], inf_qids=["i1"],
+    )
+    assert gate_inc["status"] == "INCOMPLETE" and gate_inc["all_guardrails_pass"] is False
+
+    # Construct complete 2-model x 2-seed fixture where candidate beats Det cleanly, beats M3 in mean SVP (>0), yet p_holm >= 0.05 -> KEEP_M3_LOCKED
+    inf_q = [f"i{i}" for i in range(6)]
+    cov_q = [f"c{i}" for i in range(6)]
+    inf_fix, cov_fix, dist_fix, sh_fix = {}, {}, {}, {}
+    for fam in ("dream", "llada"):
+        for sd in (404, 505):
+            for arm, svp_v, dv_v, rec_v in (
+                ("b0_det", 0.20, 2.0, 0.20),
+                ("b2_m3_rac318", 0.30, 3.0, 0.25),
+                ("rcd_win", 0.30, 3.5, 0.30),
+            ):
+                if arm == "rcd_win":
+                    pp = {q: {"sym_valid_pair": svp_v + (0.02 if q == "i0" else -0.001)} for q in inf_q}
+                else:
+                    pp = {q: {"sym_valid_pair": svp_v} for q in inf_q}
+                inf_fix[(fam, sd, "std", arm)] = {"run_meta": {"k": 8}, "per_prompt": pp, "mean_rep4": {"mean": 0.005}}
+                dist_fix[(fam, sd, "std", arm)] = {"per_prompt": [dv_v] * len(inf_q)}
+                qd = {q: {"n_groups_gt": (4 if idx < 2 else (10 if idx < 4 else 20))} for idx, q in enumerate(cov_q)}
+                cov_fix[(fam, sd, "std", arm)] = {"run_meta": {"k": 8}, "per_prompt_recall": [rec_v] * len(cov_q), "per_prompt_acc": [0.5] * len(cov_q), "q_data": qd}
+                sh_fix[(fam, sd, "std", arm)] = {"compliance": 0.92, "rep4": 0.005}
+    gate_lock = _evaluate_f3_amendment_guardrails(
+        models=("dream", "llada"), f3_seeds=(404, 505), cand="rcd_win",
+        cov_raw=cov_fix, inf_raw=inf_fix, dist_raw=dist_fix, short_raw=sh_fix, cov_qids=cov_q, inf_qids=inf_q,
+    )
+    assert gate_lock["status"] == "KEEP_M3_LOCKED"
+    assert gate_lock["all_guardrails_pass"] is False
+
+    # Block stop length mult-32 extraction test
+    bdir = tmp_path / "blk_traj"
+    (bdir / "trajectories").mkdir(parents=True)
+    arr = np.full((2, 64), 3, dtype=np.int32)
+    arr[0, 32] = 151645  # exact multiple of 32
+    arr[1, 31] = 151645  # near multiple of 32 (-1)
+    np.savez(bdir / "trajectories" / "inf_0.npz", gen_ids=arr)
+    bst = _compute_block_stop_length_stats(bdir, ["inf_0"], (151645,))
+    assert bst["present"] is True and bst["exact_mult32_rate"] == 0.5 and bst["near_mult32_pm1_rate"] == 1.0

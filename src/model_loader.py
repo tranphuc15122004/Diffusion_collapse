@@ -12,7 +12,7 @@ import torch
 import torch.nn.functional as F
 from transformers import AutoModel, AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 
-from src.data_utils import get_hardware_profile
+from src.data_utils import decode_ids_clipped_at_stop, get_hardware_profile
 from src.metrics.trajectory import safe_decode_ids
 from src.llada_sampler import (
     CandidateAcceptanceTracker,
@@ -175,10 +175,6 @@ def load_model_and_tokenizer(
     if tokenizer.pad_token_id is None:
         tokenizer.pad_token_id = tokenizer.eos_token_id
 
-    if block_diffusion and "sdar" in str(model_id).lower():
-        if ensure_sdar_flash_attn_fallback():
-            kwargs["attn_implementation"] = "sdpa"
-
     auto_cls = AutoModel if is_diffusion and not block_diffusion else AutoModelForCausalLM
     kwargs: dict[str, Any] = {
         "torch_dtype": torch_dtype,
@@ -186,9 +182,12 @@ def load_model_and_tokenizer(
         "trust_remote_code": is_diffusion,
         "revision": revision,
     }
+    if block_diffusion and "sdar" in str(model_id).lower():
+        if ensure_sdar_flash_attn_fallback():
+            kwargs["attn_implementation"] = "sdpa"
     if use_4bit:
         kwargs["quantization_config"] = build_bnb_config(protocol, precision=precision)
-    if not is_diffusion:
+    if not is_diffusion and "attn_implementation" not in kwargs:
         kwargs["attn_implementation"] = attn_impl
 
     model = auto_cls.from_pretrained(model_id, **kwargs)
@@ -521,14 +520,14 @@ def _generate_dream_custom_batch(
 
             t = timesteps[i]
             s = timesteps[i + 1]
+            gen_mask = mask_index[:, prompt_len:]
             if ass_counts is not None:
                 n_transfer = int(ass_counts[i])
             else:
-                num_mask_token = mask_index.sum() / bsz
+                num_mask_token = gen_mask.sum() / bsz
                 n_transfer = int(num_mask_token * (1.0 - s / t)) if i < steps - 1 else int(num_mask_token)
 
             gen_logits = logits[:, prompt_len:, :].float()
-            gen_mask = mask_index[:, prompt_len:]
             if (rcd_enable or exclude_mask_logit) and mask_token_id is not None and 0 <= int(mask_token_id) < gen_logits.shape[-1]:
                 gen_logits[:, :, int(mask_token_id)] = -torch.inf
             if forbid_stop_at_pos0:
@@ -833,7 +832,13 @@ def _generate_dream_custom_batch(
             x = logger.tokens_hook(i, x, logits)
 
     gen_ids = x[:, prompt_len:].detach().cpu()
-    texts = [safe_decode_ids(tokenizer, row.tolist(), skip_special_tokens=False) for row in gen_ids]
+    if rcd_enable or exclude_mask_logit:
+        texts = [
+            decode_ids_clipped_at_stop(tokenizer, row.tolist(), stop_token_ids, skip_special_tokens=True)
+            for row in gen_ids
+        ]
+    else:
+        texts = [safe_decode_ids(tokenizer, row.tolist(), skip_special_tokens=False) for row in gen_ids]
     traj = logger.summary()
     sel_ent_tensor = (
         torch.stack(step_sel_entropy_list, dim=1)

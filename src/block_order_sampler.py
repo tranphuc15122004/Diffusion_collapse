@@ -427,6 +427,7 @@ def generate_block_order_batch(
     out_dict = {
         "texts": texts,
         "gen_ids": gen_ids,
+        "stop_lengths": lengths.cpu(),
         "unmask_steps": unmask_steps.cpu(),
         "unmask_probs": unmask_probs.cpu(),
         "step_mask_entropy": torch.stack(mask_entropy, dim=1),

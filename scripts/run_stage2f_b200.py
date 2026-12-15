@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""B200 orchestrator for Stage II-F Role-Constrained Decoding (F0 -> F1 -> F2 -> F3).
+"""B200 orchestrator for Stage II-F Role-Constrained Decoding (F0 -> F1a..F1d -> F2 -> F3).
 
 Hard Governance:
 - Strictly forbids sealed `test_unseen`, `short_test`, and `full` splits (raises PermissionError).
-- Stage II-E freeze (`M3 RAC(3,18)`) stays intact until Stage II-F justifies an amendment.
-- Supports `--stage` in {f0, f1, f2, f3_primary, f3_low_nfe, f3_block}, `--dry-run`, `--preflight`,
-  and multi-worker resume execution via `scripts/run_benchmark.py`.
+- Stage II-E freeze (`M3 RAC(3,18)`) stays locked until Stage II-F justifies an amendment.
+- Supports staged CU-saving F1 waves (`f1a`, `f1b`, `f1c`, `f1d`, or combined `f1`),
+  config-safe resume verification, independent replay RNG streams, stratified Q_ctrl calibration,
+  explicit GPU pinning, and fresh confirmation seeds (404, 505).
 """
 
 from __future__ import annotations
@@ -55,7 +56,6 @@ FROZEN_M3_FLAGS = [
     "--exclude-mask-logit",
 ]
 
-# Static arms for Stage II-F1/F3 (plus dynamic q_ctrl and optional rcd_win / a3_nbr02)
 ARM_SPECS: dict[str, list[str]] = {
     "b0_det": ["--alg", "strict_tpp", "--alg-temp", "0.0", "--exclude-mask-logit"],
     "b1_pl15": [
@@ -115,13 +115,15 @@ F1_CORE_ARMS = (
     "rcd02",
     "rcd05",
 )
+F1A_SCREEN_ARMS = ("b0_det", "b2_m3_rac318", "a2_cp15_risk18", "rcd02", "rcd05")
+F1B_ABLATION_ARMS = ("b1_pl15", "a0_pl15_risk18", "a1_cp15")
+F1C_SHORT_ARMS = ("b0_det", "b2_m3_rac318", "rcd02", "rcd05")
 
 F3_PRIMARY_ARMS = ("b0_det", "b1_pl15", "b2_m3_rac318", "tlc10", "egi", "rcd_win")
 F3_LOW_NFE_ARMS = ("b0_det", "b1_pl15", "b2_m3_rac318", "rcd_win")
 F3_BLOCK_ARMS = ("b1_pl15", "b2_m3_rac318", "rcd_win")
 
 DATASET_BASE_CONFIG: dict[str, tuple[int, int, dict[str, int]]] = {
-    # ds -> (max_new_tokens, base_steps, expected_items_by_split)
     "coverageqa": (64, 32, {"pilot": 30, "val_unseen": 20}),
     "infinity_chat100": (128, 64, {"pilot": 30, "val_unseen": 20}),
     "short_suite": (64, 32, {"short_suite": 24}),
@@ -145,11 +147,12 @@ def _dataset_tag(ds: str) -> str:
     return ds
 
 
-def _resolve_python_exe(explicit: str | None, default_venv: Path) -> str:
+def _resolve_python_exe(explicit: str | None, *candidates: Path) -> str:
     if explicit:
         return explicit
-    if default_venv.exists():
-        return str(default_venv)
+    for cand in candidates:
+        if cand.exists():
+            return str(cand)
     return sys.executable
 
 
@@ -170,7 +173,6 @@ def _resolve_model_arg(
     hf_id, hf_rev, local_sub, _arch, _blk, _tf = MODELS[fam]
     local_dir = models_dir / local_sub
     if local_dir.exists():
-        # For dream/llada, resolve_model_spec heuristic matches path safely; for llada2/sdar require protocol match or check yaml
         if fam in ("dream", "llada"):
             return str(local_dir), None
         if proto_path.exists():
@@ -185,17 +187,93 @@ def _resolve_model_arg(
     return hf_id, hf_rev
 
 
-def is_task_complete(out_dir: Path, expected_items: int) -> bool:
+def _load_positive_split_items(root: Path, ds: str, split_name: str) -> list[dict[str, Any]]:
+    """Load items via positive split_manifest allowlist (never relying solely on pilot_split flag)."""
+    validate_stage2f_split(split_name)
+    from src.data_utils import load_frozen_dataset
+    manifest = json.loads((root / "configs" / "split_manifest.json").read_text(encoding="utf-8"))
+    splits = manifest.get("splits", {})
+    key = "dev_touched" if split_name == "pilot" else split_name
+    if ds not in splits or key not in splits[ds]:
+        raise KeyError(f"Split manifest missing '{ds}.{key}'")
+    keep = set(splits[ds][key])
+    return load_frozen_dataset(ds, pilot_only=False, allowed_ids=keep, allow_test_unseen=False)
+
+
+def _extract_expected_arm_config(arm: str, arm_flags: list[str], seed: int, steps: int) -> dict[str, Any]:
+    def _arg_val(flag: str, default: Any = None) -> Any:
+        if flag in arm_flags:
+            idx = arm_flags.index(flag)
+            if idx + 1 < len(arm_flags):
+                return arm_flags[idx + 1]
+        return default
+
+    rcd_en = "--rcd-enable" in arm_flags
+    rac_en = "--rac-enable" in arm_flags
+    return {
+        "arm": arm,
+        "seed": int(seed),
+        "steps": int(steps),
+        "rcd_enable": rcd_en,
+        "rac_enable": rac_en,
+        "rcd_config": (
+            {
+                "tau": float(_arg_val("--rcd-tau", 0.15)),
+                "lam": float(_arg_val("--rcd-lam", 18.0)),
+                "eta": float(_arg_val("--rcd-eta", 0.02)),
+                "floor_mode": str(_arg_val("--rcd-floor-mode", "squared")),
+                "neighbor_bit": ("--rcd-neighbor-bit" in arm_flags),
+                "exclude_mask_logit": True,
+            }
+            if rcd_en
+            else None
+        ),
+        "rac_alpha": float(_arg_val("--rac-alpha", 0.0)) if rac_en else None,
+        "rac_gamma": float(_arg_val("--rac-gamma", 0.0)) if rac_en else None,
+        "require_s2_sidecar": bool(rcd_en or rac_en or _arg_val("--alg") == "tlc"),
+    }
+
+
+def is_task_complete(
+    out_dir: Path,
+    expected_items: int,
+    *,
+    expected_cfg: dict[str, Any] | None = None,
+) -> bool:
     pred_p = out_dir / "predictions.jsonl"
     meta_p = out_dir / "run_meta.json"
-    if not (pred_p.exists() and meta_p.exists()):
+    acc_p = out_dir / "acceptance_summary.json"
+    if not (pred_p.exists() and meta_p.exists() and acc_p.exists()):
         return False
     seen = {
         json.loads(line).get("id")
         for line in pred_p.read_text(encoding="utf-8").splitlines()
         if line.strip()
     }
-    return len(seen) >= expected_items
+    if len(seen) < expected_items:
+        return False
+
+    if expected_cfg is not None:
+        meta = json.loads(meta_p.read_text(encoding="utf-8"))
+        if int(meta.get("seed", -1)) != int(expected_cfg["seed"]):
+            return False
+        if int(meta.get("steps", -1)) != int(expected_cfg["steps"]):
+            return False
+        if bool(meta.get("rcd_enable")) != bool(expected_cfg["rcd_enable"]):
+            return False
+        if bool(meta.get("rac_enable")) != bool(expected_cfg["rac_enable"]):
+            return False
+        if expected_cfg["rcd_enable"] and meta.get("rcd_config") != expected_cfg["rcd_config"]:
+            return False
+        if expected_cfg["rac_enable"]:
+            rc = meta.get("rac_config") or {}
+            if abs(float(rc.get("alpha", -1.0)) - float(expected_cfg["rac_alpha"])) > 1e-6:
+                return False
+            if abs(float(rc.get("gamma", -1.0)) - float(expected_cfg["rac_gamma"])) > 1e-6:
+                return False
+        if expected_cfg.get("require_s2_sidecar") and not (out_dir / "stage2_telemetry.json").exists():
+            return False
+    return True
 
 
 def count_completed_items(out_dir: Path) -> int:
@@ -223,16 +301,23 @@ def _load_qctrl_params(
     calib_p = out_root / "f0_replay" / "q_ctrl_calibration.json"
     if calib_p.exists():
         obj = json.loads(calib_p.read_text(encoding="utf-8"))
-        by_fam_ds = (obj.get("by_family_dataset") or {}).get(f"{fam}/{ds}", {}).get(cand_key)
-        if by_fam_ds is not None:
-            return float(by_fam_ds["tau_prime"]), float(by_fam_ds["lam_prime"])
+        if require_calibrated:
+            if obj.get("split") != "pilot" or bool(obj.get("is_smoke", False)):
+                raise ValueError(
+                    f"Refusing non-production Q_ctrl calibration from {calib_p} "
+                    f"(split={obj.get('split')}, is_smoke={obj.get('is_smoke')}). Run full pilot F0 first."
+                )
+        # Primary specification: single control per family (equal CovQA + InfChat weighting)
         by_fam = (obj.get("by_family") or {}).get(fam, {}).get(cand_key)
         if by_fam is not None:
             return float(by_fam["tau_prime"]), float(by_fam["lam_prime"])
+        by_fam_ds = (obj.get("by_family_dataset") or {}).get(f"{fam}/{ds}", {}).get(cand_key)
+        if by_fam_ds is not None:
+            return float(by_fam_ds["tau_prime"]), float(by_fam_ds["lam_prime"])
     if require_calibrated:
         raise FileNotFoundError(
             f"Q_ctrl calibration not found in {calib_p} for {fam}/{ds}/{cand_key}. "
-            "Run `--stage f0` first or pass `--qctrl-tau` and `--qctrl-lam`."
+            "Run full pilot `--stage f0` first or pass `--qctrl-tau` and `--qctrl-lam`."
         )
     return 0.20, 15.0
 
@@ -257,19 +342,28 @@ def build_stage2f_tasks(
     qctrl_tau: float | None = None,
     qctrl_lam: float | None = None,
     require_qctrl_calib: bool = False,
-    batch_size_qa: int = 16,
+    batch_size_qa: int = 8,
     batch_size_open: int = 8,
+    max_items: int | None = None,
     main_python: str | None = None,
     sdar_python: str | None = None,
     protocol_path: Path | None = None,
     models_dir: Path = B200_DEFAULT_MODELS_DIR,
 ) -> list[dict[str, Any]]:
-    if stage not in ("f1", "f3_primary", "f3_low_nfe", "f3_block"):
-        raise ValueError(f"build_stage2f_tasks supports rollout stages only, got '{stage}'")
+    valid_stages = ("f1", "f1a", "f1b", "f1c", "f1d", "f3_primary", "f3_low_nfe", "f3_block")
+    if stage not in valid_stages:
+        raise ValueError(f"build_stage2f_tasks supports rollout stages {valid_stages}, got '{stage}'")
 
     proto_p = _resolve_protocol_path(root, protocol_path)
-    py_main = _resolve_python_exe(main_python, Path("/workspace/storage-shared/nlp/users/phuctd8/temp/diffu_venv/bin/python"))
-    py_sdar = _resolve_python_exe(sdar_python, Path("/workspace/storage-shared/nlp/users/phuctd8/temp/diffu_sdar_venv/bin/python"))
+    py_main = _resolve_python_exe(
+        main_python,
+        Path("/workspace/storage-shared/nlp/users/phuctd8/temp/diffu_venv/bin/python"),
+    )
+    py_sdar = _resolve_python_exe(
+        sdar_python,
+        root / ".venv_b200_sdar" / "bin" / "python",
+        Path("/workspace/storage-shared/nlp/users/phuctd8/temp/diffu_sdar_venv/bin/python"),
+    )
 
     if stage == "f1":
         eff_models = models or ("dream", "llada")
@@ -281,28 +375,59 @@ def build_stage2f_tasks(
             default_arms.append("q_ctrl")
         if include_a3:
             default_arms.append("a3_nbr02")
+        sub_stage_dir = "f1"
+    elif stage == "f1a":
+        eff_models = models or ("dream", "llada")
+        eff_seeds = seeds or (101,)
+        split_default = "pilot"
+        eff_datasets = datasets or ("coverageqa", "infinity_chat100")
+        default_arms = list(F1A_SCREEN_ARMS)
+        sub_stage_dir = "f1"
+    elif stage == "f1b":
+        eff_models = models or ("dream", "llada")
+        eff_seeds = seeds or (101,)
+        split_default = "pilot"
+        eff_datasets = datasets or ("coverageqa", "infinity_chat100")
+        default_arms = list(F1B_ABLATION_ARMS)
+        sub_stage_dir = "f1"
+    elif stage == "f1c":
+        eff_models = models or ("dream", "llada")
+        eff_seeds = seeds or (101,)
+        split_default = "pilot"
+        eff_datasets = datasets or ("short_suite",)
+        default_arms = list(F1C_SHORT_ARMS)
+        sub_stage_dir = "f1"
+    elif stage == "f1d":
+        eff_models = models or ("dream", "llada")
+        eff_seeds = seeds or (101,)
+        split_default = "pilot"
+        eff_datasets = datasets or (("coverageqa", "infinity_chat100", "short_suite") if include_short else ("coverageqa", "infinity_chat100"))
+        default_arms = ["q_ctrl"]
+        sub_stage_dir = "f1"
     elif stage == "f3_primary":
         eff_models = models or ("dream", "llada")
-        eff_seeds = seeds or (202, 303)
+        eff_seeds = seeds or (404, 505)
         split_default = "val_unseen"
         eff_datasets = datasets or (("coverageqa", "infinity_chat100", "short_suite") if include_short else ("coverageqa", "infinity_chat100"))
         default_arms = list(F3_PRIMARY_ARMS)
+        sub_stage_dir = "f3_primary"
     elif stage == "f3_low_nfe":
         eff_models = models or ("dream", "llada")
-        eff_seeds = seeds or (101,)
+        eff_seeds = seeds or (404,)
         split_default = "val_unseen"
         eff_datasets = datasets or ("coverageqa", "infinity_chat100")
         default_arms = list(F3_LOW_NFE_ARMS)
+        sub_stage_dir = "f3_low_nfe"
     else:  # f3_block
         eff_models = models or ("llada2", "sdar")
-        eff_seeds = seeds or (101,)
+        eff_seeds = seeds or (404,)
         split_default = "val_unseen"
         eff_datasets = datasets or ("coverageqa", "infinity_chat100")
         default_arms = list(F3_BLOCK_ARMS)
+        sub_stage_dir = "f3_block"
 
     eff_arms = tuple(arms) if arms is not None else tuple(default_arms)
 
-    # Low-NFE schedules: k ~= 4 and k ~= 8 across 64-tok (covqa) and 128-tok (infchat)
     low_nfe_step_map: dict[str, tuple[tuple[str, int], ...]] = {
         "coverageqa": (("k4", 16), ("k8", 8)),
         "infinity_chat100": (("k4", 32), ("k8", 16)),
@@ -337,6 +462,8 @@ def build_stage2f_tasks(
                 split_name = "short_suite" if ds == "short_suite" else split_default
                 validate_stage2f_split(split_name)
                 expected_items = split_counts[split_name]
+                if max_items is not None:
+                    expected_items = min(expected_items, int(max_items))
 
                 step_variants: list[tuple[str, int]] = (
                     list(low_nfe_step_map[ds]) if stage == "f3_low_nfe" else [("std", base_steps)]
@@ -345,8 +472,7 @@ def build_stage2f_tasks(
                 for step_tag, steps_val in step_variants:
                     for arm in eff_arms:
                         if ds == "short_suite" and arm in ("b1_pl15", "a0_pl15_risk18", "a1_cp15", "a2_cp15_risk18"):
-                            # In F1, Short24 focuses on Det, M3, winning/candidate RCDs, Q_ctrl; F3 focuses on Det, M3, rcd_win, TLC, EGI
-                            if stage == "f1":
+                            if stage in ("f1", "f1a", "f1b", "f1c", "f1d"):
                                 continue
                         if arm == "rcd_win":
                             arm_flags = list(rcd_win_flags)
@@ -369,13 +495,12 @@ def build_stage2f_tasks(
                         else:
                             raise ValueError(f"Unknown Stage II-F arm '{arm}'")
 
-                        sub_stage = stage
                         run_name = (
                             f"{fam}_{_dataset_tag(ds)}_{arm}_{step_tag}_s{seed}"
                             if stage == "f3_low_nfe"
                             else f"{fam}_{_dataset_tag(ds)}_{arm}_s{seed}"
                         )
-                        out_dir = out_root / sub_stage / run_name
+                        out_dir = out_root / sub_stage_dir / run_name
                         cmd = [
                             py_exe, "-u", str(root / "scripts" / "run_benchmark.py"),
                             "--protocol", str(proto_p),
@@ -405,10 +530,13 @@ def build_stage2f_tasks(
                         ])
                         if blk_len is not None:
                             cmd.extend(["--block-length", str(blk_len)])
+                        if max_items is not None:
+                            cmd.extend(["--max-items", str(int(max_items))])
 
                         tasks.append({
-                            "label": f"{sub_stage}/{fam}/{_dataset_tag(ds)}/{arm}/{step_tag}/s{seed}",
-                            "stage": sub_stage,
+                            "label": f"{sub_stage_dir}/{fam}/{_dataset_tag(ds)}/{arm}/{step_tag}/s{seed}",
+                            "stage": stage,
+                            "out_sub_stage": sub_stage_dir,
                             "family": fam,
                             "dataset": ds,
                             "split": split_name,
@@ -418,6 +546,7 @@ def build_stage2f_tasks(
                             "seed": seed,
                             "tf_ver": tf_ver,
                             "expected_items": expected_items,
+                            "expected_cfg": _extract_expected_arm_config(arm, arm_flags, seed, steps_val),
                             "out_dir": str(out_dir),
                             "cmd": cmd,
                         })
@@ -433,16 +562,23 @@ def execute_tasks(
     workers: int,
     stagger_sec: float,
 ) -> list[dict[str, Any]]:
-    stage_dir = out_root / stage
+    sub_stage = tasks[0]["out_sub_stage"] if tasks else stage
+    stage_dir = out_root / sub_stage
     stage_dir.mkdir(parents=True, exist_ok=True)
     timing_path = stage_dir / f"timing_{stage}.json"
     lock = threading.Lock()
     records: list[dict[str, Any]] = []
     pending: list[dict[str, Any]] = []
 
+    if workers > 1 and torch.cuda.is_available() and torch.cuda.device_count() < workers:
+        raise RuntimeError(
+            f"Requested workers={workers} but only {torch.cuda.device_count()} visible GPU(s). "
+            "Use `--workers 1` on single-GPU B200 to prevent OOM."
+        )
+
     for t in tasks:
         od = Path(t["out_dir"])
-        if is_task_complete(od, int(t["expected_items"])):
+        if is_task_complete(od, int(t["expected_items"]), expected_cfg=t.get("expected_cfg")):
             print(f"[SKIP] {t['label']} already complete ({t['expected_items']} items)", flush=True)
             records.append({"label": t["label"], "status": "skipped", "elapsed_sec": 0.0, "out_dir": str(od)})
         else:
@@ -456,6 +592,8 @@ def execute_tasks(
         timing_path.write_text(json.dumps({"tasks": records}, indent=2) + "\n", encoding="utf-8")
         return records
 
+    visible_gpus = [x.strip() for x in os.environ.get("CUDA_VISIBLE_DEVICES", "").split(",") if x.strip()]
+
     def _run_one(idx: int, task: dict[str, Any]) -> dict[str, Any]:
         if workers > 1 and 0 < idx < workers and stagger_sec > 0.0:
             time.sleep(float(idx) * float(stagger_sec))
@@ -463,6 +601,8 @@ def execute_tasks(
         print(f"[START {idx + 1}/{len(pending)}] {task['label']}", flush=True)
         env = dict(os.environ)
         env.setdefault("TOKENIZERS_PARALLELISM", "false")
+        if workers > 1 and visible_gpus:
+            env["CUDA_VISIBLE_DEVICES"] = visible_gpus[idx % len(visible_gpus)]
         proc = subprocess.run(task["cmd"], cwd=str(root), env=env)
         dt = time.perf_counter() - t0
         ok = proc.returncode == 0
@@ -483,8 +623,13 @@ def execute_tasks(
 
     with ThreadPoolExecutor(max_workers=max(1, int(workers))) as ex:
         futs = [ex.submit(_run_one, i, t) for i, t in enumerate(pending)]
-        for fut in as_completed(futs):
-            fut.result()
+        try:
+            for fut in as_completed(futs):
+                fut.result()
+        except Exception:
+            for f in futs:
+                f.cancel()
+            raise
     return records
 
 
@@ -500,88 +645,109 @@ def _run_f0_replay(
     max_items: int | None,
     protocol_path: Path | None,
     models_dir: Path,
+    run_benchmark_microbench: bool = True,
 ) -> None:
     validate_stage2f_split(split_name)
-    from scripts.run_benchmark import compute_item_seed, select_items
+    from scripts.run_benchmark import compute_item_seed
     from src.data_utils import format_prompt, load_protocol, resolve_model_spec
     from src.llada_sampler import compute_rank_distribution_probs, get_num_transfer_tokens
     from src.model_loader import load_model_and_tokenizer, unload_model
     from src.phase2f_replay import Phase2FReplayAccumulator
-    from src.rcd_sampler import build_role_lookup_table, calibrate_unconstrained_control, select_rcd_positions_batch
     from src.rac_sampler import compute_pl_pair_log_probs
+    from src.rcd_sampler import build_binary_role_table, build_role_lookup_table, calibrate_unconstrained_control, select_rcd_positions_batch
 
     proto_p = _resolve_protocol_path(root, protocol_path)
     proto = load_protocol(str(proto_p))
     f0_dir = out_root / "f0_replay"
     f0_dir.mkdir(parents=True, exist_ok=True)
 
-    # Microbenchmark batched GPU RCD vs vectorized O(M^2) pair construction
-    dev = "cuda" if torch.cuda.is_available() else "cpu"
-    bench_results: list[dict[str, Any]] = []
-    for m_len, k_tok in ((64, 2), (128, 2), (128, 8)):
-        bsz = 8
-        g = torch.Generator(device="cpu").manual_seed(42)
-        m_p = torch.rand((bsz, m_len), generator=g).clamp(0.05, 0.95).to(dev)
-        v_len = 256
-        sp = torch.softmax(torch.randn((bsz, m_len, v_len), generator=g), dim=-1).to(dev)
-        gt = torch.full((bsz, m_len), 10, dtype=torch.long, device=dev)
-        gm = torch.ones((bsz, m_len), dtype=torch.bool, device=dev)
-        from src.rcd_sampler import build_binary_role_table
-        rt = build_binary_role_table(v_len, stop_token_ids=(1, 2), mask_token_id=10, device=dev)
-        if dev == "cuda":
-            torch.cuda.synchronize()
-        t0 = time.perf_counter()
-        for _ in range(10):
-            select_rcd_positions_batch(max_prob=m_p, sample_probs=sp, gen_tokens=gt, gen_mask=gm, role_table=rt, k_per_row=k_tok, eta=0.02, lam=18.0, tau=0.15)
-        if dev == "cuda":
-            torch.cuda.synchronize()
-        rcd_ms = (time.perf_counter() - t0) * 100.0
-        t1 = time.perf_counter()
-        for _ in range(10):
-            for r in range(bsz):
-                compute_pl_pair_log_probs(m_p[r], gm[r], temp=0.15)
-        if dev == "cuda":
-            torch.cuda.synchronize()
-        pair_ms = (time.perf_counter() - t1) * 100.0
-        bench_results.append({"M": m_len, "k": k_tok, "bsz": bsz, "device": dev, "rcd_ms_per_step": round(rcd_ms, 3), "pair_o_m2_ms_per_step": round(pair_ms, 3)})
-    (f0_dir / "wallclock_benchmark.json").write_text(json.dumps(bench_results, indent=2) + "\n", encoding="utf-8")
+    # Warmed k=2 microbenchmark comparing equivalent k=2 RCD DP vs O(M^2) PL pair construction
+    if run_benchmark_microbench:
+        dev = "cuda" if torch.cuda.is_available() else "cpu"
+        bench_results: list[dict[str, Any]] = []
+        v_len = 256 if max_items is not None else 152064
+        for m_len, k_tok in ((64, 2), (128, 2)):
+            bsz = 8
+            g = torch.Generator(device="cpu").manual_seed(42)
+            m_p = torch.rand((bsz, m_len), generator=g).clamp(0.05, 0.95).to(dev)
+            lg_syn = torch.randn((bsz, m_len, v_len), generator=g).to(dev)
+            lg_syn[:, :, 10] = -torch.inf
+            sp = torch.softmax(lg_syn, dim=-1)
+            gt = torch.full((bsz, m_len), 10, dtype=torch.long, device=dev)
+            gm = torch.ones((bsz, m_len), dtype=torch.bool, device=dev)
+            rt = build_binary_role_table(v_len, stop_token_ids=(1, 2), mask_token_id=10, device=dev)
+            for _ in range(3):
+                select_rcd_positions_batch(max_prob=m_p, sample_probs=sp, gen_tokens=gt, gen_mask=gm, role_table=rt, k_per_row=k_tok, eta=0.02, lam=18.0, tau=0.15)
+            if dev == "cuda":
+                torch.cuda.synchronize()
+            t0 = time.perf_counter()
+            for _ in range(10):
+                select_rcd_positions_batch(max_prob=m_p, sample_probs=sp, gen_tokens=gt, gen_mask=gm, role_table=rt, k_per_row=k_tok, eta=0.02, lam=18.0, tau=0.15)
+            if dev == "cuda":
+                torch.cuda.synchronize()
+            rcd_ms = (time.perf_counter() - t0) * 100.0
+            t1 = time.perf_counter()
+            for _ in range(10):
+                for r in range(bsz):
+                    compute_pl_pair_log_probs(m_p[r, gm[r]].double() / 0.15)
+            if dev == "cuda":
+                torch.cuda.synchronize()
+            pair_ms = (time.perf_counter() - t1) * 100.0
+            bench_results.append({
+                "M": m_len, "k": k_tok, "bsz": bsz, "vocab": v_len, "device": dev,
+                "rcd_ms_per_step": round(rcd_ms, 3), "pl_pair_o_m2_ms_per_step": round(pair_ms, 3),
+            })
+        (f0_dir / "wallclock_benchmark.json").write_text(json.dumps(bench_results, indent=2) + "\n", encoding="utf-8")
 
     calib_by_fam_ds: dict[str, Any] = {}
     calib_by_fam: dict[str, Any] = {}
+    role_hashes: dict[str, str] = {}
+
     for fam in models:
-        _hf_id, rev, _local, arch, _blk, _tf = MODELS[fam]
+        _hf_id, _rev, _local, arch, _blk, _tf = MODELS[fam]
         model_arg, rev_arg = _resolve_model_arg(fam, proto_p, models_dir=models_dir)
         mspec = resolve_model_spec(model_arg, proto)
         mask_id = int(mspec["mask_token_id"])
         stop_ids = tuple(int(x) for x in mspec["stop_token_ids"])
         shift_logits = bool(mspec.get("shift_logits", arch == "dream"))
+        is_blk = arch in ("llada2", "sdar")
 
-        model, tok = load_model_and_tokenizer(model_arg, precision="bf16", arch=arch, attn_impl="sdpa", revision=rev_arg)
+        model, tok = load_model_and_tokenizer(
+            model_arg, proto, is_diffusion=True, precision="bf16", revision=rev_arg, block_diffusion=is_blk,
+        )
         vocab_sz = int(getattr(model.config, "vocab_size", len(tok)))
         role_tbl = build_role_lookup_table(tok, vocab_sz, stop_ids, mask_token_id=mask_id, device=model.device)
-        fam_calib_states: list[tuple[torch.Tensor, torch.Tensor, int]] = []
-        fam_targets: dict[str, dict[str, list[float]]] = {"rcd_sq_02": {"kl": [], "r": []}, "rcd_sq_05": {"kl": [], "r": []}}
+        role_hashes[fam] = str(role_tbl.audit_meta.get("role_table_hash", ""))
+
+        # Store per-dataset retained stratified records to fit Q_ctrl AFTER unloading the GPU model
+        ds_retained: dict[str, list[dict[str, Any]]] = {}
+        ds_summaries: dict[str, dict[str, Any]] = {}
 
         for ds in datasets:
             if ds == "short_suite":
                 continue
             max_new, base_steps, _ = DATASET_BASE_CONFIG[ds]
-            items = select_items([ds], split_name)
+            items = _load_positive_split_items(root, ds, split_name)
             if max_items is not None:
                 items = items[: int(max_items)]
 
-            acc = Phase2FReplayAccumulator(role_tbl, max_calib_states=2000)
+            acc = Phase2FReplayAccumulator(role_tbl, max_calib_states=2000, include_neighbor_bit=False)
             pmode = "chat_template" if ds == "infinity_chat100" else "unified_fewshot"
 
             for ref_pol in ("strict_det", "strict_pl15"):
-                for item_idx, item in enumerate(items):
-                    prompt = format_prompt(item["question"], dataset=ds, prompt_mode=pmode, tokenizer=tok, prompt_text=item.get("prompt"))
+                for item in items:
+                    prompt = format_prompt(item, proto, mode=pmode, tokenizer=tok)
                     enc = tok([prompt], return_tensors="pt", padding=True)
                     in_ids = enc["input_ids"].to(model.device)
                     p_len = in_ids.shape[1]
                     for draw_idx in range(k_draws):
-                        iseed = compute_item_seed(seed, str(item["id"]), draw_idx) ^ (0 if ref_pol == "strict_det" else 0x517CC1B7)
-                        rng = torch.Generator(device=model.device).manual_seed(iseed & 0x7FFFFFFF)
+                        base_i = compute_item_seed(seed, str(item["id"]), draw_idx)
+                        pol_salt = 0 if ref_pol == "strict_det" else 0x517CC1B7
+                        # Three independent RNG streams (ref tokens, ref positions, diagnostic sampling)
+                        ref_tok_rng = torch.Generator(device=model.device).manual_seed((base_i ^ pol_salt) & 0x7FFFFFFF)
+                        ref_pos_rng = torch.Generator(device=model.device).manual_seed((base_i ^ pol_salt ^ 0x9E3779B9) & 0x7FFFFFFF)
+                        diag_rng = torch.Generator(device=model.device).manual_seed((base_i ^ pol_salt ^ 0x7F4A7C15) & 0x7FFFFFFF)
+
                         x = F.pad(in_ids, (0, max_new), value=mask_id)
                         if arch == "dream":
                             ts = torch.linspace(1.0, 1e-3, base_steps + 1, device=model.device)
@@ -589,13 +755,16 @@ def _run_f0_replay(
                             num_xfer = get_num_transfer_tokens((x[:, p_len:] == mask_id), base_steps)
 
                         for step_i in range(base_steps):
-                            mask_idx = (x == mask_id)
-                            g_mask = mask_idx[:, p_len:]
+                            g_mask = (x[:, p_len:] == mask_id)
                             n_m = int(g_mask.sum().item())
                             if n_m <= 0:
                                 break
                             with torch.no_grad():
-                                out = model(x, attention_mask="full" if arch == "dream" else None, tok_idx=None) if arch == "dream" else model(x, attention_mask=None, use_cache=False)
+                                out = (
+                                    model(x, attention_mask="full", use_cache=False)
+                                    if arch == "dream"
+                                    else model(x, attention_mask=None, use_cache=False)
+                                )
                             lg = out.logits
                             if shift_logits:
                                 lg = torch.cat([lg[:, :1], lg[:, :-1]], dim=1)
@@ -604,10 +773,7 @@ def _run_f0_replay(
                                 lg_gen[:, :, mask_id] = -torch.inf
 
                             if arch == "dream":
-                                if step_i < base_steps - 1:
-                                    k_step = max(1, int(n_m * (1.0 - float(ts[step_i + 1] / ts[step_i]))))
-                                else:
-                                    k_step = n_m
+                                k_step = max(1, int(n_m * (1.0 - float(ts[step_i + 1] / ts[step_i])))) if step_i < base_steps - 1 else n_m
                             else:
                                 k_step = int(num_xfer[0, step_i].item())
                             k_step = min(k_step, n_m)
@@ -621,14 +787,17 @@ def _run_f0_replay(
                                 top_p=0.95,
                                 rank_temperature=0.6,
                                 rank_apply_top_p=False,
-                                generator=rng,
+                                ref_policy=ref_pol,
+                                prompt_id=str(item["id"]),
+                                step_idx=step_i,
+                                total_steps=base_steps,
+                                diag_generator=diag_rng,
                             )
 
-                            # Advance matched reference trajectory
                             st, r_probs = compute_rank_distribution_probs(
                                 lg_gen, temperature=0.6, top_p=0.95, rank_temperature=0.6, rank_apply_top_p=False,
                             )
-                            x0 = torch.multinomial(st[0], num_samples=1, generator=rng).squeeze(-1)
+                            x0 = torch.multinomial(st[0], num_samples=1, generator=ref_tok_rng).squeeze(-1)
                             mp_ref = r_probs[0].max(dim=-1).values
                             if k_step >= n_m:
                                 sel = torch.where(g_mask[0])[0]
@@ -639,38 +808,88 @@ def _run_f0_replay(
                                 lw = mp_ref[m_ix].double() / 0.15
                                 pr = F.softmax(lw - lw.max(), dim=-1).clamp_min(1e-12)
                                 pr = pr / pr.sum()
-                                pick = torch.multinomial(pr, num_samples=k_step, replacement=False, generator=rng)
+                                pick = torch.multinomial(pr, num_samples=k_step, replacement=False, generator=ref_pos_rng)
                                 sel = m_ix[pick]
                             x[0, p_len + sel] = x0[sel]
 
-            summ = acc.summary()
-            summ["role_audit"] = role_tbl.summary()
+            summ = acc.summary(run_calib=False)
+            summ["role_audit"] = role_tbl.audit_meta
+            ds_retained[ds] = acc.select_stratified_calibration_records()
+            ds_summaries[ds] = summ
+
+        # Release GPU model BEFORE batched CPU Q_ctrl calibration (P1-06)
+        unload_model(model)
+        del model, tok
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+
+        for ds, summ in ds_summaries.items():
+            ret = ds_retained[ds]
+            qc_ds: dict[str, Any] = {}
+            if ret:
+                states_ds = [(r["m_vec"], r["r_vec"], int(r["k_eff"])) for r in ret]
+                n_ret = float(len(ret))
+                ref_cnt: dict[str, int] = {}
+                uniq_p = {r["prompt_id"] for r in ret if r["prompt_id"]}
+                for r in ret:
+                    ref_cnt[r["ref_policy"]] = ref_cnt.get(r["ref_policy"], 0) + 1
+                for cname in ("rcd_sq_02", "rcd_sq_05"):
+                    t_kl = sum(float(r[f"{cname}_kl"]) for r in ret) / n_ret
+                    t_r = sum(float(r[f"{cname}_rbar"]) for r in ret) / n_ret
+                    fit = calibrate_unconstrained_control(states_ds, target_kl=t_kl, target_rbar=t_r, tau_ref=0.15)
+                    fit["n_calib_states"] = len(ret)
+                    fit["n_unique_prompts"] = len(uniq_p)
+                    fit["ref_policy_counts"] = ref_cnt
+                    qc_ds[cname] = fit
+            summ["q_ctrl_calibration"] = qc_ds
+            calib_by_fam_ds[f"{fam}/{ds}"] = qc_ds
             out_file = f0_dir / f"{fam}_{_dataset_tag(ds)}_s{seed}_replay.json"
             out_file.write_text(json.dumps(summ, indent=2) + "\n", encoding="utf-8")
             print(f"[F0 DONE] {fam}/{ds} -> {out_file} (n_row_steps={summ['n_row_steps']})", flush=True)
 
-            calib_by_fam_ds[f"{fam}/{ds}"] = summ.get("q_ctrl_calibration", {})
-            fam_calib_states.extend(acc._calib_states[:1000])
-            for cname in ("rcd_sq_02", "rcd_sq_05"):
-                if cname in summ.get("policies", {}):
-                    fam_targets[cname]["kl"].append(float(summ["policies"][cname]["kl_vs_cp"]))
-                    fam_targets[cname]["r"].append(float(summ["policies"][cname]["exp_rbar"]))
-
+        # Primary per-family control weighting CovQA and InfChat equally on retained strata
         calib_by_fam[fam] = {}
-        if fam_calib_states:
+        non_empty_ds = [ds for ds, ret in ds_retained.items() if ret]
+        if non_empty_ds:
+            pooled_states: list[tuple[torch.Tensor, torch.Tensor, int]] = []
+            pooled_weights: list[float] = []
+            pooled_records: list[tuple[dict[str, Any], float]] = []
+            uniq_p_all: set[str] = set()
+            ref_cnt_all: dict[str, int] = {}
+            for ds in non_empty_ds:
+                ret = ds_retained[ds]
+                w_per_state = 1.0 / float(len(ret))
+                for r in ret:
+                    pooled_states.append((r["m_vec"], r["r_vec"], int(r["k_eff"])))
+                    pooled_weights.append(w_per_state)
+                    pooled_records.append((r, w_per_state))
+                    if r["prompt_id"]:
+                        uniq_p_all.add(r["prompt_id"])
+                    ref_cnt_all[r["ref_policy"]] = ref_cnt_all.get(r["ref_policy"], 0) + 1
+            tot_w = sum(pooled_weights)
             for cname in ("rcd_sq_02", "rcd_sq_05"):
-                if fam_targets[cname]["kl"]:
-                    calib_by_fam[fam][cname] = calibrate_unconstrained_control(
-                        fam_calib_states,
-                        target_kl=sum(fam_targets[cname]["kl"]) / len(fam_targets[cname]["kl"]),
-                        target_rbar=sum(fam_targets[cname]["r"]) / len(fam_targets[cname]["r"]),
-                        tau_ref=0.15,
-                    )
-        unload_model(model)
+                t_kl = sum(w * float(r[f"{cname}_kl"]) for r, w in pooled_records) / tot_w
+                t_r = sum(w * float(r[f"{cname}_rbar"]) for r, w in pooled_records) / tot_w
+                fit = calibrate_unconstrained_control(
+                    pooled_states, target_kl=t_kl, target_rbar=t_r, tau_ref=0.15, weights=pooled_weights,
+                )
+                fit["n_calib_states"] = len(pooled_states)
+                fit["n_unique_prompts"] = len(uniq_p_all)
+                fit["ref_policy_counts"] = ref_cnt_all
+                fit["dataset_weighting"] = "equal_across_datasets"
+                calib_by_fam[fam][cname] = fit
 
-    calib_out = {"split": split_name, "seed": seed, "by_family_dataset": calib_by_fam_ds, "by_family": calib_by_fam}
+    calib_out = {
+        "split": split_name,
+        "seed": seed,
+        "is_smoke": max_items is not None,
+        "max_items": max_items,
+        "role_table_hashes": role_hashes,
+        "by_family": calib_by_fam,
+        "by_family_dataset": calib_by_fam_ds,
+    }
     (f0_dir / "q_ctrl_calibration.json").write_text(json.dumps(calib_out, indent=2) + "\n", encoding="utf-8")
-    print(f"[F0 CALIB SAVED] {f0_dir / 'q_ctrl_calibration.json'}", flush=True)
+    print(f"[F0 CALIB SAVED] {f0_dir / 'q_ctrl_calibration.json'} (is_smoke={max_items is not None})", flush=True)
 
 
 def _run_f2_forks(
@@ -687,10 +906,9 @@ def _run_f2_forks(
     models_dir: Path,
 ) -> None:
     validate_stage2f_split(split_name)
-    from scripts.run_benchmark import select_items
     from src.data_utils import format_prompt, load_protocol, resolve_model_spec
     from src.metrics.h1_h2 import per_sample_fourgram_repeat
-    from src.metrics.knowledge import classify_open_outcome_symmetric
+    from src.metrics.knowledge import classify_open_outcome_symmetric, match_coverageqa_group
     from src.model_loader import load_model_and_tokenizer, unload_model
     from src.phase2f_replay import run_stage2f_forks
     from src.rcd_sampler import build_role_lookup_table
@@ -701,13 +919,16 @@ def _run_f2_forks(
     f2_dir.mkdir(parents=True, exist_ok=True)
 
     for fam in models:
-        _hf_id, rev, _local, arch, _blk, _tf = MODELS[fam]
+        _hf_id, _rev, _local, arch, _blk, _tf = MODELS[fam]
         model_arg, rev_arg = _resolve_model_arg(fam, proto_p, models_dir=models_dir)
         mspec = resolve_model_spec(model_arg, proto)
         mask_id = int(mspec["mask_token_id"])
         stop_ids = tuple(int(x) for x in mspec["stop_token_ids"])
+        is_blk = arch in ("llada2", "sdar")
 
-        model, tok = load_model_and_tokenizer(model_arg, precision="bf16", arch=arch, attn_impl="sdpa", revision=rev_arg)
+        model, tok = load_model_and_tokenizer(
+            model_arg, proto, is_diffusion=True, precision="bf16", revision=rev_arg, block_diffusion=is_blk,
+        )
         vocab_sz = int(getattr(model.config, "vocab_size", len(tok)))
         role_tbl = build_role_lookup_table(tok, vocab_sz, stop_ids, mask_token_id=mask_id, device=model.device)
 
@@ -715,15 +936,14 @@ def _run_f2_forks(
             if ds == "short_suite":
                 continue
             max_new, base_steps, _ = DATASET_BASE_CONFIG[ds]
-            items = select_items([ds], split_name)
+            items = _load_positive_split_items(root, ds, split_name)
             if max_items is not None:
                 items = items[: int(max_items)]
             pmode = "chat_template" if ds == "infinity_chat100" else "unified_fewshot"
-            prompts = [
-                format_prompt(it["question"], dataset=ds, prompt_mode=pmode, tokenizer=tok, prompt_text=it.get("prompt"))
-                for it in items
-            ]
+            prompts = [format_prompt(it, proto, mode=pmode, tokenizer=tok) for it in items]
             pids = [str(it["id"]) for it in items]
+            items_by_id = {str(it["id"]): it for it in items}
+
             res = run_stage2f_forks(
                 model=model,
                 tokenizer=tok,
@@ -739,29 +959,57 @@ def _run_f2_forks(
                 top_p=0.95,
                 rank_temperature=0.6,
             )
-            # Annotate per-fork quality outcomes
-            by_type: dict[str, dict[str, float]] = {}
+
+            by_type: dict[str, dict[str, Any]] = {}
             for fk in res["forks"]:
                 ft = fk["fork_type"]
-                agg = by_type.setdefault(ft, {"n": 0.0, "a_valid": 0.0, "b_valid": 0.0, "a_words": 0.0, "b_words": 0.0, "a_rchg": 0.0, "b_rchg": 0.0})
+                agg = by_type.setdefault(
+                    ft,
+                    {
+                        "n": 0.0,
+                        "prompt_ids": set(),
+                        "a_valid": 0.0,
+                        "b_valid": 0.0,
+                        "a_words": 0.0,
+                        "b_words": 0.0,
+                        "a_rchg": 0.0,
+                        "b_rchg": 0.0,
+                        "a_ehaz": 0.0,
+                        "b_ehaz": 0.0,
+                    },
+                )
                 agg["n"] += 1.0
+                agg["prompt_ids"].add(fk["prompt_id"])
+                it = items_by_id.get(fk["prompt_id"], {})
                 for bk, pfx in (("arm_a", "a"), ("arm_b", "b")):
                     txt = (fk[bk]["text"] or "").strip()
-                    clean = classify_open_outcome_symmetric(txt) == "substantive" and per_sample_fourgram_repeat(txt, n=4) < 0.05
-                    fk[bk]["clean_substantive"] = bool(clean)
+                    if ds == "coverageqa":
+                        grp = match_coverageqa_group(txt, it.get("answer_groups", []), category=it.get("category"))
+                        valid = grp is not None
+                        fk[bk]["matched_group"] = grp
+                    else:
+                        valid = classify_open_outcome_symmetric(txt) == "substantive" and per_sample_fourgram_repeat(txt, n=4) < 0.05
+                    fk[bk]["valid_outcome"] = bool(valid)
                     fk[bk]["words"] = len(txt.replace("\u200b", "").split())
-                    agg[f"{pfx}_valid"] += 1.0 if clean else 0.0
+                    agg[f"{pfx}_valid"] += 1.0 if valid else 0.0
                     agg[f"{pfx}_words"] += float(fk[bk]["words"])
                     agg[f"{pfx}_rchg"] += float(fk[bk]["r_change_step0"])
+                    agg[f"{pfx}_ehaz"] += float(fk[bk]["delta_mean_e_surv"])
+
+            res["dataset"] = ds
+            res["split"] = split_name
             res["summary_by_fork_type"] = {
                 ft: {
-                    "n": int(v["n"]),
+                    "n_forks": int(v["n"]),
+                    "unique_prompts": len(v["prompt_ids"]),
                     "arm_a_valid_rate": round(v["a_valid"] / v["n"], 4),
                     "arm_b_valid_rate": round(v["b_valid"] / v["n"], 4),
                     "arm_a_words": round(v["a_words"] / v["n"], 2),
                     "arm_b_words": round(v["b_words"] / v["n"], 2),
                     "arm_a_r_change_step0": round(v["a_rchg"] / v["n"], 4),
                     "arm_b_r_change_step0": round(v["b_rchg"] / v["n"], 4),
+                    "arm_a_delta_mean_e_surv": round(v["a_ehaz"] / v["n"], 4),
+                    "arm_b_delta_mean_e_surv": round(v["b_ehaz"] / v["n"], 4),
                 }
                 for ft, v in by_type.items()
                 if v["n"] > 0
@@ -769,13 +1017,31 @@ def _run_f2_forks(
             out_file = f2_dir / f"{fam}_{_dataset_tag(ds)}_s{seed}_forks.json"
             out_file.write_text(json.dumps(res, indent=2) + "\n", encoding="utf-8")
             print(f"[F2 DONE] {fam}/{ds} -> {out_file} (n_forks={res['n_forks']})", flush=True)
+
         unload_model(model)
+        del model, tok
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
 
 
-def run_preflight(root: Path, proto_path: Path | None, models_dir: Path) -> None:
+def run_preflight(
+    root: Path,
+    proto_path: Path | None,
+    models_dir: Path,
+    *,
+    main_python: str | None = None,
+    sdar_python: str | None = None,
+) -> None:
     resolved_proto = _resolve_protocol_path(root, proto_path)
-    py_main = _resolve_python_exe(None, Path("/workspace/storage-shared/nlp/users/phuctd8/temp/diffu_venv/bin/python"))
-    py_sdar = _resolve_python_exe(None, Path("/workspace/storage-shared/nlp/users/phuctd8/temp/diffu_sdar_venv/bin/python"))
+    py_main = _resolve_python_exe(
+        main_python,
+        Path("/workspace/storage-shared/nlp/users/phuctd8/temp/diffu_venv/bin/python"),
+    )
+    py_sdar = _resolve_python_exe(
+        sdar_python,
+        root / ".venv_b200_sdar" / "bin" / "python",
+        Path("/workspace/storage-shared/nlp/users/phuctd8/temp/diffu_sdar_venv/bin/python"),
+    )
     print(f"[PREFLIGHT] cuda={torch.cuda.is_available()} count={torch.cuda.device_count() if torch.cuda.is_available() else 0}")
     print(f"[PREFLIGHT] protocol={resolved_proto} exists={resolved_proto.exists()}")
     print(f"[PREFLIGHT] py_main={py_main} py_sdar={py_sdar}")
@@ -783,15 +1049,20 @@ def run_preflight(root: Path, proto_path: Path | None, models_dir: Path) -> None
         m_arg, r_arg = _resolve_model_arg(fam, resolved_proto, models_dir=models_dir)
         print(f"  - model[{fam}]: arg={m_arg} rev={r_arg} local_dir_exists={(models_dir / MODELS[fam][2]).exists()}")
     manifest = json.loads((root / "configs" / "split_manifest.json").read_text(encoding="utf-8"))
-    print(f"  - split_manifest covqa dev_touched={manifest['counts']['coverageqa']['dev_touched']} val_unseen={manifest['counts']['coverageqa']['val_unseen']}")
-    print(f"  - split_manifest infchat dev_touched={manifest['counts']['infinity_chat100']['dev_touched']} val_unseen={manifest['counts']['infinity_chat100']['val_unseen']}")
+    summ = manifest["summary"]
+    print(f"  - split_manifest covqa dev_touched={summ['coverageqa']['dev_touched']} val_unseen={summ['coverageqa']['val_unseen']}")
+    print(f"  - split_manifest infchat dev_touched={summ['infinity_chat100']['dev_touched']} val_unseen={summ['infinity_chat100']['val_unseen']}")
 
 
 def main() -> None:
     if hasattr(signal, "SIGPIPE"):
         signal.signal(signal.SIGPIPE, signal.SIG_DFL)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--stage", choices=("f0", "f1", "f2", "f3_primary", "f3_low_nfe", "f3_block"), required=True)
+    parser.add_argument(
+        "--stage",
+        choices=("f0", "f1a", "f1b", "f1c", "f1d", "f1", "f2", "f3_primary", "f3_low_nfe", "f3_block"),
+        required=True,
+    )
     parser.add_argument("--models", type=str, default=None, help="Comma-separated model filter (dream,llada,llada2,sdar)")
     parser.add_argument("--datasets", type=str, default=None, help="Comma-separated datasets filter")
     parser.add_argument("--arms", type=str, default=None, help="Comma-separated arms filter")
@@ -806,13 +1077,13 @@ def main() -> None:
     parser.add_argument("--no-short", action="store_true")
     parser.add_argument("--qctrl-tau", type=float, default=None)
     parser.add_argument("--qctrl-lam", type=float, default=None)
-    parser.add_argument("--workers", type=int, default=2)
+    parser.add_argument("--workers", type=int, default=1)
     parser.add_argument("--stagger-sec", type=float, default=15.0)
-    parser.add_argument("--batch-size-qa", type=int, default=16)
+    parser.add_argument("--batch-size-qa", type=int, default=8)
     parser.add_argument("--batch-size-open", type=int, default=8)
-    parser.add_argument("--k-draws", type=int, default=2, help="Draws per item in f0/f2")
-    parser.add_argument("--max-items", type=int, default=None, help="Optional item cap for f0/f2")
-    parser.add_argument("--f0-split", default="pilot", help="Split for f0/f2 (pilot or val_unseen only)")
+    parser.add_argument("--k-draws", type=int, default=None, help="Draws per item in f0 (default 2) or f2 (default 4)")
+    parser.add_argument("--max-items", type=int, default=None, help="Optional item cap for smoke tests (marks calibration as smoke)")
+    parser.add_argument("--f0-split", default="pilot", help="Split for f0/f2 (pilot required for production calibration)")
     parser.add_argument("--main-python", type=str, default=None)
     parser.add_argument("--sdar-python", type=str, default=None)
     parser.add_argument("--protocol", type=Path, default=None)
@@ -831,15 +1102,18 @@ def main() -> None:
     seeds = tuple(int(x.strip()) for x in args.seeds.split(",") if x.strip()) if args.seeds else None
 
     if args.preflight:
-        run_preflight(args.root, args.protocol, args.models_dir)
+        run_preflight(args.root, args.protocol, args.models_dir, main_python=args.main_python, sdar_python=args.sdar_python)
         return
 
     if args.stage == "f0":
+        if args.f0_split != "pilot":
+            raise PermissionError("Stage II-F0 calibration must run strictly on 'pilot' (dev_touched).")
         eff_models = models or ("dream", "llada")
         eff_datasets = datasets or ("coverageqa", "infinity_chat100")
         eff_seed = seeds[0] if seeds else 101
+        eff_k = int(args.k_draws) if args.k_draws is not None else 2
         if args.dry_run:
-            print(f"[DRY-RUN f0] models={eff_models} datasets={eff_datasets} split={args.f0_split} seed={eff_seed} k_draws={args.k_draws}")
+            print(f"[DRY-RUN f0] models={eff_models} datasets={eff_datasets} split={args.f0_split} seed={eff_seed} k_draws={eff_k} max_items={args.max_items}")
             return
         _run_f0_replay(
             root=args.root,
@@ -848,7 +1122,7 @@ def main() -> None:
             datasets=eff_datasets,
             split_name=args.f0_split,
             seed=eff_seed,
-            k_draws=args.k_draws,
+            k_draws=eff_k,
             max_items=args.max_items,
             protocol_path=args.protocol,
             models_dir=args.models_dir,
@@ -859,9 +1133,9 @@ def main() -> None:
         eff_models = models or ("dream", "llada")
         eff_datasets = datasets or ("coverageqa", "infinity_chat100")
         eff_seed = seeds[0] if seeds else 303
-        eff_k = args.k_draws if args.k_draws != 2 else 4
+        eff_k = int(args.k_draws) if args.k_draws is not None else 4
         if args.dry_run:
-            print(f"[DRY-RUN f2] models={eff_models} datasets={eff_datasets} split={args.f0_split} seed={eff_seed} k_draws={eff_k}")
+            print(f"[DRY-RUN f2] models={eff_models} datasets={eff_datasets} split={args.f0_split} seed={eff_seed} k_draws={eff_k} max_items={args.max_items}")
             return
         _run_f2_forks(
             root=args.root,
@@ -898,6 +1172,7 @@ def main() -> None:
         require_qctrl_calib=not args.dry_run,
         batch_size_qa=args.batch_size_qa,
         batch_size_open=args.batch_size_open,
+        max_items=args.max_items,
         main_python=args.main_python,
         sdar_python=args.sdar_python,
         protocol_path=args.protocol,
@@ -907,7 +1182,7 @@ def main() -> None:
     if args.dry_run:
         print(f"[DRY-RUN {args.stage}] Total planned tasks: {len(tasks)} -> out_root={out_root}")
         for i, t in enumerate(tasks, 1):
-            done = is_task_complete(Path(t["out_dir"]), int(t["expected_items"]))
+            done = is_task_complete(Path(t["out_dir"]), int(t["expected_items"]), expected_cfg=t.get("expected_cfg"))
             print(f"  [{i:03d}/{len(tasks):03d}] {'DONE' if done else 'TODO'} | {t['label']} (steps={t['steps']}, tf={t['tf_ver']}) -> {t['out_dir']}")
         return
 

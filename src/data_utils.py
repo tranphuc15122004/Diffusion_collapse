@@ -166,6 +166,30 @@ def format_prompt(
     raise ValueError(f"Unknown prompt mode: {mode}")
 
 
+def decode_ids_clipped_at_stop(
+    tokenizer: Any,
+    token_ids: list[int] | Any,
+    stop_token_ids: tuple[int, ...] | list[int] | set[int],
+    *,
+    skip_special_tokens: bool = True,
+) -> str:
+    """Slice generated IDs strictly before the first STOP token before decoding."""
+    ids = [int(t) for t in token_ids]
+    stop_set = {int(s) for s in stop_token_ids}
+    cut = len(ids)
+    for idx, tid in enumerate(ids):
+        if tid in stop_set:
+            cut = idx
+            break
+    prefix = ids[:cut]
+    if not prefix:
+        return ""
+    try:
+        return str(tokenizer.decode(prefix, skip_special_tokens=skip_special_tokens, clean_up_tokenization_spaces=False))
+    except TypeError:
+        return str(tokenizer.decode(prefix, skip_special_tokens=skip_special_tokens))
+
+
 def strip_generation_text(text: str, dataset: str) -> str:
     """Trim special markers and (for few-shot QA) trailing extra turns."""
     for marker in ("<|endoftext|>", "<|im_end|>", "<|eot_id|>"):

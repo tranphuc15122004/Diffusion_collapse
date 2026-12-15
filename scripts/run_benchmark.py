@@ -98,6 +98,24 @@ def select_items(datasets: list[str], split: str) -> list[dict]:
                 items.append(json.loads(line))
         return items
 
+    if split == "pilot":
+        manifest_path = ROOT / "configs" / "split_manifest.json"
+        if manifest_path.exists():
+            splits = json.loads(manifest_path.read_text(encoding="utf-8")).get("splits", {})
+            for ds in datasets:
+                if ds in splits and "dev_touched" in splits[ds]:
+                    keep = set(splits[ds]["dev_touched"])
+                    items.extend(
+                        load_frozen_dataset(
+                            ds,
+                            pilot_only=False,
+                            allowed_ids=keep,
+                            allow_test_unseen=False,
+                        )
+                    )
+                else:
+                    items.extend(load_frozen_dataset(ds, pilot_only=True, allow_test_unseen=False))
+            return items
     pilot_only = split == "pilot"
     allow_test = split == "full"
     for ds in datasets:
@@ -449,6 +467,13 @@ def main() -> None:
         parser.error("--alg strict_tpp/tlc forbids candidate-dependent --preserve-stop-commitments and --eoser-min-gamma < 1.0")
     if args.rcd_enable and args.rac_enable:
         raise ValueError("--rcd-enable and --rac-enable cannot be used together")
+    if args.rcd_enable:
+        if args.arch == "ar":
+            parser.error("--rcd-enable requires a diffusion architecture")
+        if args.alg != "strict_tpp":
+            parser.error("--rcd-enable requires --alg strict_tpp (identity-blind selection)")
+        if float(args.rcd_tau) <= 0.0 or float(args.rcd_lam) < 0.0 or not (0.0 <= float(args.rcd_eta) < 1.0):
+            parser.error("--rcd-tau must be > 0, --rcd-lam >= 0, and 0 <= --rcd-eta < 1")
     if args.rcd_enable and (args.preserve_stop_commitments or float(args.eoser_min_gamma) < 1.0 or args.sas_commit or args.sn_coe_mode != "none"):
         parser.error("--rcd-enable cannot be combined with EOSER, --preserve-stop-commitments, SAS, or SN-COE")
     if args.rac_enable and (args.preserve_stop_commitments or float(args.eoser_min_gamma) < 1.0 or args.sas_commit or args.sn_coe_mode != "none"):
@@ -581,6 +606,15 @@ def main() -> None:
     config_hash = compute_run_config_hash(config_payload)
 
     existing_meta: dict[str, Any] = {}
+    config_manifest_path = out_dir / "config_manifest.json"
+    if config_manifest_path.exists():
+        cman = json.loads(config_manifest_path.read_text(encoding="utf-8"))
+        cman_hash = cman.get("config_hash")
+        if cman_hash and cman_hash != config_hash:
+            raise ValueError(
+                f"Resume config_manifest mismatch in {out_dir}: existing {cman_hash} != current {config_hash}. "
+                "Use a clean --out-dir instead of mixing configurations."
+            )
     if meta_path.exists():
         existing_meta = json.loads(meta_path.read_text(encoding="utf-8"))
         prev_hash = existing_meta.get("config_hash")
@@ -589,6 +623,20 @@ def main() -> None:
                 f"Resume config mismatch in {out_dir}: existing config_hash={prev_hash} != current {config_hash}. "
                 "Use a clean --out-dir instead of mixing configurations."
             )
+
+    manifest_tmp = config_manifest_path.with_suffix(".json.tmp")
+    manifest_tmp.write_text(
+        json.dumps(
+            {
+                "config_hash": config_hash,
+                "config_payload": config_payload,
+                "expected_ids": [str(it["id"]) for it in all_items],
+            },
+            indent=2,
+        ) + "\n",
+        encoding="utf-8",
+    )
+    manifest_tmp.replace(config_manifest_path)
 
     completed_ids = load_completed_ids(pred_path)
     pending = [it for it in all_items if it["id"] not in completed_ids]
@@ -601,8 +649,159 @@ def main() -> None:
         f"already_done={len(completed_ids)} pending={len(pending)}"
     )
 
+    def _finalize_summaries(
+        *,
+        load_sec_val: float,
+        total_wall_val: float,
+        peak_vram_val: float,
+        processed_count: int,
+        role_audit_meta: dict[str, Any] | None,
+    ) -> None:
+        all_nfe_records, per_dataset_summary = _aggregate_per_dataset_telemetry(pred_path)
+        all_item_acc: list[dict[str, Any]] = []
+        all_item_s2: list[dict[str, Any]] = []
+        sas_fb_steps = 0
+        sas_tot_steps = 0
+        sas_fb_slots = 0
+        sas_tot_slots = 0
+        for mp in sorted(item_metrics_dir.glob("*.json")):
+            m_obj = json.loads(mp.read_text(encoding="utf-8"))
+            sas_fb_steps += int(m_obj.get("sas_fallback_steps", 0))
+            sas_tot_steps += int(m_obj.get("sas_total_steps", 0))
+            sas_fb_slots += int(m_obj.get("sas_fallback_slots", 0))
+            sas_tot_slots += int(m_obj.get("sas_total_slots", 0))
+            if "acceptance" in m_obj:
+                all_item_acc.append(m_obj["acceptance"])
+            if "stage2_telemetry" in m_obj:
+                all_item_s2.append(m_obj["stage2_telemetry"])
+
+        merged_acc: dict[str, Any] | None = None
+        if args.log_candidate_acceptance and is_diff and all_item_acc:
+            merged_acc = _merge_acceptance_summaries(all_item_acc)
+            acc_tmp = (out_dir / "acceptance_summary.json").with_suffix(".json.tmp")
+            acc_tmp.write_text(json.dumps(merged_acc, indent=2) + "\n", encoding="utf-8")
+            acc_tmp.replace(out_dir / "acceptance_summary.json")
+
+        merged_s2: dict[str, Any] | None = None
+        if is_diff and all_item_s2:
+            merged_s2 = _merge_stage2_telemetry(all_item_s2)
+            s2_tmp = (out_dir / "stage2_telemetry.json").with_suffix(".json.tmp")
+            s2_tmp.write_text(json.dumps(merged_s2, indent=2) + "\n", encoding="utf-8")
+            s2_tmp.replace(out_dir / "stage2_telemetry.json")
+
+        shift_flag = bool(model_spec.get("shift_logits", args.arch == "dream"))
+        meta_obj = {
+            "config_hash": config_hash,
+            "model": args.model,
+            "revision": args.revision,
+            "arch": args.arch,
+            "precision": precision_used,
+            "datasets": datasets,
+            "alg": args.alg if is_diff else "ar",
+            "steps": args.steps if is_diff else None,
+            "steps_ratio": args.steps_ratio if is_diff else None,
+            "max_new_tokens": args.max_new_tokens,
+            "temperature": temp,
+            "rank_temperature": float(args.rank_temperature) if (is_diff and args.rank_temperature is not None) else None,
+            "rank_apply_top_p": bool(rank_apply_top_p) if is_diff else None,
+            "top_p": top_p,
+            "alg_temp": alg_temp if is_diff else None,
+            "preserve_stop_commitments": bool(args.preserve_stop_commitments) if is_diff else None,
+            "local_displacement_dt": merged_acc["local_displacement_dt"] if merged_acc else None,
+            "local_displacement_dt_content": merged_acc["local_displacement_dt_content"] if merged_acc else None,
+            "local_displacement_dt_stop": merged_acc["local_displacement_dt_stop"] if merged_acc else None,
+            "sas_commit": bool(args.sas_commit) if is_diff else None,
+            "sas_early_frac": float(args.sas_early_frac) if (is_diff and args.sas_commit) else None,
+            "sas_min_content": int(args.sas_min_content) if (is_diff and args.sas_commit) else None,
+            "sas_fallback_activation_rate": (float(sas_fb_steps / sas_tot_steps) if sas_tot_steps > 0 else 0.0) if (is_diff and args.sas_commit) else None,
+            "sas_fallback_slot_rate": (float(sas_fb_slots / sas_tot_slots) if sas_tot_slots > 0 else 0.0) if (is_diff and args.sas_commit) else None,
+            "sn_coe_mode": str(args.sn_coe_mode) if is_diff else None,
+            "sn_coe_target_disp": float(args.sn_coe_target_disp) if (is_diff and args.sn_coe_mode == "target_disp") else None,
+            "sn_coe_z_temp": float(args.sn_coe_z_temp) if (is_diff and args.sn_coe_mode == "zscore") else None,
+            "tlc_tpos": float(args.tlc_tpos) if (is_diff and args.alg == "tlc") else None,
+            "rac_enable": bool(args.rac_enable) if is_diff else None,
+            "rcd_enable": bool(args.rcd_enable) if is_diff else None,
+            "rcd_config": (
+                {
+                    "tau": float(args.rcd_tau),
+                    "lam": float(args.rcd_lam),
+                    "eta": float(args.rcd_eta),
+                    "floor_mode": str(args.rcd_floor_mode),
+                    "neighbor_bit": bool(args.rcd_neighbor_bit),
+                    "exclude_mask_logit": bool(args.rcd_enable or args.exclude_mask_logit),
+                }
+                if (is_diff and args.rcd_enable)
+                else None
+            ),
+            "rcd_role_audit": role_audit_meta,
+            "rac_config": (
+                {
+                    "prior": args.rac_prior,
+                    "alpha": float(args.rac_alpha),
+                    "gamma": float(args.rac_gamma),
+                    "eta_h": float(args.rac_eta_h),
+                    "risk_mode": args.rac_risk_mode,
+                    "u_mode": args.rac_u_mode,
+                    "interaction_mode": args.rac_interaction_mode,
+                    "kl_cap": float(args.rac_kl_cap),
+                    "early_window_frac": float(args.rac_early_window_frac) if args.rac_early_window_frac is not None else None,
+                    "hazard_eta_max": float(args.hazard_eta_max),
+                    "hazard_kl_budget": float(args.hazard_kl_budget),
+                }
+                if (is_diff and (args.rac_enable or float(args.hazard_eta_max) > 0.0))
+                else None
+            ),
+            "stage2_telemetry_summary": merged_s2,
+            "alg_temp_schedule": args.alg_temp_schedule if is_diff else None,
+            "eos_suppress_frac": eos_suppress_frac if is_diff else None,
+            "eoser_min_gamma": float(args.eoser_min_gamma) if is_diff else None,
+            "eoser_mode": args.eoser_mode if is_diff else None,
+            "taps_sigma": float(args.taps_sigma) if is_diff else None,
+            "taps_psi": float(args.taps_psi) if is_diff else None,
+            "taps_window": [float(args.taps_start), float(args.taps_until)] if is_diff else None,
+            "use_ass_schedule": bool(args.use_ass_schedule) if is_diff else None,
+            "forbid_stop_at_pos0": bool(args.forbid_stop_at_pos0) if is_diff else None,
+            "seed": base_seed,
+            "start_chunk": int(args.start_chunk),
+            "merge_prefix_dir": args.merge_prefix_dir,
+            "mean_nfe": round(float(np.mean(all_nfe_records)), 2) if all_nfe_records else None,
+            "per_dataset": per_dataset_summary,
+            "block_length": semi_ar_blk if args.alg == "semi_ar_b32" else args.block_length,
+            "prompt_mode": args.prompt_mode,
+            "batch_size_qa": batch_size_qa,
+            "open_prompt_mode": args.open_prompt_mode or args.prompt_mode,
+            "stop_token_ids": list(stop_ids),
+            "shift_logits": shift_flag if is_diff else False,
+            "split": args.split,
+            "k": args.k,
+            "runtime": {
+                "torch": str(torch.__version__),
+                "transformers": version("transformers"),
+                "gpu": torch.cuda.get_device_name() if torch.cuda.is_available() else None,
+            },
+            "processed_in_last_invocation": processed_count,
+            "load_sec": round(load_sec_val, 2),
+            "run_sec": round(total_wall_val + float(existing_meta.get("run_sec", 0.0)), 2),
+            "peak_vram_gb": round(max(peak_vram_val, float(existing_meta.get("peak_vram_gb", 0.0))), 3),
+        }
+        meta_tmp = meta_path.with_suffix(".json.tmp")
+        meta_tmp.write_text(json.dumps(meta_obj, indent=2), encoding="utf-8")
+        meta_tmp.replace(meta_path)
+
     if not pending:
-        print("Nothing pending — already complete.")
+        need_acc = bool(args.log_candidate_acceptance and is_diff and not (out_dir / "acceptance_summary.json").exists())
+        need_s2 = bool(is_diff and (args.rcd_enable or args.rac_enable or args.alg == "tlc") and not (out_dir / "stage2_telemetry.json").exists())
+        if not meta_path.exists() or need_acc or need_s2:
+            _finalize_summaries(
+                load_sec_val=0.0,
+                total_wall_val=0.0,
+                peak_vram_val=0.0,
+                processed_count=0,
+                role_audit_meta=existing_meta.get("rcd_role_audit"),
+            )
+            print(f"Reconstructed missing summary metadata for {out_dir} without reloading model.")
+        else:
+            print("Nothing pending — already complete.")
         return
 
     prefix_preds_map: dict[str, dict[str, Any]] = {}
@@ -1059,129 +1258,13 @@ def main() -> None:
     total_wall = time.perf_counter() - t_run0
     unload_model(model)
 
-    all_nfe_records, per_dataset_summary = _aggregate_per_dataset_telemetry(pred_path)
-    all_item_acc: list[dict[str, Any]] = []
-    all_item_s2: list[dict[str, Any]] = []
-    sas_fb_steps = 0
-    sas_tot_steps = 0
-    sas_fb_slots = 0
-    sas_tot_slots = 0
-    for mp in sorted(item_metrics_dir.glob("*.json")):
-        m_obj = json.loads(mp.read_text(encoding="utf-8"))
-        sas_fb_steps += int(m_obj.get("sas_fallback_steps", 0))
-        sas_tot_steps += int(m_obj.get("sas_total_steps", 0))
-        sas_fb_slots += int(m_obj.get("sas_fallback_slots", 0))
-        sas_tot_slots += int(m_obj.get("sas_total_slots", 0))
-        if "acceptance" in m_obj:
-            all_item_acc.append(m_obj["acceptance"])
-        if "stage2_telemetry" in m_obj:
-            all_item_s2.append(m_obj["stage2_telemetry"])
-
-    merged_acc: dict[str, Any] | None = None
-    if args.log_candidate_acceptance and is_diff and all_item_acc:
-        merged_acc = _merge_acceptance_summaries(all_item_acc)
-        (out_dir / "acceptance_summary.json").write_text(json.dumps(merged_acc, indent=2) + "\n", encoding="utf-8")
-
-    merged_s2: dict[str, Any] | None = None
-    if is_diff and all_item_s2:
-        merged_s2 = _merge_stage2_telemetry(all_item_s2)
-        (out_dir / "stage2_telemetry.json").write_text(json.dumps(merged_s2, indent=2) + "\n", encoding="utf-8")
-
-    meta = {
-        "config_hash": config_hash,
-        "model": args.model,
-        "revision": args.revision,
-        "arch": args.arch,
-        "precision": precision_used,
-        "datasets": datasets,
-        "alg": args.alg if is_diff else "ar",
-        "steps": args.steps if is_diff else None,
-        "steps_ratio": args.steps_ratio if is_diff else None,
-        "max_new_tokens": args.max_new_tokens,
-        "temperature": temp,
-        "rank_temperature": float(args.rank_temperature) if (is_diff and args.rank_temperature is not None) else None,
-        "rank_apply_top_p": bool(rank_apply_top_p) if is_diff else None,
-        "top_p": top_p,
-        "alg_temp": alg_temp if is_diff else None,
-        "preserve_stop_commitments": bool(args.preserve_stop_commitments) if is_diff else None,
-        "local_displacement_dt": merged_acc["local_displacement_dt"] if merged_acc else None,
-        "local_displacement_dt_content": merged_acc["local_displacement_dt_content"] if merged_acc else None,
-        "local_displacement_dt_stop": merged_acc["local_displacement_dt_stop"] if merged_acc else None,
-        "sas_commit": bool(args.sas_commit) if is_diff else None,
-        "sas_early_frac": float(args.sas_early_frac) if (is_diff and args.sas_commit) else None,
-        "sas_min_content": int(args.sas_min_content) if (is_diff and args.sas_commit) else None,
-        "sas_fallback_activation_rate": (float(sas_fb_steps / sas_tot_steps) if sas_tot_steps > 0 else 0.0) if (is_diff and args.sas_commit) else None,
-        "sas_fallback_slot_rate": (float(sas_fb_slots / sas_tot_slots) if sas_tot_slots > 0 else 0.0) if (is_diff and args.sas_commit) else None,
-        "sn_coe_mode": str(args.sn_coe_mode) if is_diff else None,
-        "sn_coe_target_disp": float(args.sn_coe_target_disp) if (is_diff and args.sn_coe_mode == "target_disp") else None,
-        "sn_coe_z_temp": float(args.sn_coe_z_temp) if (is_diff and args.sn_coe_mode == "zscore") else None,
-        "tlc_tpos": float(args.tlc_tpos) if (is_diff and args.alg == "tlc") else None,
-        "rac_enable": bool(args.rac_enable) if is_diff else None,
-        "rcd_enable": bool(args.rcd_enable) if is_diff else None,
-        "rcd_config": (
-            {
-                "tau": float(args.rcd_tau),
-                "lam": float(args.rcd_lam),
-                "eta": float(args.rcd_eta),
-                "floor_mode": str(args.rcd_floor_mode),
-                "neighbor_bit": bool(args.rcd_neighbor_bit),
-                "exclude_mask_logit": bool(args.rcd_enable or args.exclude_mask_logit),
-            }
-            if (is_diff and args.rcd_enable)
-            else None
-        ),
-        "rcd_role_audit": rcd_role_table.audit_meta if (rcd_role_table is not None) else None,
-        "rac_config": (
-            {
-                "prior": args.rac_prior,
-                "alpha": float(args.rac_alpha),
-                "gamma": float(args.rac_gamma),
-                "eta_h": float(args.rac_eta_h),
-                "risk_mode": args.rac_risk_mode,
-                "u_mode": args.rac_u_mode,
-                "interaction_mode": args.rac_interaction_mode,
-                "kl_cap": float(args.rac_kl_cap),
-                "early_window_frac": float(args.rac_early_window_frac) if args.rac_early_window_frac is not None else None,
-                "hazard_eta_max": float(args.hazard_eta_max),
-                "hazard_kl_budget": float(args.hazard_kl_budget),
-            }
-            if (is_diff and (args.rac_enable or float(args.hazard_eta_max) > 0.0))
-            else None
-        ),
-        "stage2_telemetry_summary": merged_s2,
-        "alg_temp_schedule": args.alg_temp_schedule if is_diff else None,
-        "eos_suppress_frac": eos_suppress_frac if is_diff else None,
-        "eoser_min_gamma": float(args.eoser_min_gamma) if is_diff else None,
-        "eoser_mode": args.eoser_mode if is_diff else None,
-        "taps_sigma": float(args.taps_sigma) if is_diff else None,
-        "taps_psi": float(args.taps_psi) if is_diff else None,
-        "taps_window": [float(args.taps_start), float(args.taps_until)] if is_diff else None,
-        "use_ass_schedule": bool(args.use_ass_schedule) if is_diff else None,
-        "forbid_stop_at_pos0": bool(args.forbid_stop_at_pos0) if is_diff else None,
-        "seed": base_seed,
-        "start_chunk": int(args.start_chunk),
-        "merge_prefix_dir": args.merge_prefix_dir,
-        "mean_nfe": round(float(np.mean(all_nfe_records)), 2) if all_nfe_records else None,
-        "per_dataset": per_dataset_summary,
-        "block_length": semi_ar_blk if args.alg == "semi_ar_b32" else args.block_length,
-        "prompt_mode": args.prompt_mode,
-        "batch_size_qa": batch_size_qa,
-        "open_prompt_mode": args.open_prompt_mode or args.prompt_mode,
-        "stop_token_ids": list(stop_ids),
-        "shift_logits": shift_logits if is_diff else False,
-        "split": args.split,
-        "k": args.k,
-        "runtime": {
-            "torch": str(torch.__version__),
-            "transformers": version("transformers"),
-            "gpu": torch.cuda.get_device_name() if torch.cuda.is_available() else None,
-        },
-        "processed_in_last_invocation": processed_now,
-        "load_sec": round(load_sec, 2),
-        "run_sec": round(total_wall + float(existing_meta.get("run_sec", 0.0)), 2),
-        "peak_vram_gb": round(max(peak_vram_gb, float(existing_meta.get("peak_vram_gb", 0.0))), 3),
-    }
-    meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    _finalize_summaries(
+        load_sec_val=load_sec,
+        total_wall_val=total_wall,
+        peak_vram_val=peak_vram_gb,
+        processed_count=processed_now,
+        role_audit_meta=rcd_role_table.audit_meta if (rcd_role_table is not None) else None,
+    )
     print(f"Finished {out_dir} | peak_vram={peak_vram_gb:.2f} GB | wall={total_wall:.1f}s")
 
 
