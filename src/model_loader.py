@@ -28,6 +28,12 @@ from src.rac_sampler import (
     compute_stop_content_signals,
     select_stage2_positions,
 )
+from src.rcd_sampler import (
+    RCDTelemetryTracker,
+    RoleLookupTable,
+    build_role_lookup_table,
+    select_rcd_positions_batch,
+)
 from src.trajectory_logger import DreamTrajectoryLogger
 from src.ws5_samplers import (
     TAPSEmbeddingPerturber,
@@ -247,8 +253,18 @@ def generate_dream_batch(
     rac_early_window_frac: float | None = None,
     hazard_eta_max: float = 0.0,
     hazard_kl_budget: float = 0.02,
+    rcd_enable: bool = False,
+    rcd_tau: float = 0.15,
+    rcd_lam: float = 18.0,
+    rcd_eta: float = 0.02,
+    rcd_floor_mode: str = "squared",
+    rcd_neighbor_bit: bool = False,
+    rcd_role_table: RoleLookupTable | None = None,
+    exclude_mask_logit: bool = False,
 ) -> dict[str, Any]:
     """Run Dream diffusion_generate on a left-padded batch with online trajectory logging."""
+    if rcd_enable and rac_enable:
+        raise ValueError("rcd_enable and rac_enable are mutually exclusive")
     torch.manual_seed(seed)
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(seed)
@@ -271,6 +287,8 @@ def generate_dream_batch(
 
     if (
         alg in ("explicit_ltr", "tpp", "strict_tpp", "egi", "tlc")
+        or rcd_enable
+        or exclude_mask_logit
         or rac_enable
         or float(hazard_eta_max) > 0.0
         or alg_temp_schedule != "constant"
@@ -333,10 +351,19 @@ def generate_dream_batch(
             rac_early_window_frac=rac_early_window_frac,
             hazard_eta_max=hazard_eta_max,
             hazard_kl_budget=hazard_kl_budget,
+            rcd_enable=rcd_enable,
+            rcd_tau=rcd_tau,
+            rcd_lam=rcd_lam,
+            rcd_eta=rcd_eta,
+            rcd_floor_mode=rcd_floor_mode,
+            rcd_neighbor_bit=rcd_neighbor_bit,
+            rcd_role_table=rcd_role_table,
+            exclude_mask_logit=exclude_mask_logit,
             position_rng=(
                 torch.Generator(device=input_ids.device).manual_seed(seed ^ 0x6A09E667)
                 if (
-                    rac_enable
+                    rcd_enable
+                    or rac_enable
                     or alg == "tlc"
                     or (
                         (preserve_stop_commitments or alg == "strict_tpp" or sn_coe_mode != "none")
@@ -427,6 +454,14 @@ def _generate_dream_custom_batch(
     rac_early_window_frac: float | None = None,
     hazard_eta_max: float = 0.0,
     hazard_kl_budget: float = 0.02,
+    rcd_enable: bool = False,
+    rcd_tau: float = 0.15,
+    rcd_lam: float = 18.0,
+    rcd_eta: float = 0.02,
+    rcd_floor_mode: str = "squared",
+    rcd_neighbor_bit: bool = False,
+    rcd_role_table: RoleLookupTable | None = None,
+    exclude_mask_logit: bool = False,
 ) -> dict[str, Any]:
     """Unified custom Dream reverse-diffusion loop for TPP, Strict TPP, TLC, RAC, EGI, EOSER, ASS, and TAPS."""
     prompt_len = input_ids.shape[1]
@@ -453,9 +488,11 @@ def _generate_dream_custom_batch(
     acceptance_tracker = CandidateAcceptanceTracker(stop_token_ids, total_steps=steps) if log_candidate_acceptance else None
     stage2_telemetry = (
         Stage2StepTelemetryAccumulator(total_steps=steps)
-        if (rac_enable or alg == "tlc" or float(hazard_eta_max) > 0.0 or log_candidate_acceptance)
+        if (not rcd_enable and (rac_enable or alg == "tlc" or float(hazard_eta_max) > 0.0 or log_candidate_acceptance))
         else None
     )
+    rcd_telemetry: RCDTelemetryTracker | None = None
+    active_role_table: RoleLookupTable | None = rcd_role_table
     stop_tensor_dev = x.new_tensor(stop_token_ids) if stop_token_ids else x.new_empty((0,), dtype=torch.long)
     sas_fallback_steps = 0
     sas_total_steps = 0
@@ -492,6 +529,8 @@ def _generate_dream_custom_batch(
 
             gen_logits = logits[:, prompt_len:, :].float()
             gen_mask = mask_index[:, prompt_len:]
+            if (rcd_enable or exclude_mask_logit) and mask_token_id is not None and 0 <= int(mask_token_id) < gen_logits.shape[-1]:
+                gen_logits[:, :, int(mask_token_id)] = -torch.inf
             if forbid_stop_at_pos0:
                 gen_logits = apply_pos0_stop_veto(gen_logits, gen_mask, stop_token_ids)
             cand_stats = sample_candidates_and_rank_stats(
@@ -562,179 +601,228 @@ def _generate_dream_custom_batch(
             transfer = torch.zeros_like(gen_mask, dtype=torch.bool)
             committed_nonstop_gen = (~gen_mask) & ~torch.isin(x[:, prompt_len:], stop_tensor_dev) if sas_commit else None
             x0_eff = x0.clone() if float(hazard_eta_max) > 0.0 else x0
-            for r in range(bsz):
-                n_masked_r = int(gen_mask[r].sum().item())
-                k_tok = min(n_transfer, n_masked_r)
-                det_idx = torch.topk(masked_scores[r], k=k_tok).indices if k_tok > 0 else torch.empty((0,), dtype=torch.long, device=x.device)
-                if rac_enable or alg == "tlc":
-                    if k_tok > 0:
-                        s2 = select_stage2_positions(
-                            max_prob_row=pos_scores[r],
-                            sample_probs_row=cand_stats["sample_probs"][r],
-                            gen_tokens_row=x[r, prompt_len:],
-                            gen_mask_row=gen_mask[r],
-                            stop_token_ids=stop_token_ids,
-                            k_tok=k_tok,
-                            step_idx=i,
-                            total_steps=steps,
-                            alg=alg,
-                            tlc_tpos=tlc_tpos,
-                            rac_enable=rac_enable,
-                            rac_prior=rac_prior,
-                            rac_alpha=rac_alpha,
-                            rac_gamma=rac_gamma,
-                            rac_eta_h=rac_eta_h,
-                            rac_risk_mode=rac_risk_mode,
-                            rac_u_mode=rac_u_mode,
-                            rac_interaction_mode=rac_interaction_mode,
-                            rac_kl_cap=rac_kl_cap,
-                            rac_early_window_frac=rac_early_window_frac,
-                            hazard_eta_max=hazard_eta_max,
-                            hazard_kl_budget=hazard_kl_budget,
-                            generator=position_rng,
-                        )
-                        sel = s2["selected_idx"]
-                        if s2["tilde_probs_sel"] is not None:
-                            new_tok = (
-                                torch.multinomial(s2["tilde_probs_sel"], num_samples=1).squeeze(-1)
-                                if temperature > 0.0
-                                else torch.argmax(s2["tilde_probs_sel"], dim=-1)
-                            )
-                            x0_eff[r, sel] = new_tok
-                            chosen_sample_probs[r, sel] = s2["tilde_probs_sel"].gather(-1, new_tok.unsqueeze(-1)).squeeze(-1)
-                        transfer[r, sel] = True
-                        if acceptance_tracker is not None:
-                            acceptance_tracker.update(
-                                step_idx=i,
-                                mask_row=gen_mask[r],
-                                sample_probs_chosen_row=chosen_sample_probs[r],
-                                x0_row=x0_eff[r],
-                                selected_idx=sel,
-                                det_idx=det_idx,
-                            )
-                        if stage2_telemetry is not None:
-                            stage2_telemetry.record(
-                                step_idx=i,
-                                rac_res=s2["rac_res"],
-                                selected_idx=sel,
-                                x0_row=x0_eff[r],
-                                gen_tokens_row=x[r, prompt_len:],
-                                gen_mask_row=gen_mask[r],
-                                stop_token_ids=stop_token_ids,
-                                boundary_pos=s2["boundary_pos"],
-                                sample_c_row=s2["sample_c"],
-                                hazard_info=s2["hazard_res"],
-                                wall_ms=s2["wall_ms"],
-                            )
-                    continue
-                if stop_candidates is not None:
-                    if k_tok:
-                        selected, sel_ent_row[r] = select_nonstop_positions(
-                            pos_scores[r], gen_mask[r], stop_candidates[r], k_tok,
-                            cur_alg_temp, position_rng,
-                        )
-                        transfer[r, selected] = True
-                        if acceptance_tracker is not None:
-                            acceptance_tracker.update(
-                                step_idx=i,
-                                mask_row=gen_mask[r],
-                                sample_probs_chosen_row=chosen_sample_probs[r],
-                                x0_row=x0[r],
-                                selected_idx=selected,
-                                det_idx=det_idx,
-                                eligible_row=gen_mask[r] & ~stop_candidates[r],
-                            )
-                    continue
-                if sas_commit or use_sn_coe:
-                    if sas_commit and committed_nonstop_gen is not None:
-                        elig_r, _ = compute_sas_commit_eligibility(
-                            gen_mask[r],
-                            x0[r],
-                            committed_nonstop_gen[r],
-                            stop_token_ids,
-                            step_idx=i,
-                            total_steps=steps,
-                            sas_early_frac=sas_early_frac,
-                            sas_min_content_tokens=sas_min_content_tokens,
-                            prior_nonstop_count=0,
-                        )
-                    else:
-                        elig_r = gen_mask[r]
-                    if k_tok > 0:
-                        sel, sel_ent_row[r], fb_slots = select_decoupled_positions(
-                            pos_scores[r],
-                            gen_mask[r],
-                            k_tok,
-                            eligible_row=elig_r,
-                            sn_coe_mode=sn_coe_mode if use_sn_coe else "none",
-                            sn_coe_target_disp=sn_coe_target_disp,
-                            sn_coe_z_temp=sn_coe_z_temp,
-                            alg_temp=cur_alg_temp if is_stochastic else 0.0,
-                            generator=position_rng,
-                        )
-                        transfer[r, sel] = True
-                        if sas_commit:
-                            sas_total_steps += 1
-                            sas_total_slots += k_tok
-                            if fb_slots > 0:
-                                sas_fallback_steps += 1
-                                sas_fallback_slots += fb_slots
-                        if acceptance_tracker is not None:
-                            acceptance_tracker.update(
-                                step_idx=i,
-                                mask_row=gen_mask[r],
-                                sample_probs_chosen_row=chosen_sample_probs[r],
-                                x0_row=x0[r],
-                                selected_idx=sel,
-                                det_idx=det_idx,
-                                eligible_row=elig_r,
-                            )
-                    continue
-                sel_ent_row[r] = compute_normalized_selection_entropy(
-                    pos_scores[r],
-                    gen_mask[r],
-                    cur_alg_temp=cur_alg_temp if is_stochastic else 0.0,
-                    is_origin=(alg == "origin"),
+            if rcd_enable:
+                if active_role_table is None:
+                    active_role_table = build_role_lookup_table(
+                        tokenizer,
+                        gen_logits.shape[-1],
+                        stop_token_ids,
+                        mask_token_id=mask_token_id,
+                        device=x.device,
+                    )
+                if rcd_telemetry is None:
+                    rcd_telemetry = RCDTelemetryTracker(steps, active_role_table)
+                k_batch = [min(int(n_transfer), int(gen_mask[r].sum().item())) for r in range(bsz)]
+                rcd_out = select_rcd_positions_batch(
+                    max_prob=pos_scores,
+                    sample_probs=cand_stats["sample_probs"],
+                    gen_tokens=x[:, prompt_len:],
+                    gen_mask=gen_mask,
+                    role_table=active_role_table,
+                    k_per_row=k_batch,
+                    tau=float(rcd_tau),
+                    lam=float(rcd_lam),
+                    eta=float(rcd_eta),
+                    floor_mode=str(rcd_floor_mode),
+                    neighbor_bit=bool(rcd_neighbor_bit),
+                    generator=position_rng,
                 )
-                if k_tok > 0:
-                    if k_tok >= n_masked_r:
-                        sel = torch.where(gen_mask[r])[0]
-                    elif is_stochastic:
-                        m_vals = pos_scores[r][gen_mask[r]].float()
-                        m_idx = torch.where(gen_mask[r])[0]
-                        probs_pos = F.softmax(m_vals / cur_alg_temp, dim=-1).clamp_min(1e-12)
-                        probs_pos = probs_pos / probs_pos.sum()
-                        if position_rng is not None:
-                            picked = torch.multinomial(probs_pos, num_samples=k_tok, replacement=False, generator=position_rng)
-                        else:
-                            picked = torch.multinomial(probs_pos, num_samples=k_tok, replacement=False)
-                        sel = m_idx[picked]
-                    else:
-                        sel = det_idx
-                    transfer[r, sel] = True
-                    if acceptance_tracker is not None:
+                transfer = rcd_out["selected_mask"]
+                if acceptance_tracker is not None:
+                    for r in range(bsz):
+                        k_tok = k_batch[r]
+                        if k_tok <= 0:
+                            continue
+                        det_idx = torch.topk(masked_scores[r], k=k_tok).indices
                         acceptance_tracker.update(
                             step_idx=i,
                             mask_row=gen_mask[r],
                             sample_probs_chosen_row=chosen_sample_probs[r],
-                            x0_row=x0[r],
-                            selected_idx=sel,
+                            x0_row=x0_eff[r],
+                            selected_idx=rcd_out["selected_idx"][r],
                             det_idx=det_idx,
                         )
-                    if stage2_telemetry is not None:
-                        b_pos_r = compute_boundary_pos(x[r, prompt_len:], gen_mask[r], stop_token_ids)
-                        sig_r = compute_stop_content_signals(cand_stats["sample_probs"][r], stop_token_ids, return_content_probs=False)
-                        stage2_telemetry.record(
-                            step_idx=i,
-                            rac_res=None,
-                            selected_idx=sel,
-                            x0_row=x0[r],
-                            gen_tokens_row=x[r, prompt_len:],
-                            gen_mask_row=gen_mask[r],
-                            stop_token_ids=stop_token_ids,
-                            boundary_pos=b_pos_r,
-                            sample_c_row=sig_r["c"],
-                        )
+                rcd_telemetry.record_batch(
+                    step_idx=i,
+                    rcd_out=rcd_out,
+                    x0=x0_eff,
+                    gen_tokens=x[:, prompt_len:],
+                    gen_mask=gen_mask,
+                )
+            else:
+                for r in range(bsz):
+                    n_masked_r = int(gen_mask[r].sum().item())
+                    k_tok = min(n_transfer, n_masked_r)
+                    det_idx = torch.topk(masked_scores[r], k=k_tok).indices if k_tok > 0 else torch.empty((0,), dtype=torch.long, device=x.device)
+                    if rac_enable or alg == "tlc":
+                        if k_tok > 0:
+                            s2 = select_stage2_positions(
+                                max_prob_row=pos_scores[r],
+                                sample_probs_row=cand_stats["sample_probs"][r],
+                                gen_tokens_row=x[r, prompt_len:],
+                                gen_mask_row=gen_mask[r],
+                                stop_token_ids=stop_token_ids,
+                                k_tok=k_tok,
+                                step_idx=i,
+                                total_steps=steps,
+                                alg=alg,
+                                tlc_tpos=tlc_tpos,
+                                rac_enable=rac_enable,
+                                rac_prior=rac_prior,
+                                rac_alpha=rac_alpha,
+                                rac_gamma=rac_gamma,
+                                rac_eta_h=rac_eta_h,
+                                rac_risk_mode=rac_risk_mode,
+                                rac_u_mode=rac_u_mode,
+                                rac_interaction_mode=rac_interaction_mode,
+                                rac_kl_cap=rac_kl_cap,
+                                rac_early_window_frac=rac_early_window_frac,
+                                hazard_eta_max=hazard_eta_max,
+                                hazard_kl_budget=hazard_kl_budget,
+                                generator=position_rng,
+                            )
+                            sel = s2["selected_idx"]
+                            if s2["tilde_probs_sel"] is not None:
+                                new_tok = (
+                                    torch.multinomial(s2["tilde_probs_sel"], num_samples=1).squeeze(-1)
+                                    if temperature > 0.0
+                                    else torch.argmax(s2["tilde_probs_sel"], dim=-1)
+                                )
+                                x0_eff[r, sel] = new_tok
+                                chosen_sample_probs[r, sel] = s2["tilde_probs_sel"].gather(-1, new_tok.unsqueeze(-1)).squeeze(-1)
+                            transfer[r, sel] = True
+                            if acceptance_tracker is not None:
+                                acceptance_tracker.update(
+                                    step_idx=i,
+                                    mask_row=gen_mask[r],
+                                    sample_probs_chosen_row=chosen_sample_probs[r],
+                                    x0_row=x0_eff[r],
+                                    selected_idx=sel,
+                                    det_idx=det_idx,
+                                )
+                            if stage2_telemetry is not None:
+                                stage2_telemetry.record(
+                                    step_idx=i,
+                                    rac_res=s2["rac_res"],
+                                    selected_idx=sel,
+                                    x0_row=x0_eff[r],
+                                    gen_tokens_row=x[r, prompt_len:],
+                                    gen_mask_row=gen_mask[r],
+                                    stop_token_ids=stop_token_ids,
+                                    boundary_pos=s2["boundary_pos"],
+                                    sample_c_row=s2["sample_c"],
+                                    hazard_info=s2["hazard_res"],
+                                    wall_ms=s2["wall_ms"],
+                                )
+                        continue
+                    if stop_candidates is not None:
+                        if k_tok:
+                            selected, sel_ent_row[r] = select_nonstop_positions(
+                                pos_scores[r], gen_mask[r], stop_candidates[r], k_tok,
+                                cur_alg_temp, position_rng,
+                            )
+                            transfer[r, selected] = True
+                            if acceptance_tracker is not None:
+                                acceptance_tracker.update(
+                                    step_idx=i,
+                                    mask_row=gen_mask[r],
+                                    sample_probs_chosen_row=chosen_sample_probs[r],
+                                    x0_row=x0[r],
+                                    selected_idx=selected,
+                                    det_idx=det_idx,
+                                    eligible_row=gen_mask[r] & ~stop_candidates[r],
+                                )
+                        continue
+                    if sas_commit or use_sn_coe:
+                        if sas_commit and committed_nonstop_gen is not None:
+                            elig_r, _ = compute_sas_commit_eligibility(
+                                gen_mask[r],
+                                x0[r],
+                                committed_nonstop_gen[r],
+                                stop_token_ids,
+                                step_idx=i,
+                                total_steps=steps,
+                                sas_early_frac=sas_early_frac,
+                                sas_min_content_tokens=sas_min_content_tokens,
+                                prior_nonstop_count=0,
+                            )
+                        else:
+                            elig_r = gen_mask[r]
+                        if k_tok > 0:
+                            sel, sel_ent_row[r], fb_slots = select_decoupled_positions(
+                                pos_scores[r],
+                                gen_mask[r],
+                                k_tok,
+                                eligible_row=elig_r,
+                                sn_coe_mode=sn_coe_mode if use_sn_coe else "none",
+                                sn_coe_target_disp=sn_coe_target_disp,
+                                sn_coe_z_temp=sn_coe_z_temp,
+                                alg_temp=cur_alg_temp if is_stochastic else 0.0,
+                                generator=position_rng,
+                            )
+                            transfer[r, sel] = True
+                            if sas_commit:
+                                sas_total_steps += 1
+                                sas_total_slots += k_tok
+                                if fb_slots > 0:
+                                    sas_fallback_steps += 1
+                                    sas_fallback_slots += fb_slots
+                            if acceptance_tracker is not None:
+                                acceptance_tracker.update(
+                                    step_idx=i,
+                                    mask_row=gen_mask[r],
+                                    sample_probs_chosen_row=chosen_sample_probs[r],
+                                    x0_row=x0[r],
+                                    selected_idx=sel,
+                                    det_idx=det_idx,
+                                    eligible_row=elig_r,
+                                )
+                        continue
+                    sel_ent_row[r] = compute_normalized_selection_entropy(
+                        pos_scores[r],
+                        gen_mask[r],
+                        cur_alg_temp=cur_alg_temp if is_stochastic else 0.0,
+                        is_origin=(alg == "origin"),
+                    )
+                    if k_tok > 0:
+                        if k_tok >= n_masked_r:
+                            sel = torch.where(gen_mask[r])[0]
+                        elif is_stochastic:
+                            m_vals = pos_scores[r][gen_mask[r]].float()
+                            m_idx = torch.where(gen_mask[r])[0]
+                            probs_pos = F.softmax(m_vals / cur_alg_temp, dim=-1).clamp_min(1e-12)
+                            probs_pos = probs_pos / probs_pos.sum()
+                            if position_rng is not None:
+                                picked = torch.multinomial(probs_pos, num_samples=k_tok, replacement=False, generator=position_rng)
+                            else:
+                                picked = torch.multinomial(probs_pos, num_samples=k_tok, replacement=False)
+                            sel = m_idx[picked]
+                        else:
+                            sel = det_idx
+                        transfer[r, sel] = True
+                        if acceptance_tracker is not None:
+                            acceptance_tracker.update(
+                                step_idx=i,
+                                mask_row=gen_mask[r],
+                                sample_probs_chosen_row=chosen_sample_probs[r],
+                                x0_row=x0[r],
+                                selected_idx=sel,
+                                det_idx=det_idx,
+                            )
+                        if stage2_telemetry is not None:
+                            b_pos_r = compute_boundary_pos(x[r, prompt_len:], gen_mask[r], stop_token_ids)
+                            sig_r = compute_stop_content_signals(cand_stats["sample_probs"][r], stop_token_ids, return_content_probs=False)
+                            stage2_telemetry.record(
+                                step_idx=i,
+                                rac_res=None,
+                                selected_idx=sel,
+                                x0_row=x0[r],
+                                gen_tokens_row=x[r, prompt_len:],
+                                gen_mask_row=gen_mask[r],
+                                stop_token_ids=stop_token_ids,
+                                boundary_pos=b_pos_r,
+                                sample_c_row=sig_r["c"],
+                            )
 
             step_sel_entropy_list.append(sel_ent_row)
             if torch.any(transfer):
@@ -767,6 +855,8 @@ def _generate_dream_custom_batch(
         out_dict["candidate_acceptance_summary"] = acceptance_tracker.summary()
     if stage2_telemetry is not None:
         out_dict["stage2_telemetry"] = stage2_telemetry.summary()
+    elif rcd_telemetry is not None:
+        out_dict["stage2_telemetry"] = rcd_telemetry.summary()
     if sas_commit:
         out_dict["sas_stats"] = {
             "sas_fallback_steps": int(sas_fallback_steps),

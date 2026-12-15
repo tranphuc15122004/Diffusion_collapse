@@ -19,6 +19,12 @@ from src.rac_sampler import (
     compute_stop_content_signals,
     select_stage2_positions,
 )
+from src.rcd_sampler import (
+    RCDTelemetryTracker,
+    RoleLookupTable,
+    build_role_lookup_table,
+    select_rcd_positions_batch,
+)
 from src.ws5_samplers import (
     compute_sas_commit_eligibility,
     select_decoupled_positions,
@@ -67,8 +73,17 @@ def generate_block_order_batch(
     rac_early_window_frac: float | None = None,
     hazard_eta_max: float = 0.0,
     hazard_kl_budget: float = 0.02,
+    rcd_enable: bool = False,
+    rcd_tau: float = 0.15,
+    rcd_lam: float = 18.0,
+    rcd_eta: float = 0.02,
+    rcd_floor_mode: str = "squared",
+    rcd_neighbor_bit: bool = False,
+    rcd_role_table: RoleLookupTable | None = None,
 ) -> dict[str, Any]:
     """Decode aligned blocks with the same number of forwards in both arms."""
+    if rcd_enable and rac_enable:
+        raise ValueError("rcd_enable and rac_enable are mutually exclusive")
     if arch not in BLOCK_ARCHS or block_length <= 0 or max_new_tokens % block_length:
         raise ValueError("Block order decoding requires supported architecture and whole output blocks")
     if alg not in ("maskgit_plus", "strict_tpp", "tpp", "tlc", "egi"):
@@ -105,9 +120,11 @@ def generate_block_order_batch(
     acceptance_tracker = CandidateAcceptanceTracker(stop_token_ids, total_steps=steps) if log_candidate_acceptance else None
     stage2_telemetry = (
         Stage2StepTelemetryAccumulator(total_steps=steps)
-        if (rac_enable or alg == "tlc" or float(hazard_eta_max) > 0.0 or log_candidate_acceptance)
+        if (not rcd_enable and (rac_enable or alg == "tlc" or float(hazard_eta_max) > 0.0 or log_candidate_acceptance))
         else None
     )
+    rcd_telemetry: RCDTelemetryTracker | None = None
+    active_role_table: RoleLookupTable | None = rcd_role_table
     per_step, extra = divmod(block_length, steps_per_block)
     nfe = 0
     sas_fallback_steps = 0
@@ -148,7 +165,60 @@ def generate_block_order_batch(
             mask_entropy.append(((entropy * masked).sum(1) / masked.sum(1).clamp_min(1)).cpu())
             k = per_step + int(step < extra)
             det_selected = scores.masked_fill(~masked, -torch.inf).topk(k, dim=-1).indices
-            if (rac_enable or alg == "tlc") and not use_egi_init:
+            if rcd_enable and not use_egi_init:
+                if active_role_table is None:
+                    active_role_table = build_role_lookup_table(
+                        tokenizer,
+                        logits.shape[-1],
+                        stop_token_ids,
+                        mask_token_id=mask_token_id,
+                        device=x.device,
+                    )
+                if rcd_telemetry is None:
+                    rcd_telemetry = RCDTelemetryTracker(steps, active_role_table)
+                b_local_list = []
+                for i in range(bsz):
+                    b_global = compute_boundary_pos(
+                        x[i, prompt_len:end],
+                        x[i, prompt_len:end] == mask_token_id,
+                        stop_token_ids,
+                    )
+                    b_local_list.append(max(0, min(block_length, b_global - offset)))
+                rcd_out = select_rcd_positions_batch(
+                    max_prob=scores,
+                    sample_probs=sample_probs_full,
+                    gen_tokens=block,
+                    gen_mask=masked,
+                    role_table=active_role_table,
+                    k_per_row=k,
+                    tau=float(rcd_tau),
+                    lam=float(rcd_lam),
+                    eta=float(rcd_eta),
+                    floor_mode=str(rcd_floor_mode),
+                    neighbor_bit=bool(rcd_neighbor_bit),
+                    boundary_pos_override=b_local_list,
+                    generator=position_rng,
+                )
+                selected = torch.stack(rcd_out["selected_idx"])
+                if acceptance_tracker is not None:
+                    for i in range(bsz):
+                        acceptance_tracker.update(
+                            step_idx=nfe - 1,
+                            mask_row=masked[i],
+                            sample_probs_chosen_row=chosen_sample[i],
+                            x0_row=tokens[i],
+                            selected_idx=selected[i],
+                            det_idx=det_selected[i],
+                        )
+                rcd_telemetry.record_batch(
+                    step_idx=nfe - 1,
+                    rcd_out=rcd_out,
+                    x0=tokens,
+                    gen_tokens=block,
+                    gen_mask=masked,
+                    block_index=offset // block_length,
+                )
+            elif (rac_enable or alg == "tlc") and not use_egi_init:
                 sel_rows = []
                 for i in range(bsz):
                     b_global = compute_boundary_pos(
@@ -366,6 +436,8 @@ def generate_block_order_batch(
         out_dict["candidate_acceptance_summary"] = acceptance_tracker.summary()
     if stage2_telemetry is not None:
         out_dict["stage2_telemetry"] = stage2_telemetry.summary()
+    elif rcd_telemetry is not None:
+        out_dict["stage2_telemetry"] = rcd_telemetry.summary()
     if sas_commit:
         out_dict["sas_stats"] = {
             "sas_fallback_steps": int(sas_fallback_steps),

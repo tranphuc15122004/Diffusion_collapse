@@ -34,6 +34,7 @@ from src.data_utils import (
 from src.daedal_sampler import generate_daedal_batch
 from src.block_order_sampler import BLOCK_ARCHS, generate_block_order_batch
 from src.llada_sampler import generate_llada_batch
+from src.rcd_sampler import RoleLookupTable, build_role_lookup_table
 from src.metrics.knowledge import match_popqa
 from src.metrics.trajectory import (
     compute_eblr,
@@ -227,7 +228,51 @@ def _merge_stage2_telemetry(summaries: list[dict[str, Any]]) -> dict[str, Any]:
             ph_out[k] = round(wsum / dpn, 5) if ph_n else 0.0
         for ik in ("eos_before_boundary", "eos_behind_boundary", "committed_content_occluded_tokens"):
             ph_out[ik] = int(sum(int(s.get("by_phase", {}).get(ph, {}).get(ik, 0)) for s in summaries))
+        for rph in ("rcd_mean_opp_deficit", "rcd_binding_rate", "rcd_mean_kl_vs_cp"):
+            if any(rph in s.get("by_phase", {}).get(ph, {}) for s in summaries):
+                wsum = sum(
+                    float(s.get("by_phase", {}).get(ph, {}).get(rph, 0.0))
+                    * float(s.get("by_phase", {}).get(ph, {}).get("n_steps", 0))
+                    for s in summaries
+                )
+                ph_out[rph] = round(wsum / dpn, 5) if ph_n else 0.0
         out["by_phase"][ph] = ph_out
+
+    if any(s.get("telemetry_type") == "rcd" for s in summaries):
+        out["telemetry_type"] = "rcd"
+        rcd_fkeys = (
+            "rcd_mean_A_star", "rcd_mean_base_opp", "rcd_mean_achieved_opp", "rcd_mean_opp_deficit",
+            "rcd_binding_rate", "rcd_mean_nu", "rcd_mean_kl_vs_cp", "rcd_mean_kl_vs_plam",
+            "rcd_mean_tv_vs_plam", "rcd_mean_exp_rbar", "rcd_mean_logit_tv_cert",
+            "rcd_mean_pos0_prob", "rcd_mean_pos1_prob", "rcd_mean_unmapped_mass", "rcd_mean_wall_ms",
+        )
+        for rk in rcd_fkeys:
+            wsum = sum(float(s.get(rk, 0.0)) * float(s.get("n_steps", 0)) for s in summaries)
+            out[rk] = round(wsum / d_tot, 5)
+        rc_tot = sum(int(s.get("rcd_r_change_count", 0)) for s in summaries)
+        out["rcd_r_change_count"] = int(rc_tot)
+        if rc_tot > 0:
+            rc_wsum = sum(float(s.get("rcd_mean_r_change", 0.0)) * float(s.get("rcd_r_change_count", 0)) for s in summaries)
+            out["rcd_mean_r_change"] = round(rc_wsum / float(rc_tot), 5)
+        else:
+            out["rcd_mean_r_change"] = 0.0
+        for rik in ("occluded_lex_tokens_total", "occluded_fmt_tokens_total"):
+            out[rik] = int(sum(int(s.get(rik, 0)) for s in summaries))
+        all_blocks: set[str] = set()
+        for s in summaries:
+            all_blocks.update(s.get("by_block", {}).keys())
+        if all_blocks:
+            by_block_out: dict[str, Any] = {}
+            for bk in sorted(all_blocks, key=lambda z: int(z)):
+                bn = sum(int(s.get("by_block", {}).get(bk, {}).get("n_steps", 0)) for s in summaries)
+                dbn = max(1.0, float(bn))
+                by_block_out[bk] = {
+                    "n_steps": int(bn),
+                    "binding_rate": round(sum(float(s.get("by_block", {}).get(bk, {}).get("binding_rate", 0.0)) * float(s.get("by_block", {}).get(bk, {}).get("n_steps", 0)) for s in summaries) / dbn, 5) if bn else 0.0,
+                    "boundary_eos_event_rate": round(sum(float(s.get("by_block", {}).get(bk, {}).get("boundary_eos_event_rate", 0.0)) * float(s.get("by_block", {}).get(bk, {}).get("n_steps", 0)) for s in summaries) / dbn, 4) if bn else 0.0,
+                    "mean_opp_deficit": round(sum(float(s.get("by_block", {}).get(bk, {}).get("mean_opp_deficit", 0.0)) * float(s.get("by_block", {}).get(bk, {}).get("n_steps", 0)) for s in summaries) / dbn, 5) if bn else 0.0,
+                }
+            out["by_block"] = by_block_out
     return out
 
 
@@ -355,6 +400,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--rac-early-window-frac", type=float, default=None, help="Optional cutoff fraction rho; switch to Strict Det after rho*T")
     parser.add_argument("--hazard-eta-max", type=float, default=0.0, help="Optional Direction 3 factorized stop hazard max strength")
     parser.add_argument("--hazard-kl-budget", type=float, default=0.02, help="Per-step Bernoulli KL budget for Direction 3 hazard")
+    parser.add_argument("--rcd-enable", action="store_true", help="Enable Stage II-F Role-Constrained Decoding (RCD)")
+    parser.add_argument("--rcd-tau", type=float, default=0.15, help="RCD Conditional-Poisson base confidence temperature tau")
+    parser.add_argument("--rcd-lam", type=float, default=18.0, help="RCD normalized lexical exposure aversion lambda")
+    parser.add_argument("--rcd-eta", type=float, default=0.02, help="RCD visible lexical opportunity floor parameter eta")
+    parser.add_argument("--rcd-floor-mode", choices=["squared", "proportional", "none"], default="squared")
+    parser.add_argument("--rcd-neighbor-bit", action="store_true", help="Enable prespecified 1-bit left-neighbor exposure ablation (A3)")
+    parser.add_argument("--exclude-mask-logit", action="store_true", help="Explicitly mask MASK token logit to -inf at sampling support")
     parser.add_argument("--alg-temp", type=float, default=None, help="Override position-selection Gumbel temperature")
     parser.add_argument(
         "--preserve-stop-commitments", action="store_true",
@@ -395,6 +447,10 @@ def main() -> None:
     args = parser.parse_args()
     if args.alg in ("strict_tpp", "tlc") and (args.preserve_stop_commitments or float(args.eoser_min_gamma) < 1.0):
         parser.error("--alg strict_tpp/tlc forbids candidate-dependent --preserve-stop-commitments and --eoser-min-gamma < 1.0")
+    if args.rcd_enable and args.rac_enable:
+        raise ValueError("--rcd-enable and --rac-enable cannot be used together")
+    if args.rcd_enable and (args.preserve_stop_commitments or float(args.eoser_min_gamma) < 1.0 or args.sas_commit or args.sn_coe_mode != "none"):
+        parser.error("--rcd-enable cannot be combined with EOSER, --preserve-stop-commitments, SAS, or SN-COE")
     if args.rac_enable and (args.preserve_stop_commitments or float(args.eoser_min_gamma) < 1.0 or args.sas_commit or args.sn_coe_mode != "none"):
         parser.error("--rac-enable cannot be combined with EOSER, --preserve-stop-commitments, SAS, or SN-COE")
     if args.sas_commit and args.preserve_stop_commitments:
@@ -411,6 +467,7 @@ def main() -> None:
             args.preserve_stop_commitments
             or args.alg in ("strict_tpp", "tlc")
             or args.rac_enable
+            or args.rcd_enable
             or args.sas_commit
             or args.sn_coe_mode != "none"
         )
@@ -510,6 +567,17 @@ def main() -> None:
             "hazard_eta_max": float(args.hazard_eta_max),
             "hazard_kl_budget": float(args.hazard_kl_budget),
         })
+    if is_diff and args.rcd_enable:
+        config_payload.update({
+            "rcd_enable": True,
+            "rcd_tau": float(args.rcd_tau),
+            "rcd_lam": float(args.rcd_lam),
+            "rcd_eta": float(args.rcd_eta),
+            "rcd_floor_mode": str(args.rcd_floor_mode),
+            "rcd_neighbor_bit": bool(args.rcd_neighbor_bit),
+        })
+    if is_diff and args.exclude_mask_logit:
+        config_payload["exclude_mask_logit"] = True
     config_hash = compute_run_config_hash(config_payload)
 
     existing_meta: dict[str, Any] = {}
@@ -568,6 +636,16 @@ def main() -> None:
         or model_spec.get("mask_token_id")
         or 126336
     )
+    rcd_role_table: RoleLookupTable | None = None
+    if is_diff and args.rcd_enable:
+        vocab_n = int(getattr(getattr(model, "config", None), "vocab_size", 0) or len(tok))
+        rcd_role_table = build_role_lookup_table(
+            tok,
+            vocab_n,
+            stop_ids,
+            mask_token_id=mask_tok_id,
+            device=model.device,
+        )
 
     t_run0 = time.perf_counter()
     processed_now = 0
@@ -668,6 +746,13 @@ def main() -> None:
                         rac_early_window_frac=args.rac_early_window_frac,
                         hazard_eta_max=args.hazard_eta_max,
                         hazard_kl_budget=args.hazard_kl_budget,
+                        rcd_enable=args.rcd_enable,
+                        rcd_tau=args.rcd_tau,
+                        rcd_lam=args.rcd_lam,
+                        rcd_eta=args.rcd_eta,
+                        rcd_floor_mode=args.rcd_floor_mode,
+                        rcd_neighbor_bit=args.rcd_neighbor_bit,
+                        rcd_role_table=rcd_role_table,
                     )
                 elif is_diff and args.alg == "daedal":
                     out = generate_daedal_batch(
@@ -748,6 +833,14 @@ def main() -> None:
                             rac_early_window_frac=args.rac_early_window_frac,
                             hazard_eta_max=args.hazard_eta_max,
                             hazard_kl_budget=args.hazard_kl_budget,
+                            rcd_enable=args.rcd_enable,
+                            rcd_tau=args.rcd_tau,
+                            rcd_lam=args.rcd_lam,
+                            rcd_eta=args.rcd_eta,
+                            rcd_floor_mode=args.rcd_floor_mode,
+                            rcd_neighbor_bit=args.rcd_neighbor_bit,
+                            rcd_role_table=rcd_role_table,
+                            exclude_mask_logit=args.exclude_mask_logit,
                         )
                 elif args.arch == "llada":
                     out = generate_llada_batch(
@@ -797,6 +890,14 @@ def main() -> None:
                         rac_early_window_frac=args.rac_early_window_frac,
                         hazard_eta_max=args.hazard_eta_max,
                         hazard_kl_budget=args.hazard_kl_budget,
+                        rcd_enable=args.rcd_enable,
+                        rcd_tau=args.rcd_tau,
+                        rcd_lam=args.rcd_lam,
+                        rcd_eta=args.rcd_eta,
+                        rcd_floor_mode=args.rcd_floor_mode,
+                        rcd_neighbor_bit=args.rcd_neighbor_bit,
+                        rcd_role_table=rcd_role_table,
+                        exclude_mask_logit=args.exclude_mask_logit,
                     )
                 else:
                     out = generate_ar_batch(
@@ -1016,6 +1117,20 @@ def main() -> None:
         "sn_coe_z_temp": float(args.sn_coe_z_temp) if (is_diff and args.sn_coe_mode == "zscore") else None,
         "tlc_tpos": float(args.tlc_tpos) if (is_diff and args.alg == "tlc") else None,
         "rac_enable": bool(args.rac_enable) if is_diff else None,
+        "rcd_enable": bool(args.rcd_enable) if is_diff else None,
+        "rcd_config": (
+            {
+                "tau": float(args.rcd_tau),
+                "lam": float(args.rcd_lam),
+                "eta": float(args.rcd_eta),
+                "floor_mode": str(args.rcd_floor_mode),
+                "neighbor_bit": bool(args.rcd_neighbor_bit),
+                "exclude_mask_logit": bool(args.rcd_enable or args.exclude_mask_logit),
+            }
+            if (is_diff and args.rcd_enable)
+            else None
+        ),
+        "rcd_role_audit": rcd_role_table.audit_meta if (rcd_role_table is not None) else None,
         "rac_config": (
             {
                 "prior": args.rac_prior,
