@@ -892,6 +892,71 @@ def _run_f0_replay(
     print(f"[F0 CALIB SAVED] {f0_dir / 'q_ctrl_calibration.json'} (is_smoke={max_items is not None})", flush=True)
 
 
+def score_fork_groups(rows: list[dict[str, Any]], items: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    """Score groups and aggregate over prompts with the same eligibility on both arms."""
+    from collections import Counter, defaultdict
+    from src.metrics.knowledge import match_coverageqa_group, match_coverageqa_group_strict_symbols
+    from src.metrics.stats import bootstrap_ci, exact_hypergeometric_expected_groups
+
+    grouped = defaultdict(list)
+    for row in rows:
+        item = items[row["prompt_id"]]
+        if not item.get("answers"):
+            raise ValueError(f"Missing CoverageQA answers for {row['prompt_id']}")
+        for key in ("arm_a", "arm_b", "reference"):
+            if key not in row:
+                continue
+            branch = row[key]
+            group = match_coverageqa_group(branch["text"].strip(), item["answers"], category=item.get("category"))
+            strict = match_coverageqa_group_strict_symbols(
+                branch["text"].strip(), item["answers"], category=item.get("category")
+            )
+            branch.update(matched_group=group, valid_outcome=group is not None,
+                          strict_symbol_group=strict, symbol_sensitive=strict != group)
+        grouped[row["fork_type"], row["prompt_id"]].append(row)
+
+    results = defaultdict(dict)
+    for (ft, pid), draws in grouped.items():
+        def hits(key):
+            return [r[key]["matched_group"] for r in draws if r[key]["valid_outcome"]]
+
+        ref = set(hits("reference")) if "reference" in draws[0] else None
+        pair = [hits(k) for k in ("arm_a", "arm_b")]
+        m = min(map(len, pair))
+        record = {"matched_hits": m, "reference_groups": sorted(ref) if ref is not None else None,
+                  "symbol_disagreements": sum(r[k]["symbol_sensitive"] for r in draws
+                                              for k in ("arm_a", "arm_b", "reference") if k in r)}
+        for key, h in zip(("arm_a", "arm_b"), pair):
+            n = len(h)
+            score = {"valid": n / len(draws), "groups": len(set(h)),
+                     "equal_hit": exact_hypergeometric_expected_groups(h, m),
+                     "different_given_valid": None, "novel_valid": None, "novel_given_valid": None}
+            if n >= 2:
+                score["different_given_valid"] = 1 - sum(c*(c-1) for c in Counter(h).values()) / (n*(n-1))
+            if ref is not None:
+                new = sum(g not in ref for g in h)
+                score["novel_valid"] = new / len(draws)
+                score["novel_given_valid"] = new / n if n else None
+            record[key] = score
+        results[ft][pid] = record
+
+    out = {}
+    for ft, prompts in results.items():
+        metrics = {}
+        for key in next(iter(prompts.values()))["arm_a"]:
+            pairs = [(r["arm_a"][key], r["arm_b"][key]) for r in prompts.values()]
+            ds = [a - b for a, b in pairs if a is not None and b is not None]
+            metrics[key] = {"n_paired": len(ds), "delta_a_minus_b": sum(ds)/len(ds) if ds else None}
+            if len(ds) >= 2:
+                ci = bootstrap_ci(ds, n_boot=5000, seed=42)
+                metrics[key]["prompt_ci95"] = [ci["ci_low"], ci["ci_high"]]
+        out[ft] = {"per_prompt": prompts, "metrics": metrics,
+                   "symbol_disagreements": sum(r["symbol_disagreements"] for r in prompts.values()),
+                   "empty_reference_prompts": sum(r["reference_groups"] == [] for r in prompts.values()),
+                   "n_informative": sum(r["matched_hits"] >= 2 for r in prompts.values())}
+    return out
+
+
 def _run_f2_forks(
     *,
     root: Path,
@@ -904,11 +969,12 @@ def _run_f2_forks(
     max_items: int | None,
     protocol_path: Path | None,
     models_dir: Path,
+    policy_eta: float | None = None,
 ) -> None:
     validate_stage2f_split(split_name)
     from src.data_utils import format_prompt, load_protocol, resolve_model_spec
     from src.metrics.h1_h2 import per_sample_fourgram_repeat
-    from src.metrics.knowledge import classify_open_outcome_symmetric, match_coverageqa_group
+    from src.metrics.knowledge import classify_open_outcome_symmetric
     from src.model_loader import load_model_and_tokenizer, unload_model
     from src.phase2f_replay import run_stage2f_forks
     from src.rcd_sampler import build_role_lookup_table
@@ -957,9 +1023,11 @@ def _run_f2_forks(
                 k_draws=k_draws,
                 temperature=0.6,
                 top_p=0.95,
-                rank_temperature=0.6,
+                rank_temperature=0.6, policy_eta=policy_eta,
             )
 
+            if ds == "coverageqa":
+                res["group_outcomes"] = score_fork_groups(res["forks"], items_by_id)
             by_type: dict[str, dict[str, Any]] = {}
             for fk in res["forks"]:
                 ft = fk["fork_type"]
@@ -980,13 +1048,10 @@ def _run_f2_forks(
                 )
                 agg["n"] += 1.0
                 agg["prompt_ids"].add(fk["prompt_id"])
-                it = items_by_id.get(fk["prompt_id"], {})
                 for bk, pfx in (("arm_a", "a"), ("arm_b", "b")):
                     txt = (fk[bk]["text"] or "").strip()
                     if ds == "coverageqa":
-                        grp = match_coverageqa_group(txt, it.get("answer_groups", []), category=it.get("category"))
-                        valid = grp is not None
-                        fk[bk]["matched_group"] = grp
+                        valid = fk[bk]["valid_outcome"]
                     else:
                         valid = classify_open_outcome_symmetric(txt) == "substantive" and per_sample_fourgram_repeat(txt, n=4) < 0.05
                     fk[bk]["valid_outcome"] = bool(valid)
@@ -1014,7 +1079,13 @@ def _run_f2_forks(
                 for ft, v in by_type.items()
                 if v["n"] > 0
             }
-            out_file = f2_dir / f"{fam}_{_dataset_tag(ds)}_s{seed}_forks.json"
+            for ft, scores in res.get("group_outcomes", {}).items():
+                res["summary_by_fork_type"][ft]["group_metrics"] = scores["metrics"]
+                res["summary_by_fork_type"][ft]["n_informative"] = scores["n_informative"]
+                res["summary_by_fork_type"][ft]["empty_reference_prompts"] = scores["empty_reference_prompts"]
+                res["summary_by_fork_type"][ft]["symbol_disagreements"] = scores["symbol_disagreements"]
+            tag = "" if policy_eta is None else f"_policy{round(100 * policy_eta):02d}"
+            out_file = f2_dir / f"{fam}_{_dataset_tag(ds)}{tag}_s{seed}_forks.json"
             out_file.write_text(json.dumps(res, indent=2) + "\n", encoding="utf-8")
             print(f"[F2 DONE] {fam}/{ds} -> {out_file} (n_forks={res['n_forks']})", flush=True)
 
@@ -1067,6 +1138,8 @@ def main() -> None:
     parser.add_argument("--datasets", type=str, default=None, help="Comma-separated datasets filter")
     parser.add_argument("--arms", type=str, default=None, help="Comma-separated arms filter")
     parser.add_argument("--seeds", type=str, default=None, help="Comma-separated seeds")
+    parser.add_argument("--policy-forks", action="store_true",
+                        help="F2: sample RCD vs risk-only at binding and negative-control histories")
     parser.add_argument("--rcd-eta", type=float, default=0.02, help="Frozen RCD eta for f3_* winning arm (0.02 or 0.05)")
     parser.add_argument("--rcd-lam", type=float, default=18.0)
     parser.add_argument("--rcd-tau", type=float, default=0.15)
@@ -1095,6 +1168,9 @@ def main() -> None:
     args = parser.parse_args()
 
     validate_stage2f_split(args.f0_split)
+    if args.policy_forks and (args.stage != "f2" or args.rcd_lam != 18.0 or args.rcd_tau != 0.15
+                              or args.rcd_floor_mode != "squared" or args.rcd_neighbor_bit):
+        parser.error("--policy-forks uses the core F2 squared floor, tau=0.15, lam=18 and no neighbor bit")
     out_root = args.out_root or (args.root / "results" / "stage2_phase2f")
     models = tuple(x.strip() for x in args.models.split(",") if x.strip()) if args.models else None
     datasets = tuple(x.strip() for x in args.datasets.split(",") if x.strip()) if args.datasets else None
@@ -1132,10 +1208,12 @@ def main() -> None:
     if args.stage == "f2":
         eff_models = models or ("dream", "llada")
         eff_datasets = datasets or ("coverageqa", "infinity_chat100")
+        if args.policy_forks and args.rcd_eta not in (0.02, 0.05):
+            parser.error("--policy-forks requires eta 0.02 or 0.05")
         eff_seed = seeds[0] if seeds else 303
         eff_k = int(args.k_draws) if args.k_draws is not None else 4
         if args.dry_run:
-            print(f"[DRY-RUN f2] models={eff_models} datasets={eff_datasets} split={args.f0_split} seed={eff_seed} k_draws={eff_k} max_items={args.max_items}")
+            print(f"[DRY-RUN f2] policy={args.policy_forks} eta={args.rcd_eta} models={eff_models} datasets={eff_datasets} split={args.f0_split} seed={eff_seed} k_draws={eff_k} max_items={args.max_items}")
             return
         _run_f2_forks(
             root=args.root,
@@ -1148,6 +1226,7 @@ def main() -> None:
             max_items=args.max_items,
             protocol_path=args.protocol,
             models_dir=args.models_dir,
+            policy_eta=args.rcd_eta if args.policy_forks else None,
         )
         return
 

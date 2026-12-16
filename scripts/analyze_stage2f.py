@@ -464,6 +464,9 @@ def _analyze_f0_f2(stage_root: Path) -> dict[str, Any]:
                 "n_forks": obj.get("n_forks"),
                 "eligibility_counts": obj.get("eligibility_counts"),
                 "summary_by_fork_type": obj.get("summary_by_fork_type"),
+                "protocol": obj.get("protocol", "legacy_unverified"),
+                "n_prompts": obj.get("n_prompts"),
+                "rejected_pairs": obj.get("rejected_pairs"),
             }
     return out
 
@@ -786,6 +789,7 @@ def _render_markdown(payload: dict[str, Any]) -> str:
     if f2:
         lines.extend(["## 3. Stage II-F2 Coupled Continuation Forks", ""])
         for name, obj in f2.items():
+            lines.append(f"- {obj['protocol']} | prompts={obj['n_prompts']} | rejected={obj['rejected_pairs']}")
             lines.append(f"- `{name}` (`n_forks={obj.get('n_forks')}`): `{json.dumps(obj.get('summary_by_fork_type'))}`")
         lines.append("")
 
@@ -840,7 +844,7 @@ def main() -> None:
             stage_dir=stage_root / "f3_primary",
             split_name="val_unseen",
             models=("dream", "llada"),
-            arms=("b0_det", "b1_pl15", "b2_m3_rac318", "tlc10", "egi", args.rcd_cand),
+            arms=("b0_det", "b1_pl15", "b2_m3_rac318", "tlc10", "egi", "a2_cp15_risk18", "q_ctrl", args.rcd_cand),
             seeds=f3_seeds,
             encode_bge=encode_bge,
             evaluate_guardrails=True,

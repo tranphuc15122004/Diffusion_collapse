@@ -786,6 +786,15 @@ def test_p0_regressions_preflight_f0_f2_sdar_and_analyzer(tmp_path: Path, monkey
     assert (s2f_root / "f2_forks" / "dream_covqa_s303_forks.json").exists()
     assert (s2f_root / "f2_forks" / "dream_infchat_s303_forks.json").exists()
 
+    _run_f2_forks(
+        root=ROOT, out_root=s2f_root, models=("dream",), datasets=("coverageqa",),
+        split_name="pilot", seed=303, k_draws=2, max_items=1, protocol_path=None,
+        models_dir=tmp_path / "m", policy_eta=0.02,
+    )
+    policy = json.loads((s2f_root / "f2_forks" / "dream_covqa_policy02_s303_forks.json").read_text())
+    assert policy["protocol"] == "policy_v2"
+    assert policy["group_outcomes"]["first_nonbinding"]["metrics"]["valid"]["delta_a_minus_b"] == 0
+
     # 4. P0-06 + P0-07 + P0-08 Analyzer safety checks
     leak = _audit_stage2f_zero_leakage(ROOT, s2f_root)
     assert leak["sealed_short_file_opened"] is False
@@ -862,3 +871,77 @@ def test_p0_regressions_preflight_f0_f2_sdar_and_analyzer(tmp_path: Path, monkey
     np.savez(bdir / "trajectories" / "inf_0.npz", gen_ids=arr)
     bst = _compute_block_stop_length_stats(bdir, ["inf_0"], (151645,))
     assert bst["present"] is True and bst["exact_mult32_rate"] == 0.5 and bst["near_mult32_pm1_rate"] == 1.0
+
+
+def test_fork_group_scoring_common_support_and_reference():
+    from scripts.run_stage2f_b200 import score_fork_groups
+
+    def draw(pid, a, b):
+        return dict(prompt_id=pid, fork_type="first_binding", arm_a={"text": a},
+                    arm_b={"text": b}, reference={"text": "Oxygen"})
+
+    items = {pid: {"answers": [["Oxygen"], ["Carbon"]]} for pid in ["one", "two"]}
+    rows = [draw("one", "Oxygen", "Oxygen"), draw("one", "Carbon", "Oxygen"),
+            draw("two", "Carbon", "unknown"), draw("two", "unknown", "unknown")]
+    ft = score_fork_groups(rows, items)["first_binding"]
+    assert rows[0]["arm_a"]["matched_group"] == 0
+    assert not rows[-1]["arm_b"]["valid_outcome"]
+    assert ft["n_informative"] == 1
+    assert ft["metrics"]["different_given_valid"] == {"n_paired": 1, "delta_a_minus_b": 1.0}
+    assert ft["metrics"]["novel_valid"]["delta_a_minus_b"] == 0.5
+    assert ft["metrics"]["novel_given_valid"]["n_paired"] == 1
+    assert ft["metrics"]["novel_valid"]["prompt_ci95"] == [0.5, 0.5]
+    with pytest.raises(ValueError, match="Missing CoverageQA"):
+        score_fork_groups(rows, {"one": {"answer_groups": [["Oxygen"]]}})
+
+
+def test_symbol_sensitivity_preserves_main_matcher_and_indices():
+    from scripts.run_stage2f_b200 import score_fork_groups
+
+    items = {"chem": {"answers": [["O", "oxygen"], ["I", "iodine"]], "category": "chemical"}}
+    row = dict(prompt_id="chem", fork_type="pair", arm_a={"text": "I have no idea."},
+               arm_b={"text": "I"}, reference={"text": "Oxygen"})
+    result = score_fork_groups([row], items)["pair"]
+    assert result["symbol_disagreements"] == 1
+    assert row["arm_a"]["matched_group"] == 1 and row["arm_a"]["strict_symbol_group"] is None
+    assert row["arm_b"]["strict_symbol_group"] == 1
+    assert row["reference"]["strict_symbol_group"] == 0
+
+
+def test_policy_forks_identical_negative_control_and_active_floor():
+    rt = build_binary_role_table(vocab_size=12, stop_token_ids=(11,), mask_token_id=10, device="cpu")
+
+    class Tokenizer:
+        def __call__(self, prompts, **kwargs):
+            return {"input_ids": torch.ones((1, 2), dtype=torch.long)}
+
+        def decode(self, ids, **kwargs):
+            return str(ids)
+
+    class Model:
+        device = torch.device("cpu")
+
+        def __call__(self, x, **kwargs):
+            logits = torch.zeros((*x.shape, 12))
+            if (x[:, 2:] == 10).all():
+                logits[:, 3:, 11] = 20
+            else:
+                logits[:, :, 2] = 20
+            return SimpleNamespace(logits=logits)
+
+    params = dict(model=Model(), tokenizer=Tokenizer(), prompts=["p"], prompt_ids=["id"],
+                  arch="llada", role_table=rt, max_new_tokens=10, steps=5, seed=303, k_draws=3)
+    fixed = run_stage2f_forks(**params)
+    pairs = [f for f in fixed["forks"] if f["fork_type"] == "opportunity_timing"]
+    assert len(pairs) == 3 and all(f["delta_a1"] > 0 for f in pairs)
+    for arm in ("arm_a", "arm_b"):
+        assert all(f[arm]["slots"] == pairs[0][arm]["slots"] for f in pairs)
+    policy = run_stage2f_forks(**params, policy_eta=0.05)
+    assert policy == run_stage2f_forks(**params, policy_eta=0.05)
+    assert policy["eligibility_counts"] == {"first_binding": 1, "first_nonbinding": 1}
+    for f in policy["forks"]:
+        assert "reference" in f
+        if f["fork_type"] == "first_nonbinding":
+            assert f["arm_a"] == f["arm_b"]
+        else:
+            assert f["achieved_opp"] > f["base_opp"] and f["step"] == 0

@@ -159,3 +159,19 @@ def test_option_a_valid_draw_filtering_excludes_empty_and_refusal() -> None:
     assert empty_stats["distinct_k"] == 0
     one_stats = cluster_stats_from_matrix(np.eye(1, dtype=np.float32))
     assert one_stats["distinct_k"] == 1
+
+
+def test_common_replay_rank_modes_preserve_candidate_pool():
+    logits = torch.randn(1, 10, 7, generator=torch.Generator().manual_seed(41))
+    results = {}
+    for mode in ("legacy", "post", "pre"):
+        acc = MatchedStateReplayAccumulator((6,), rank_mode=mode)
+        acc.record_step(logits, torch.ones((1, 10), dtype=torch.bool), k_per_row=3,
+                        step_idx=0, total_steps=3, temperature=0.6, top_p=0.7,
+                        alg_temp=0.2, n_candidate_resamples=30,
+                        generator=torch.Generator().manual_seed(22))
+        results[mode] = acc.summary()
+    for arm, mode in (("lcr_det", "post"), ("strict_tpp_det", "pre")):
+        for key in results[mode][arm]["buckets"]:
+            assert results[mode][arm]["buckets"][key]["n_selected"] == results["legacy"][arm]["buckets"][key]["n_selected"]
+            assert len({r[arm]["buckets"][key]["n_sampled"] for r in results.values()}) == 1

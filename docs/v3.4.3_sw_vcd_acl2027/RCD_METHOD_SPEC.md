@@ -1,10 +1,22 @@
 # Which Answers Remain Reachable? Role-Constrained Decoding (RCD)
 
-**Stage II-F Method Specification · 15 December 2026 · Converged Architecture**
+**Stage II-F Method Specification · 16 December 2026 · Fixed mathematical design, open empirical question**
 
-Confidence-based commitment allows numerous high-confidence stopping positions to compete directly with uncertain answer positions, starving visible lexical progress even when token sampling is unbiased. We introduce **Role-Constrained Decoding (RCD)**, which preserves stochastic confidence ordering while controlling exposure to absorbing boundaries and guaranteeing a minimum opportunity for visible lexical commitment via a single ordinary-KL projection solved exactly in $O(kM + IM)$ time with zero additional model evaluations.
+The [Phase I analysis](01_PROBLEM_SCOPE_AND_PAPER_STORY.md) separates sampled-token filtering from the subsequent effects of position choice. A position selector that never inspects the current sampled token can still choose many stop-heavy positions. RCD tests whether protecting lexical writes in these states changes the groups reached by the completed answer. Its bound applies to one scheduled step. Answer distribution, accuracy and final visibility require evaluation.
 
-> **Governance & Freeze Status.** The [Stage II-E freeze](../../results/stage2_freeze/STAGE2_FREEZE_AND_PREREG_AMENDMENT.md) retains **M3 RAC(3,18)** as the operational Phase C incumbent until Stage II-F validation justifies an amendment. Both sealed splits (`test_unseen`: `95` CoverageQA + `50` InfChat; `short_test_30`: `30` prompts) remain untouched (`0/145` and `0/30`). The earlier exploratory `SW-VCD` formulation is archived at [SW_VCD_DRAFT_ARCHIVED.md](SW_VCD_DRAFT_ARCHIVED.md) (see [Appendix A](#appendix-a-supplementary-proofs-and-why-sw-vcd-was-retired) for why it was retired). Every algebraic and finite-state claim below is independently verified by [check_rcd_audit.py](check_rcd_audit.py).
+## Design requirements from Phase I
+
+| Requirement | Evidence or motivation | Design and discriminating test |
+|---|---|---|
+| Preserve local token fidelity | RQ2, identity-dependent acceptance | Select positions from predictive statistics before observing sampled identities. Compare LCR and TPP at the same order and ranking convention. |
+| Retain ordering flexibility | RQ3a, ordering effects after TPP | Use a stochastic conditional-Poisson prior. Compare Det, PL15 and CP15 separately. |
+| Control destructive stops | RQ3b, empty-output veto and short-answer cost | Penalize exposure of content to the right of a stop. Compare CP15 with risk-only and report compliance. |
+| Protect opportunities to write content | H2b hypothesis about competition | Add a leading lexical floor. Compare against risk-only at the first binding history and test a nonbinding control. |
+| Limit unnecessary changes | RQ1, narrow-support accuracy losses | Minimize ordinary KL relative to the ordering prior subject to the risk cost and floor. Check accuracy and the matched unconstrained control separately. |
+
+The objective, solver and theorem statements in §§3–4 are unchanged. The [experimental protocol](03_EXPERIMENTAL_PROTOCOL.md) distinguishes diagnostic intervention, operational adoption and sealed evaluation.
+
+> **Governance & Freeze Status.** The [Stage II-E freeze](../../results/stage2_freeze/STAGE2_FREEZE_AND_PREREG_AMENDMENT.md) retains **M3 RAC(3,18)** as the operational Phase C incumbent until Stage II-F validation justifies an amendment. Both sealed splits (`test_unseen`: `95` CoverageQA + `50` InfChat; `short_test_30`: `30` prompts) remain untouched (`0/145` and `0/30`). The earlier exploratory `SW-VCD` formulation is archived at [SW_VCD_DRAFT_ARCHIVED.md](SW_VCD_DRAFT_ARCHIVED.md) (see [Appendix A](#appendix-a-supplementary-proofs-and-why-sw-vcd-was-retired) for why it was retired). Selected algebraic identities and finite-state checks are exercised by [check_rcd_audit.py](check_rcd_audit.py).
 
 ---
 
@@ -74,18 +86,30 @@ Notice $A_1(S)$ is the exact probability that the leftmost selected slot writes 
 
 ### 2.1 Why Existing Mechanisms Stall or Misalign
 
-1. **Identity-blind selection removes token distortion (`Stage I`):** Across identical canvas states (`Matched-State Replay`, [check_sw_vcd_audit.py](check_sw_vcd_audit.py)), moving from `LCR Det` to `Strict TPP PL20` raises tail non-stop acceptance ($p \le 0.3$) by **`34.0×–87.2×`** (`46->2958` Dream CovQA; `227->7717` Dream InfChat; `5->233` LLaDA CovQA; `147->12817` LLaDA InfChat), and **`2.23×–7.52×`** at matched `PL20` order.
-2. **Gini utility is unnecessary and can hurt diversity (`Stage II-B1 & II-C`):** On `Dream CovQA` (`Seed 42`, [PHASE2B1_GATE1_REPORT.md](../../results/stage2_phase2b1/PHASE2B1_GATE1_REPORT.md)), removing Gini (`a2_rac_r06`, risk-only) yielded **34 Groups** (`Recall@8 0.0984`) vs **28 Groups** for utility-only (`a1_rac_u60`). On `InfChat` (`3-seed`, [PHASE2C_REPORT.md](../../results/stage2_phase2c/PHASE2C_REPORT.md)), `M3` raised `Clean` (`+5.4 pp` Dream, `+5.0 pp` LLaDA) and `P(both)` (`+7.3 pp`, `+8.5 pp`), **but Dream's conditional dissimilarity fell (`0.2071 -> 0.1964`)**, leaving `ΔSVP = +0.0108 (p = 0.21)`.
+1. **Local acceptance (RQ2).** At PL20, the archived matched-state replay changes non-stop tail acceptance by factors of 2.23–7.52 across tasks and models. It used post-nucleus LCR and pre-nucleus TPP. The [evidence ledger](02_EVIDENCE_MAP.md) distinguishes these policy contrasts from the local identity and the proposed common-ranking control.
+2. **Gini utility has mixed development evidence (`Stage II-B1 & II-C`):** On `Dream CovQA` (`Seed 42`, [PHASE2B1_GATE1_REPORT.md](../../results/stage2_phase2b1/PHASE2B1_GATE1_REPORT.md)), removing Gini (`a2_rac_r06`, risk-only) yielded **34 Groups** (`Recall@8 0.0984`) vs **28 Groups** for utility-only (`a1_rac_u60`). On `InfChat` (`3-seed`, [PHASE2C_REPORT.md](../../results/stage2_phase2c/PHASE2C_REPORT.md)), `M3` raised `Clean` (`+5.4 pp` Dream, `+5.0 pp` LLaDA) and `P(both)` (`+7.3 pp`, `+8.5 pp`), **but Dream's conditional dissimilarity fell (`0.2071 -> 0.1964`)**, leaving `ΔSVP = +0.0108 (p = 0.21)`.
 3. **EOS multiplicity & formatting confounders (`Stage II-C & II-D`):** On `LLaDA CovQA`, `~98%` of canvas slots are saturated `<eos>`, yielding `KL(q||q0) = 0.00215` under `M3` (and `474/480` M3 draws commit EOS before position 0); on `Dream CovQA`, `covqa_112` (`0` vs `1` hit across 3 seeds) accounts for **84%** (`-0.00556`) of `M3`'s `-0.00665` macro-Recall difference vs `PL15`. Within-prompt trajectory audits (`s101+202`) reveal an observational split: non-modal valid answers unmasked earlier on `6/6` perfect-accuracy LLaDA prompts (`-0.62` to `-18.43` steps), whereas mixed-accuracy prompts (`covqa_079`, `covqa_137`) unmasked non-modal answers later (`+4.33`, `+2.53` steps). On `SDAR`, all `95/95` M3 occluded tokens were `\n` (ID 198); on `LLaDA InfChat`, `U+200B` + EOS fell from `18` to `5` cases.
 4. **Actual write schedules vary (`Dream`):** Archived `.npz` logs and [model_loader.py](../../src/model_loader.py#L485) confirm Dream's real schedule is `k_t = (1, 2, ..., 2, 3)` (`LLaDA` is `(2, 2, ..., 2)`), requiring a method that behaves consistently for arbitrary $k_t \ge 1$.
 
-*Background relation to 2025–2026 theory:* `FFS` (Che et al., 2026, `arXiv:2610.24795`) and Zhang et al. (2026, `arXiv:2602.00286`) analyze acceptance distortion and parallel total correlation under general reverse kernels, while `LCR/TPP/EGI` (`arXiv:2609.34509`) and `TLC` (`arXiv:2604.09921`) decouple ranking from token temperatures. RCD targets the orthogonal **absorbing-boundary and role-starvation bottleneck** specific to variable-length masked dLLMs.
+*Background relation to 2025–2026 theory:* `FFS` (Che et al., 2026, `arXiv:2610.24795`) and Zhang et al. (2026, `arXiv:2602.00286`) analyze acceptance distortion and parallel total correlation under general reverse kernels, while `LCR/TPP/EGI` (`arXiv:2609.34509`) and `TLC` (`arXiv:2604.09921`) decouple ranking from token temperatures. RCD tests the residual competition hypothesis in variable-length masked decoding. [Fan et al.](https://arxiv.org/abs/2612.16437) address schedule-dependent degeneration. Here we ask whether additional correct groups become accessible at comparable yield.
 
-### 2.2 Three Falsifiable Hypotheses
+### 2.2 Hypotheses and possible falsifiers
 
-- **H1 (Selection distortion):** Identity-dependent commitment suppresses supported tail tokens relative to identity-blind selection at matched states.
-- **H2 (Role starvation):** Stop-heavy confidence ordering undersupplies lexical commitment opportunities ($A_* - \mathbb{E}_{P_\lambda}[A_1] > 0$); enforcing a controlled leading lexical floor restores valid answer diversity while preserving accuracy.
-- **H3 (Boundary exposure):** Penalizing normalized right-side lexical exposure $\bar{R}(S)$ reduces premature boundaries and increases usable substantive output yield without forbidding valid short answers.
+- **H1, local selection.** At common histories and scoring conventions, candidate-dependent selection can suppress tail proposals. Report selection frequencies under Det and PL20 separately.
+- **H2a, residual ordering.** Within identity-blind selectors, changing order may change concentration among valid answers. Use equal-hit coverage within each prompt and report eligibility.
+- **H2b, role competition.** Test whether timing of content relative to stop-heavy actions contributes to the residual effect. Changing the lexical context itself is an alternative explanation. Log the full subsets, exposure and confidence differences.
+- **H2c, recovery.** Test whether the floor increases valid group coverage at comparable yield and accuracy beyond risk-only and calibrated unconstrained selection. A gain in clean yield alone cannot establish H2c.
+- **H3, boundary control.** Test whether penalizing exposure improves usable yield while preserving valid short answers. This can hold even if H2c fails.
+
+For the risk-adjusted policy in §3, record three different quantities at the same history:
+
+$$
+D_t=A_*-\mathbb E_{P_\lambda}[A_1],\quad
+b_t=[\eta A_*^2-\mathbb E_{P_\lambda}[A_1]]_+,\quad
+I_t=\mathrm{TV}(Q^*,P_\lambda).
+$$
+
+Positive headroom $D_t$ need not activate the floor. For $A_*=0.9$ and base opportunity $0.10$, both candidate floors are slack. If the action distribution barely changes, a null comparison provides little evidence against H2b. Even an active floor cannot discriminate between two all-lexical positions carrying different semantic information.
 
 ---
 
@@ -210,13 +234,13 @@ For $0 < k < M$, define $E[M+1, 0] = 0$, $E[j, b] = \mathrm{LSE}(E[j+1, b], u_j 
 | Combined dev (`dev + val`) | `50` | `50` | `24` | Descriptive secondary summary only (not independent prompt confirmation). |
 | `test_unseen` / `short_test_30` | `95` | `50` | `30` | **100% SEALED** until formal Stage II-E freeze amendment & Phase C. |
 
-### 5.2 Stage II-F0 (Matched-State Replay) & Area Chair Preemptive Control
+### 5.2 Stage II-F0 (Matched-State Replay) & Matched Unconstrained Control
 
 Run Dream and LLaDA on matched scheduled logits across both main tasks, recording the joint distribution of **opportunity deficit $A_* - \mathbb{E}_{P_\lambda}[A_1]$ and risk**, action KL/TV, exact vs additive exposure (`Theorem 2` certificates), $A_{\mathrm{full}} - A_1$, position `0/1` probabilities, and runtime. Compare:
 - `PL15` vs `CP15` and `CP10 / CP15 / CP20` sensitivity.
 - Exact $R$ vs additive $\bar{R}$, $A_{\mathrm{full}}$ vs $A_1$, squared $\eta A_*^2$ vs proportional $\eta A_*$, and neighbor bit off vs on (`A3` trigger check).
 
-**Preempting the #1 ACL Area Chair Objection:** To test whether RCD recovers valid alternatives specifically through *role decoupling* rather than generic ordering entropy, fewer stops, or longer answers, calibrate a **risk- and displacement-matched unconstrained control** on `dev_touched`:
+**Control for generic ordering changes:** To test whether RCD recovers valid alternatives specifically through *role decoupling* rather than generic ordering entropy, fewer stops, or longer answers, calibrate a **risk- and displacement-matched unconstrained control** on `dev_touched`:
 
 $$
 Q_{\mathrm{ctrl}}(S) \propto \exp\!\left(\frac{1}{\tau'} \sum_{i \in S} m_i - \lambda' \bar{R}(S)\right),
@@ -230,9 +254,13 @@ choosing $(\tau', \lambda')$ on `dev_touched` to match RCD's mean action KL (rel
 
 1. **Stage II-F1 (`8` core arms, `K=8`, `T_rank = T_sample = 0.6`, real schedules `Dream (1,2,...,2,3)` & `LLaDA (2,...,2)`):**
    - `B0` (`Strict Det`), `B1` (`PL15`), `B2` (`M3 RAC(3,18)`), `A0` (`PL15 + exact risk 18, Gini=0` — directly isolates Gini), `A1` (`CP15`), `A2` (`CP15 + additive lexical risk 18`), **`RCD-02`** ($\eta=0.02$), **`RCD-05`** ($\eta=0.05$). (Run `Q_ctrl` alongside the winning RCD candidate; run `A3` neighbor bit only if `F0` + `F2` forks justify it.)
-2. **Stage II-F2 (Randomized continuation forks):** (i) leading lexical vs filler-dominated at matched exposure; (ii) delaying an unresolved-left-neighbor stop at matched right-side exposure; (iii) early distant EOS vs early content commitment, logging `R_t^change`, stop-hazard shifts, accuracy, and substantive yield.
+2. **Stage II-F2.** Run fixed-pair repeats at the initial state and separate one-step policy forks at first binding and first nonbinding histories. For the opportunity pair verify a positive full-subset difference after sharing companions. For policy forks use independent risk-only reference draws, a common Strict Det continuation and the same pre-action history. Record yield, correct groups outside the reference set, conditional novelty, equal-hit totals and pairwise group diversity with eligibility. See the [versioned runner instructions](03_EXPERIMENTAL_PROTOCOL.md).
 3. **Stage II-F3 (Fresh-seed confirmation, block transfer & low-NFE):** Advance one frozen RCD configuration against `Det, PL15, M3, EGI, TLC`, plus zero-tuning block transfer (`SDAR-8B-Chat-b32`, `LLaDA2.0-mini`, reporting block-index EOS/opportunity rates and lengths near multiples of 32) and **low-NFE ($k \approx 4, 8$)** runs showcasing exact $O(kM)$ scalability. On **B200**, vectorize the suffix DP and scalar root across the batch dimension in `log`-space to avoid row-wise Python loops and GPU–CPU scalar syncs, benchmarking wall-clock ms/step against vectorized $O(M^2)$ pairs.
 4. **Prospective Amendment Criteria (Unchanged Guardrails):** Prompt-level paired averaging across fresh seeds (`test` still sealed): positive InfChat `SVP` and `distinct_k_valid` over `Det`, positive `SVP` over `M3` (paired permutation + Holm), positive CovQA `Recall@8` over `Det` with 95% accuracy lower bound $\ge -0.03$ and explicit `Narrow/Mid/Wide` breakdown, `Short32 >= 0.85`, and `Rep4 < 2%`. Failing any criterion leaves `M3 RAC(3,18)` locked.
+
+### 5.4 Interpretation beyond the adoption gate
+
+Run the two supplemental F3 control arms on the same validation seeds (404 and 505) using the frozen candidate's F0 calibration. The default primary grid retains its historical cost. The separate control command adds 16 tasks and the analyzer includes both arms when present. A positive amendment gate concerns method adoption only. A role-specific claim additionally needs measured intervention, overlap diagnostics, consistent fork and within-valid outcomes, and preserved accuracy. Missing controls leave that claim unresolved. Report selection-seed results separately and never treat additional seeds as new prompts.
 
 ---
 

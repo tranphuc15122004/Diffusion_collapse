@@ -170,6 +170,8 @@ def main() -> None:
     parser.add_argument("--n-resamples", type=int, default=8)
     parser.add_argument("--temperature", type=float, default=0.6)
     parser.add_argument("--alg-temp", type=float, default=0.20)
+    parser.add_argument("--rank-mode", choices=("legacy", "pre", "post"), default="legacy",
+                        help="Use pre or post for a common ranking convention across both policies.")
     parser.add_argument("--out-json", type=Path, required=True)
     args = parser.parse_args()
 
@@ -192,13 +194,13 @@ def main() -> None:
         max_new = int(proto["datasets"].get(ds_name, {}).get("max_new_tokens", 128))
         cur_steps = max(1, int(round(max_new * 0.5)))
         pmode = "chat_template" if ds_name == "infinity_chat100" else "unified_fewshot"
-        acc = MatchedStateReplayAccumulator(stop_ids)
+        acc = MatchedStateReplayAccumulator(stop_ids, rank_mode=args.rank_mode)
         prompt_summaries: dict[str, Any] = {}
 
         for it in ds_items:
             prompt = format_prompt(it, proto, mode=pmode, tokenizer=tok)
             seed = compute_item_seed(42, it["id"], 0)
-            acc_item = MatchedStateReplayAccumulator(stop_ids)
+            acc_item = MatchedStateReplayAccumulator(stop_ids, rank_mode=args.rank_mode)
             fn = _replay_dream if args.arch == "dream" else _replay_llada
             for a_obj in (acc,):
                 fn(
@@ -253,6 +255,8 @@ def main() -> None:
         "revision": args.revision,
         "arch": args.arch,
         "split": args.split,
+        "rank_mode": args.rank_mode,
+        "top_p": top_p,
         "temperature": args.temperature,
         "alg_temp": args.alg_temp,
         "k": args.k,

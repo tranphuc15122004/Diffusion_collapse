@@ -456,6 +456,7 @@ def run_stage2f_forks(
     temperature: float = 0.6,
     top_p: float = 0.95,
     rank_temperature: float = 0.6,
+    policy_eta: float | None = None,
 ) -> dict[str, Any]:
     """Run Stage II-F2 randomized, exposure-matched continuation forks on real scheduled cardinalities."""
     tbl = role_table.to(model.device)
@@ -469,6 +470,11 @@ def run_stage2f_forks(
             lg = torch.cat([lg[:, :1], lg[:, :-1]], dim=1)
         return lg
 
+    if k_draws < 1 or not 0 < steps <= max_new_tokens or len(prompts) != len(prompt_ids):
+        raise ValueError("Invalid F2 schedule, draws or prompt IDs")
+    if policy_eta not in (None, 0.02, 0.05) or arch not in ("dream", "llada"):
+        raise ValueError("Unsupported F2 configuration")
+    rejected = {"zero": 0, "reversed": 0}
     forks: list[dict[str, Any]] = []
     eligibility_counts: dict[str, int] = defaultdict(int)
     for pid, ptext in zip(prompt_ids, prompts):
@@ -478,28 +484,125 @@ def run_stage2f_forks(
         x0_canvas = torch.full((1, p_len + max_new_tokens), mask_id, dtype=torch.long, device=model.device)
         x0_canvas[:, :p_len] = in_ids
 
-        # One shared initial forward per prompt (step-0 logits depend only on masked canvas)
-        lg0 = _forward_gen(x0_canvas, "full" if arch == "dream" else None)[:, p_len:, :].float()
-        if 0 <= mask_id < lg0.shape[-1]:
-            lg0[:, :, mask_id] = -torch.inf
-        st0 = sample_candidates_and_rank_stats(
-            lg0, temperature=temperature, top_p=top_p, rank_temperature=rank_temperature, rank_apply_top_p=False,
-        )
-        sig0 = compute_rcd_role_signals(st0["sample_probs"], tbl)
-        mask0 = torch.ones((1, max_new_tokens), dtype=torch.bool, device=model.device)
-        exp0 = compute_rcd_exposure(torch.full((1, max_new_tokens), mask_id, dtype=torch.long, device=model.device), mask0, sig0["e"], sig0["ell"], tbl)
-        ell0 = sig0["ell"][0]
-        e0 = sig0["e"][0]
-        r0 = exp0["r"][0]
-        m0 = st0["max_prob"][0]
+        def predict(canvas: torch.Tensor) -> dict[str, torch.Tensor]:
+            logits = _forward_gen(canvas, "full" if arch == "dream" else None)[:, p_len:, :].float()
+            if 0 <= mask_id < logits.shape[-1]:
+                logits[:, :, mask_id] = -torch.inf
+            samples, ranks = compute_rank_distribution_probs(
+                logits, temperature=temperature, top_p=top_p,
+                rank_temperature=rank_temperature, rank_apply_top_p=False,
+            )
+            return {"sample_probs": samples, "max_prob": ranks.max(dim=-1).values}
 
+        def write(canvas, stats, positions, draw, step):
+            for pos in positions:
+                rng = torch.Generator(device=canvas.device).manual_seed(_fork_slot_seed(seed, pid, draw, step, pos))
+                probs = stats["sample_probs"][0, pos]
+                tok = torch.multinomial(probs, 1, generator=rng) if temperature > 0 else probs.argmax()
+                canvas[0, p_len + pos] = tok
+
+        mask0 = torch.ones((1, max_new_tokens), dtype=torch.bool, device=model.device)
         if arch == "dream":
             ts = torch.linspace(1.0, 1e-3, steps + 1, device=model.device)
-            k0 = min(max_new_tokens, max(1, int(max_new_tokens * (1.0 - float(ts[1] / ts[0])))) if steps > 1 else max_new_tokens)
-            llada_sched = None
         else:
             llada_sched = get_num_transfer_tokens(mask0, steps)[0]
-            k0 = min(max_new_tokens, int(llada_sched[0].item()))
+
+        def budget(n, step):
+            if step == steps - 1:
+                return n
+            if arch == "dream":
+                return min(n, max(1, int(n * (1.0 - float(ts[step + 1] / ts[step])))))
+            return min(n, int(llada_sched[step].item()))
+
+        def strict_positions(stats, mask, step):
+            k = budget(int(mask.sum()), step)
+            return torch.topk(stats["max_prob"][0].masked_fill(~mask[0], -torch.inf), k).indices.tolist()
+
+        def rollout(canvas, stats, positions, draw, step, ell, risks, boundary, first):
+            xb = canvas.clone()
+            write(xb, stats, positions, draw, step)
+            r_change = hazard = 0.0
+            for t in range(step + 1, steps):
+                mask = xb[:, p_len:] == mask_id
+                if not mask.any():
+                    break
+                st = predict(xb)
+                if t == step + 1:
+                    sig = compute_rcd_role_signals(st["sample_probs"], tbl)
+                    exp = compute_rcd_exposure(xb[:, p_len:], mask, sig["e"], sig["ell"], tbl)
+                    surv = mask[0] & (torch.arange(max_new_tokens, device=xb.device) < exp["boundary_pos"][0])
+                    r_change = float((sig["ell"][0] - ell)[surv].sum())
+                    if surv.any():
+                        hazard = float((sig["e"][0] - risks)[surv].mean())
+                write(xb, st, strict_positions(st, mask, t), draw, t)
+            ids = xb[0, p_len:].tolist()
+            return {
+                "first_slot": first, "slots": sorted(positions), "k0_used": len(positions),
+                "a1": float(ell[min(positions)]) if min(positions) < boundary else 0.0,
+                "confidence_sum": float(stats["max_prob"][0, positions].sum()),
+                "realized_role_step0": _role_name(int(tbl.role_ids[ids[first]])),
+                "r_change_step0": r_change, "delta_mean_e_surv": hazard, "gen_ids": ids,
+                "text": decode_ids_clipped_at_stop(tokenizer, ids, tbl.stop_ids, skip_special_tokens=True),
+            }
+
+        st0 = predict(x0_canvas)
+        if policy_eta is not None:
+            # Scan one pre-treatment Strict Det trajectory. Reseed each one-step
+            # policy draw independently of the history and of the token stream.
+            seen = set()
+            for t in range(steps):
+                mask = x0_canvas[:, p_len:] == mask_id
+                n = int(mask.sum())
+                k = budget(n, t)
+                if k == 0:
+                    continue
+                if k == n:
+                    break
+                st = st0 if t == 0 else predict(x0_canvas)
+
+                def select(eta, draw):
+                    rng = torch.Generator(device=model.device).manual_seed(_fork_slot_seed(seed, pid, draw, t, -1))
+                    return select_rcd_positions_batch(
+                        max_prob=st["max_prob"], sample_probs=st["sample_probs"],
+                        gen_tokens=x0_canvas[:, p_len:], gen_mask=mask, role_table=tbl,
+                        k_per_row=k, eta=eta, tau=0.15, lam=18.0, generator=rng,
+                    )
+
+                probe = select(policy_eta, -2)
+                metrics = probe["metrics"]
+                ft = "first_binding" if bool(metrics["binding"][0]) else "first_nonbinding"
+                if ft not in seen:
+                    seen.add(ft)
+                    eligibility_counts[ft] += 1
+                    for draw in range(k_draws):
+                        row = {"prompt_id": pid, "fork_type": ft, "step": t, "draw": draw,
+                               "history": x0_canvas[0, p_len:].tolist(),
+                               "boundary": int(probe["boundary_pos"][0]),
+                               **{key: float(metrics[key][0]) for key in (
+                                   "base_opp", "achieved_opp", "A_star", "tv_vs_plam")}}
+                        # Disjoint risk-only draws form a common reference bank.
+                        for arm, eta, idx in (("arm_a", policy_eta, draw), ("arm_b", 0., draw),
+                                              ("reference", 0., k_draws + draw)):
+                            choice = select(eta, idx)
+                            pos = choice["selected_idx"][0].tolist()
+                            row[arm] = rollout(x0_canvas, st, pos, idx, t, choice["ell"][0],
+                                               choice["e"][0], row["boundary"], min(pos))
+                            row[arm]["rbar"] = float(choice["r"][0, pos].sum())
+                        forks.append(row)
+                if len(seen) == 2:
+                    break
+                write(x0_canvas, st, strict_positions(st, mask, t), -1, t)
+            continue
+
+        sig0 = compute_rcd_role_signals(st0["sample_probs"], tbl)
+        exp0 = compute_rcd_exposure(x0_canvas[:, p_len:], mask0, sig0["e"], sig0["ell"], tbl)
+        ell0, e0, r0 = sig0["ell"][0], sig0["e"][0], exp0["r"][0]
+        m0 = st0["max_prob"][0]
+        k0 = budget(max_new_tokens, 0)
+        order = torch.argsort(m0, descending=True).tolist()
+
+        def companions(a, b):
+            return [j for j in order if j not in (a, b)][:k0 - 1]
 
         # Enumerate eligible exposure-matched intervention pairs per fork type
         lex_slots = [j for j in range(max_new_tokens) if float(ell0[j].item()) > 0.25]
@@ -510,6 +613,16 @@ def run_stage2f_forks(
             for ib in fill_stop_slots
             if ia != ib and abs(float(r0[ia].item()) - float(r0[ib].item())) <= 0.15
         ]
+        positive = []
+        ell_values = ell0.tolist()
+        for a, b in opp_elig:
+            shared = companions(a, b)
+            delta = ell_values[min([a, *shared])] - ell_values[min([b, *shared])]
+            if delta > 0:
+                positive.append((a, b))
+            else:
+                rejected["zero" if delta == 0 else "reversed"] += 1
+        opp_elig = positive
         nbr_elig = []
         if max_new_tokens >= 8:
             nbr_left = [j for j in range(1, max_new_tokens - 1) if float(e0[j].item()) > 0.40 and float(ell0[j - 1].item()) > 0.25]
@@ -526,102 +639,44 @@ def run_stage2f_forks(
             late_e = [j for j in range((3 * max_new_tokens) // 4, max_new_tokens) if float(e0[j].item()) > 0.50]
             term_elig = [(ia, ib) for ia in early_c for ib in late_e if ia != ib]
 
+        fork_rng = torch.Generator(device="cpu").manual_seed(_fork_slot_seed(seed, pid, 0, -1, 0))
+        pairs_to_run: list[tuple[str, int, int, int]] = []
+        seen_unordered: set[tuple[int, int]] = set()
+        if opp_elig:
+            eligibility_counts["opportunity_timing"] += 1
+            pick_i = int(torch.randint(len(opp_elig), (1,), generator=fork_rng).item())
+            pa, pb = opp_elig[pick_i]
+            pairs_to_run.append(("opportunity_timing", pa, pb, len(opp_elig)))
+            seen_unordered.add(tuple(sorted((pa, pb))))
+        if nbr_elig:
+            eligibility_counts["neighbor_exposure"] += 1
+            pick_i = int(torch.randint(len(nbr_elig), (1,), generator=fork_rng).item())
+            pa, pb = nbr_elig[pick_i]
+            pairs_to_run.append(("neighbor_exposure", pa, pb, len(nbr_elig)))
+            seen_unordered.add(tuple(sorted((pa, pb))))
+        if term_elig:
+            dedup_term = [pr for pr in term_elig if tuple(sorted(pr)) not in seen_unordered]
+            if dedup_term:
+                eligibility_counts["terminal_conditioning"] += 1
+                pick_i = int(torch.randint(len(dedup_term), (1,), generator=fork_rng).item())
+                pa, pb = dedup_term[pick_i]
+                pairs_to_run.append(("terminal_conditioning", pa, pb, len(dedup_term)))
+
         for draw_idx in range(k_draws):
-            fork_rng = torch.Generator(device="cpu").manual_seed(_fork_slot_seed(seed, pid, draw_idx, -1, 0))
-            pairs_to_run: list[tuple[str, int, int, int]] = []
-            seen_unordered: set[tuple[int, int]] = set()
-            if opp_elig:
-                eligibility_counts["opportunity_timing"] += 1
-                pick_i = int(torch.randint(len(opp_elig), (1,), generator=fork_rng).item())
-                pa, pb = opp_elig[pick_i]
-                pairs_to_run.append(("opportunity_timing", pa, pb, len(opp_elig)))
-                seen_unordered.add(tuple(sorted((pa, pb))))
-            if nbr_elig:
-                eligibility_counts["neighbor_exposure"] += 1
-                pick_i = int(torch.randint(len(nbr_elig), (1,), generator=fork_rng).item())
-                pa, pb = nbr_elig[pick_i]
-                pairs_to_run.append(("neighbor_exposure", pa, pb, len(nbr_elig)))
-                seen_unordered.add(tuple(sorted((pa, pb))))
-            if term_elig:
-                dedup_term = [pr for pr in term_elig if tuple(sorted(pr)) not in seen_unordered]
-                if dedup_term:
-                    eligibility_counts["terminal_conditioning"] += 1
-                    pick_i = int(torch.randint(len(dedup_term), (1,), generator=fork_rng).item())
-                    pa, pb = dedup_term[pick_i]
-                    pairs_to_run.append(("terminal_conditioning", pa, pb, len(dedup_term)))
-
             for ftype, pos_a, pos_b, n_elig in pairs_to_run:
-                # Preserve exact step-0 cardinality k0 by sharing remaining (k0 - 1) companion slots across branches
-                companion_slots: list[int] = []
-                if k0 > 1:
-                    cands = [j for j in torch.argsort(m0, descending=True).tolist() if j not in (pos_a, pos_b)]
-                    companion_slots = cands[: k0 - 1]
-
-                branch_outputs: dict[str, dict[str, Any]] = {}
-                for bname, first_slot in (("arm_a", pos_a), ("arm_b", pos_b)):
-                    xb = x0_canvas.clone()
-                    step0_slots = [first_slot, *companion_slots]
-                    step0_roles: list[str] = []
-                    for s_pos in step0_slots:
-                        sg0 = torch.Generator(device=xb.device).manual_seed(_fork_slot_seed(seed, pid, draw_idx, 0, s_pos))
-                        pr0 = st0["sample_probs"][0, s_pos]
-                        tk0 = torch.multinomial(pr0, num_samples=1, generator=sg0) if temperature > 0.0 else torch.argmax(pr0, keepdim=True)
-                        xb[0, p_len + s_pos] = tk0
-                        if s_pos == first_slot:
-                            r_id = int(tbl.role_ids[int(tk0.item())].item())
-                            step0_roles.append(_role_name(r_id))
-
-                    r_chg_step0 = 0.0
-                    delta_mean_e_surv = 0.0
-
-                    for step_idx in range(1, steps):
-                        mask_gen = (xb[:, p_len:] == mask_id)
-                        n_m = int(mask_gen.sum().item())
-                        if n_m <= 0:
-                            break
-                        lg = _forward_gen(xb, "full" if arch == "dream" else None)[:, p_len:, :].float()
-                        if 0 <= mask_id < lg.shape[-1]:
-                            lg[:, :, mask_id] = -torch.inf
-                        st = sample_candidates_and_rank_stats(
-                            lg, temperature=temperature, top_p=top_p, rank_temperature=rank_temperature, rank_apply_top_p=False,
-                        )
-                        if step_idx == 1:
-                            sig1 = compute_rcd_role_signals(st["sample_probs"], tbl)
-                            exp1 = compute_rcd_exposure(xb[:, p_len:], mask_gen, sig1["e"], sig1["ell"], tbl)
-                            b1 = int(exp1["boundary_pos"][0].item())
-                            surv = mask_gen[0] & (torch.arange(max_new_tokens, device=xb.device) < b1)
-                            r_chg_step0 = float(((sig1["ell"][0] - ell0) * surv.float()).sum().item())
-                            if bool(surv.any().item()):
-                                delta_mean_e_surv = float((sig1["e"][0] - e0)[surv].mean().item())
-
-                        if arch == "dream":
-                            k_tok = min(n_m, max(1, int(n_m * (1.0 - float(ts[step_idx + 1] / ts[step_idx])))) if step_idx < steps - 1 else n_m)
-                        else:
-                            k_tok = min(n_m, int(llada_sched[step_idx].item()) if step_idx < steps - 1 else n_m)
-                        scores = st["max_prob"][0].masked_fill(~mask_gen[0], -torch.inf)
-                        sel = torch.topk(scores, k=k_tok).indices
-                        for s_pos in sel.tolist():
-                            sg = torch.Generator(device=xb.device).manual_seed(_fork_slot_seed(seed, pid, draw_idx, step_idx, s_pos))
-                            pr = st["sample_probs"][0, s_pos]
-                            tk = torch.multinomial(pr, num_samples=1, generator=sg) if temperature > 0.0 else torch.argmax(pr, keepdim=True)
-                            xb[0, p_len + s_pos] = tk
-
-                    gen_ids_out = xb[0, p_len:].detach().cpu().tolist()
-                    txt_out = decode_ids_clipped_at_stop(tokenizer, gen_ids_out, tbl.stop_ids, skip_special_tokens=True)
-                    branch_outputs[bname] = {
-                        "first_slot": int(first_slot),
-                        "k0_used": len(step0_slots),
-                        "realized_role_step0": step0_roles[0] if step0_roles else "UNKNOWN",
-                        "r0_slot": round(float(r0[first_slot].item()), 5),
-                        "r_change_step0": round(r_chg_step0, 5),
-                        "delta_mean_e_surv": round(delta_mean_e_surv, 5),
-                        "gen_ids": gen_ids_out,
-                        "text": txt_out,
-                    }
+                shared = companions(pos_a, pos_b)
+                branch_outputs = {}
+                for name, first in (("arm_a", pos_a), ("arm_b", pos_b)):
+                    slots = [first, *shared]
+                    branch = rollout(x0_canvas, st0, slots, draw_idx, 0, ell0, e0, max_new_tokens, first)
+                    branch["r0_slot"] = float(r0[first])
+                    branch["rbar"] = float(r0[slots].sum())
+                    branch_outputs[name] = branch
 
                 forks.append({
                     "prompt_id": pid,
-                    "draw": draw_idx,
+                    "draw": draw_idx, "step": 0,
+                    "delta_a1": branch_outputs["arm_a"]["a1"] - branch_outputs["arm_b"]["a1"],
                     "fork_type": ftype,
                     "n_eligible_pairs": int(n_elig),
                     "exposure_diff_init": round(abs(float(r0[pos_a].item()) - float(r0[pos_b].item())), 5),
@@ -632,6 +687,9 @@ def run_stage2f_forks(
         "arch": arch,
         "seed": seed,
         "n_forks": len(forks),
+        "n_prompts": len(prompts), "k_draws": k_draws,
+        "protocol": "fixed_pair_v2" if policy_eta is None else "policy_v2",
+        "policy_eta": policy_eta, "rejected_pairs": rejected,
         "eligibility_counts": dict(eligibility_counts),
         "forks": forks,
     }

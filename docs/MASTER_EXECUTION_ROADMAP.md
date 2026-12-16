@@ -1,4 +1,20 @@
-# Diffusion Collapse — Master Execution Roadmap (`V3.2` Post-WS-5)
+# Lộ trình nghiên cứu · 16/12/2026
+
+[Manuscript](v3.4.3_sw_vcd_acl2027/MANUSCRIPT_V3.4.3_DRAFT.md) · [Giao thức hiện hành](v3.4.3_sw_vcd_acl2027/03_EXPERIMENTAL_PROTOCOL.md)
+
+| Mốc | Trạng thái và điều kiện tiếp theo |
+|---|---|
+| Phase I | Giữ kết quả gốc. Đã tổng hợp theo RQ và tính lại B1-A. Cần kiểm tra replay đồng nhất top-p trước khi quy riêng độ lớn cho lọc token. |
+| F0–F1 | Sàng lọc dev, hiệu chỉnh đối chứng, báo cáo tần suất kích hoạt. Chỉ chọn một cấu hình trước F3. |
+| F2 | Đã có fixed pair và policy fork, kiểm thử CPU. Cần pilot thật và kiểm tra trạng thái đủ điều kiện, nhãn và bất định. |
+| F3 | Hai seed mới trên validation. Bổ sung risk-only và Q_ctrl riêng. Tách quyết định thay phương pháp khỏi kết luận về cơ chế. |
+| Phase C | Giữ M3 RAC(3,18) theo freeze II-E. Chưa mở test trong đợt cập nhật này. |
+| Paper | Thay phần prospective bằng kết quả thực tế kể cả kết quả âm. Chỉ nêu phục hồi ở phạm vi được dữ liệu hỗ trợ. |
+
+---
+
+## Lưu trữ · Kế hoạch v3.2, đã được thay thế
+
 
 > **Target Venue:** ACL 2027 Main Conference — Special Theme Track (*Homogenization and Knowledge Collapse in LLMs*)
 > **Last Updated:** `2026-12-02` *(Post-WS-5 & GPT-6.2-Astra V3.2 Review — `State 4` Authorized Bounded Pilot)*

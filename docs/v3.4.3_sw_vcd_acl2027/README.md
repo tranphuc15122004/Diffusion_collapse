@@ -1,32 +1,40 @@
-# V3.4.3 — ACL 2027 Working Workspace (Phase A Closed + Stage II-F `RCD` Method R&D)
+# Which Answers Remain Reachable? · v3.4.3
 
-> **Thư mục:** `docs/v3.4.3_sw_vcd_acl2027/`
-> **Mục đích:** Tập hợp gọn sạch các tài liệu phục vụ tiến độ nghiên cứu hiện tại: phần **Phase A / Stage I (`§1–§4`) đã đóng**, đặc tả phương pháp hội tụ **Role-Constrained Decoding (`RCD`)** cho Stage II-F, và kho lưu trữ tham chiếu của bản nháp `SW-VCD` cũ. Snapshot lịch sử của mốc đóng Stage I vẫn được giữ nguyên tại [`../v3.4.2_acl2027_synchronized/`](../v3.4.2_acl2027_synchronized/).
+**Bản làm việc 16/12/2026** · [Đọc PDF tiếng Anh](MANUSCRIPT_V3.4.3_DRAFT.pdf) · [Sửa manuscript](MANUSCRIPT_V3.4.3_DRAFT.md) · [Bản điều chỉnh tiếng Việt](../PAPER_REVISION_PLAN_2026-12-16.pdf)
 
----
+Cùng checkpoint và ngân sách, hai decoder có thể đạt số lượt đúng bằng nhau nhưng tìm được các tập đáp án khác nhau. Paper theo đuổi một câu hỏi về khả năng tiếp cận đáp án, hai cơ chế và ba đóng góp. Quan hệ nhân quả giữa cơ hội ghi nội dung và độ phủ nhóm đúng còn chờ kiểm chứng.
 
-## 1. Tài liệu Phase A / Stage I (`§1–§4` — Đã chốt)
+## 1. Nguồn hiện hành
 
-| Tệp | Vai trò |
-| :--- | :--- |
-| [`01_PROBLEM_SCOPE_AND_PAPER_STORY_V3.4.2.md`](01_PROBLEM_SCOPE_AND_PAPER_STORY_V3.4.2.md) | Định vị **Mechanism-Centric**, lý thuyết *Confidence-Role Entanglement*, bố cục ACL (`§1–§7`), Claim `C0–C6`. |
-| [`02_EMPIRICAL_EVIDENCE_AND_INSIGHTS_V3.4.2.md`](02_EMPIRICAL_EVIDENCE_AND_INSIGHTS_V3.4.2.md) | Toàn bộ bằng chứng thực nghiệm và insight nền Phase A. |
-| [`03_EXPERIMENTAL_SYSTEM_MODELS_DATASETS_METRICS_V3.4.2.md`](03_EXPERIMENTAL_SYSTEM_MODELS_DATASETS_METRICS_V3.4.2.md) | Đặc tả 10 generator checkpoints, bộ đánh giá `Option A`, split governance, hệ metric 4 tầng. |
-| [`08_CODEX_6_3_ASTRA_ACL2027_REVIEW_POST_WAVE2.md`](08_CODEX_6_3_ASTRA_ACL2027_REVIEW_POST_WAVE2.md) | Phản biện & kiểm toán `gpt-6.3-astra` sau Wave 2. |
-| [`09_STAGE1_PREMETHOD_CLOSURE_REPORT.md`](09_STAGE1_PREMETHOD_CLOSURE_REPORT.md) | Báo cáo đóng Giai đoạn I (`§1–§4`): đối chiếu khắc phục 100% lỗi audit, Matched-State Replay, Clean `Strict TPP` factorial, `InfChat No-Pos0 Bridge`, `Option A n=100`. |
-| [`MANUSCRIPT_V3.4.2_DRAFT.md`](MANUSCRIPT_V3.4.2_DRAFT.md) | Bản thảo manuscript đồng bộ đến Stage I Closure (`§1–§4` đóng sạch; `§5–§6` chờ kết quả Stage II/Phase C). |
-| [`references_v343.bib`](references_v343.bib) & [`figures/`](figures/) | Thư mục trích dẫn và hình minh họa đồng bộ cho manuscript. |
+| Tài liệu | Dùng để làm gì |
+|---|---|
+| [01 · Phạm vi và mạch lập luận](01_PROBLEM_SCOPE_AND_PAPER_STORY.md) | RQ1–RQ3, ba đóng góp, giới hạn về tri thức tiềm ẩn |
+| [02 · Bản đồ bằng chứng](02_EVIDENCE_MAP.md) | Sáu đối chiếu B1-A, nguồn hình, kết quả âm, chính và phụ lục |
+| [03 · Giao thức và quyết định](03_EXPERIMENTAL_PROTOCOL.md) | Replay, F0–F3, lệnh chạy, chỉ số, tách hai quyết định |
+| [RCD · Đặc tả](RCD_METHOD_SPEC.md) | Năm yêu cầu thiết kế, H1/H2a–c/H3, solver và phạm vi định lý |
+| [Quyết định II-E](../../results/stage2_freeze/STAGE2_FREEZE_AND_PREREG_AMENDMENT.md) | M3 RAC(3,18) là incumbent. Giữ endpoint và test sealed cho tới khi có sửa đổi chính thức. |
+| [Thư mục hình](figures/) · [BibTeX](references_v343.bib) | Một sơ đồ và bốn biểu đồ. Hai phần của hình 4 tách thứ tự ghi và can thiệp vị trí đầu. Các tên có v342 là bản cũ. |
 
----
+## 2. Tái lập và trạng thái
 
-## 2. Tài liệu Stage II-F / Method Đã Hội Tụ (`RCD` — Sẵn sàng triển khai)
+Chạy từ thư mục gốc với Python, PyTorch, Matplotlib, Pandoc và XeLaTeX. Lệnh đầu ghi lại CSV, JSON và hình từ validation. Lệnh thứ hai dựng PDF đọc nội bộ.
 
-| Tệp | Vai trò |
-| :--- | :--- |
-| [`RCD_METHOD_SPEC.md`](RCD_METHOD_SPEC.md) | Đặc tả chuẩn ACL 2027 cho **Role-Constrained Decoding (`RCD`)** (hội tụ 3 vòng cùng `gpt-6.3-astra`): Conditional-Poisson prior, KL thường + sàn bình phương $\eta A_*^2$, 4 giả thiết `A1–A4`, 3 giả thuyết `H1–H3`, 4 định lý chặt chẽ, thuật toán 10 dòng $O(kM + IM)$, phân hoạch 4 tầng `MASK/STOP/FMT/LEX`, và kế hoạch Stage II-F + đối chứng phòng thủ $Q_{\mathrm{ctrl}}$. |
-| [`check_rcd_audit.py`](check_rcd_audit.py) | Script kiểm chứng độc lập toàn bộ bộ giải DP $O(kM+IM)$, chặn đối ngẫu $\zeta_{\mathrm{hi}}$, 4 định lý (`1.080` cấu hình lưới DP + `400` trạng thái ngẫu nhiên), ví dụ phản chứng, phân hoạch `FMT`, và lịch ghi thật trên `val_unseen` (`python3 docs/v3.4.3_sw_vcd_acl2027/check_rcd_audit.py`). |
+```bash
+python scripts/build_reachability_evidence.py
+bash docs/v3.4.3_sw_vcd_acl2027/build_manuscript.sh
+python docs/v3.4.3_sw_vcd_acl2027/check_rcd_audit.py
+OMP_NUM_THREADS=1 python -m pytest -q tests/test_rcd_sampler.py tests/test_stage1_premethod_upgrades.py
+```
 
----
+| Hạng mục đã kiểm tra | Kết quả ngày 16/12/2026 |
+|---|---|
+| B1-A | 6 đối chiếu × 20 prompt, 120 dòng dữ liệu. Bốn biểu đồ kết hợp B1-A với replay và can thiệp EOS. Đây là phân tích lại validation. |
+| [Độ nhạy với alias một ký tự](b1a_symbol_audit.json) | Không đổi nhãn trên 1.280 lượt B1-A khi giới hạn alias một ký tự ở đáp án trọn vẹn. |
+| Solver RCD | 1.080 cấu hình, 15.060 tập con và 400 trạng thái ngẫu nhiên. Sai số ràng buộc lớn nhất khoảng 3,44 × 10⁻¹⁵. |
+| Hai tệp kiểm thử CPU ở trên | 18 kiểm thử đạt, gồm kiểm tra ký hiệu hóa học, nhãn nhóm 0, hỗ trợ chung, độ lặp lại và đối chứng âm. |
+| Lệnh F0–F3 | Đã kiểm tra 9 lệnh bằng `--dry-run`. Hai đối chứng bổ sung ở F3 có lệnh riêng để tách chi phí. |
+
+Chưa có kết quả thực nghiệm RCD để đưa vào §6. Đọc [runbook RTX 3090](../RTX3090_STAGE2F_RUNBOOK.md) cho F1a trên máy đơn và [B200](../B200_SERVER_RUNBOOK.md) cho môi trường server. Đường chạy F2 mới dùng [runner chung](../../scripts/run_stage2f_b200.py). Không tự động chạy GPU, đổi incumbent hoặc mở Phase C.
 
 ## 3. Kho lưu trữ thăm dò `SW-VCD` (Đã nghỉ hưu — Giữ để đối chiếu)
 
@@ -40,10 +48,9 @@
 
 ---
 
-## 4. Trạng thái hiện tại & Bước tiếp theo
 
-- **Incumbent đã freeze trước đó:** `M3 RAC(3,18)` tại [`../../results/stage2_freeze/STAGE2_FREEZE_AND_PREREG_AMENDMENT.md`](../../results/stage2_freeze/STAGE2_FREEZE_AND_PREREG_AMENDMENT.md).
-- **Kế hoạch kế tiếp:**
-  1. Triển khai batched GPU `RCD` trong `src/` (log-space suffix DP + vectorized safeguarded Newton + bảng phân hoạch 4 tầng `MASK/STOP/FMT/LEX` + xác minh masking `MASK` trên Dream/LLaDA) + unit tests kiểm chứng khớp tuyệt đối với `check_rcd_audit.py` và split guard (`0/145 test_unseen`, `0/30 short_test_30`).
-  2. Chạy sàng lọc Stage II-F trên server B200 (`II-F0` replay -> `II-F1` 8-arm + $Q_{\mathrm{ctrl}}$ trên `dev_touched`/`val_unseen` -> `II-F2` continuation forks -> `II-F3` fresh-seed + zero-tuning block transfer + low-NFE $k \approx 4,8$) để quyết định có sửa đổi freeze từ `M3 RAC(3,18)` sang `RCD` trước `Phase C` hay không.
-  3. Sau khi chốt thực nghiệm, hợp nhất `§5–§6` thành `MANUSCRIPT_V3.4.3_DRAFT.md` trong chính thư mục này.
+## 4. Bảo toàn lịch sử
+
+- [Snapshot v3.4.2](../v3.4.2_acl2027_synchronized/) và [manuscript cũ](MANUSCRIPT_V3.4.2_DRAFT.md). Tên thư mục hiện hành giữ nguyên để các liên kết cũ tiếp tục hoạt động.
+- [Scope cũ](01_PROBLEM_SCOPE_AND_PAPER_STORY_V3.4.2.md), [evidence cũ](02_EMPIRICAL_EVIDENCE_AND_INSIGHTS_V3.4.2.md), [hệ thống cũ](03_EXPERIMENTAL_SYSTEM_MODELS_DATASETS_METRICS_V3.4.2.md), [review Wave 2](08_CODEX_6_3_ASTRA_ACL2027_REVIEW_POST_WAVE2.md) và [biên bản đóng Stage I](09_STAGE1_PREMETHOD_CLOSURE_REPORT.md).
+- [Đánh giá RCD](../RCD_SCIENTIFIC_REVIEW_2026-12-16.md), [tái cấu trúc Phase I](../PHASE_I_SCIENTIFIC_STORY.md) và [đề xuất ban đầu](../PAPER_REVISION_PLAN_2026-12-16.md) giải thích vì sao thay đổi. Những ghi chú về lỗi F2 phản ánh code ở 8eeab16. Dùng 03 cho tình trạng triển khai mới.

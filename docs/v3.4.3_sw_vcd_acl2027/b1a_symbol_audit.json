@@ -1,0 +1,42 @@
+[
+  {
+    "run": "b1a_dream_maskgit_plus_at00",
+    "draws": 160,
+    "changed": []
+  },
+  {
+    "run": "b1a_dream_maskgit_plus_at20",
+    "draws": 160,
+    "changed": []
+  },
+  {
+    "run": "b1a_dream_strict_tpp_at00",
+    "draws": 160,
+    "changed": []
+  },
+  {
+    "run": "b1a_dream_strict_tpp_at20",
+    "draws": 160,
+    "changed": []
+  },
+  {
+    "run": "b1a_llada_maskgit_plus_at00",
+    "draws": 160,
+    "changed": []
+  },
+  {
+    "run": "b1a_llada_maskgit_plus_at20",
+    "draws": 160,
+    "changed": []
+  },
+  {
+    "run": "b1a_llada_strict_tpp_at00",
+    "draws": 160,
+    "changed": []
+  },
+  {
+    "run": "b1a_llada_strict_tpp_at20",
+    "draws": 160,
+    "changed": []
+  }
+]

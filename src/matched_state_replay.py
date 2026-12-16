@@ -38,7 +38,10 @@ def _bucket_prob_3way(p: float) -> str:
 class MatchedStateReplayAccumulator:
     """Aggregates matched-state counterfactual diagnostics across steps and prompts."""
 
-    def __init__(self, stop_token_ids: Sequence[int]) -> None:
+    def __init__(self, stop_token_ids: Sequence[int], *, rank_mode: str = "legacy") -> None:
+        if rank_mode not in {"legacy", "pre", "post"}:
+            raise ValueError(f"Unknown replay rank mode: {rank_mode}")
+        self.rank_mode = rank_mode
         self.stop_ids = tuple(int(s) for s in stop_token_ids)
         self.stats: dict[str, dict[str, Any]] = {}
         for pol in REPLAY_POLICIES:
@@ -126,7 +129,10 @@ class MatchedStateReplayAccumulator:
             rank_temperature=temperature if temperature > 0.0 else None,
             rank_apply_top_p=False,
         )
-        max_prob_stpp = rank_probs_pre.max(dim=-1).values  # x0-independent score
+        # Legacy compares post-top-p LCR against pre-top-p TPP.
+        stpp_probs = rank_probs_post if self.rank_mode == "post" else rank_probs_pre
+        lcr_probs = rank_probs_pre if self.rank_mode == "pre" else rank_probs_post
+        max_prob_stpp = stpp_probs.max(dim=-1).values
         phase = _solver_phase(int(step_idx), int(total_steps))
         stop_set = set(self.stop_ids)
         flat_sample = sample_probs.reshape(-1, vocab_n)
@@ -139,9 +145,9 @@ class MatchedStateReplayAccumulator:
                 x0 = torch.argmax(sample_probs, dim=-1)
 
             chosen_sample = torch.gather(sample_probs, -1, x0.unsqueeze(-1)).squeeze(-1)
-            chosen_rank_post = torch.gather(rank_probs_post, -1, x0.unsqueeze(-1)).squeeze(-1)
+            chosen_rank = torch.gather(lcr_probs, -1, x0.unsqueeze(-1)).squeeze(-1)
             eoser_scores = apply_eoser_confidence_scaling(
-                scores=chosen_rank_post,
+                scores=chosen_rank,
                 x0=x0,
                 stop_token_ids=self.stop_ids,
                 step_idx=step_idx,
@@ -165,7 +171,7 @@ class MatchedStateReplayAccumulator:
                 m_idx_cpu = m_idx.detach().cpu().tolist()
 
                 # Deterministic reference sets
-                lcr_m = chosen_rank_post[r][m_idx].float()
+                lcr_m = chosen_rank[r][m_idx].float()
                 stpp_m = max_prob_stpp[r][m_idx].float()
                 eos_m = eoser_scores[r][m_idx].float()
 

@@ -1,4 +1,10 @@
-# Tài liệu Nghiên cứu Hiện hành (ACL 2027 — Scope `V3.3 FINAL`, Phase A Đã Đóng)
+# Tài liệu nghiên cứu hiện hành · v3.4.3
+
+[Điểm bắt đầu](v3.4.3_sw_vcd_acl2027/README.md) · [Manuscript](v3.4.3_sw_vcd_acl2027/MANUSCRIPT_V3.4.3_DRAFT.md) · [Giao thức F0–F3](v3.4.3_sw_vcd_acl2027/03_EXPERIMENTAL_PROTOCOL.md) · [Lộ trình](MASTER_EXECUTION_ROADMAP.md)
+
+## Hồ sơ lịch sử v3.3
+
+Các trạng thái và chỉ dẫn dưới đây thuộc mốc cũ. Dùng giao thức v3.4.3 cho quyết định hiện tại.
 
 Thư mục này đóng gói bộ tài liệu **đã chốt sạch toàn bộ Phase A (`WS-5 + Phase B0 E1–E8 + E6 V2`, `2026-12-03`)**: toàn bộ `7/7` cổng đóng `P1–P7` đã đạt (`0` rò rỉ `test_unseen 145q`, `28/28` unit test đạt, bảo toàn nguyên `172.18 CU` Colab & `$0.00` Modal billed), sẵn sàng bước vào **Phase B (Method)** với baseline chuẩn đã khóa là **`C10` (`EOSER` đơn lẻ, tắt `TAPS`)**.
 

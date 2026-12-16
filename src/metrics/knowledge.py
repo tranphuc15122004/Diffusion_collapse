@@ -155,6 +155,20 @@ def match_coverageqa_group(
     return None
 
 
+def match_coverageqa_group_strict_symbols(
+    pred: str,
+    answer_groups: Sequence[Sequence[str]],
+    category: str | None = None,
+) -> int | None:
+    """Sensitivity check only. Single-character aliases must fill the cleaned response."""
+    text = normalize_text(clean_qa_prediction(pred))
+    groups = [
+        [alias for alias in group if len(normalize_text(alias)) != 1 or normalize_text(alias) == text]
+        for group in answer_groups
+    ]
+    return match_coverageqa_group(pred, groups, category=category)
+
+
 def compute_coverageqa_metrics(
     predictions: Sequence[str],
     answer_groups: Sequence[Sequence[str]],

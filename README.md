@@ -1,6 +1,10 @@
-# Diffusion Collapse
+# Which Answers Remain Reachable?
 
-Repo khảo sát hiện tượng đồng nhất hóa đầu ra và suy giảm tri thức sau instruction tuning. Pipeline so sánh Dream-v0-7B (discrete diffusion) với Qwen2.5-7B (autoregressive) trên CoverageQA, PopQA và INFINITY-CHAT, với cả checkpoint Base lẫn Instruct.
+Nghiên cứu cách decoder của mô hình ngôn ngữ khuếch tán ảnh hưởng đến số lượt trả lời đúng và các nhóm đáp án có thể tiếp cận khi giữ nguyên trọng số. Phase I phân tích việc chọn token và thứ tự ghi. Phase II dùng RCD để kiểm tra tác động của cạnh tranh giữa nội dung và token kết thúc.
+
+[Manuscript PDF](docs/v3.4.3_sw_vcd_acl2027/MANUSCRIPT_V3.4.3_DRAFT.pdf) · [Tài liệu v3.4.3](docs/v3.4.3_sw_vcd_acl2027/README.md) · [Bản đồ bằng chứng](docs/v3.4.3_sw_vcd_acl2027/02_EVIDENCE_MAP.md) · [Giao thức thực nghiệm](docs/v3.4.3_sw_vcd_acl2027/03_EXPERIMENTAL_PROTOCOL.md)
+
+RCD đang được kiểm chứng. [Freeze II-E](results/stage2_freeze/STAGE2_FREEZE_AND_PREREG_AMENDMENT.md) giữ RAC(3,18) cho Phase C. Các pilot bên dưới là lịch sử nghiên cứu.
 
 ## Cấu trúc và pipeline
 
