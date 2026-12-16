@@ -27,3 +27,6 @@ __pycache__/
 /docs/R5_PILOT_FULL_REPORT.html
 /docs/R5_PILOT_FULL_REPORT.pdf
 /docs/figures/fig[1-5]_*.png
+
+data.zip
+env_b200.sh

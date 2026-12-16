@@ -26,9 +26,9 @@ Tài liệu ghi lại các đường dẫn làm việc, môi trường và vị 
 | **Cache HF / Pip / Torch / Triton (khuyến nghị)** | `/workspace/storage-shared/nlp/users/phuctd8/temp/.cache/{huggingface,pip,torch,triton}` |
 | **Thư mục tạm (`TMPDIR`)** | `/workspace/storage-shared/nlp/users/phuctd8/temp/tmp` |
 
-Kích hoạt nhanh `diffu_venv`:
+Từ thư mục temp, [kích hoạt môi trường và vào repo](B200_SERVER_RUNBOOK.md) bằng lệnh sau.
 ```bash
-source /workspace/storage-shared/nlp/users/phuctd8/temp/diffu_venv/bin/activate
+. env_b200.sh
 ```
 
 ---

@@ -9,12 +9,18 @@ Tài liệu tổng hợp quy trình vận hành, các lưu ý về phần cứng
 Server dùng chung với nhiều người khác, vì vậy **toàn bộ code, virtualenv, cache, logs và kết quả chỉ được nằm trong**:
 - `/workspace/storage-shared/nlp/users/phuctd8/temp` (và thư mục model riêng `/workspace/storage-shared/nlp/users/phuctd8/models`).
 
-Không cài đặt package vào Python hệ thống, không sửa `~/.cache` hay `/tmp` mặc định. Luôn kích hoạt `env_b200.sh` trước khi chạy:
+Đặt [env_b200.sh](../env_b200.sh) trực tiếp trong thư mục `temp` trên server. Sao lưu bản cũ nếu có cấu hình riêng. Trong Bash, từ thư mục `temp` chỉ cần chạy
 
 ```bash
-source /workspace/storage-shared/nlp/users/phuctd8/temp/env_b200.sh
-cd "$REPO_DIR"
+. env_b200.sh
 ```
+
+Script kích hoạt venv và tự chuyển vào repo khi kiểm tra thành công. Để kiểm tra thêm GPU, dùng `. env_b200.sh --check`. Nếu Bash ở chế độ POSIX, dùng `. ./env_b200.sh`. Script ưu tiên `B200_REPO_DIR`, sau đó `temp/Diffusion_collapse-main`, rồi repo duy nhất dưới temp có runner Stage II-F. Bản sao độc lập cần được đồng bộ lại khi script thay đổi.
+
+- Mặc định dùng `$B200_WORK_DIR/diffu_venv`, với thư mục làm việc là đường dẫn `temp` ở trên. Đặt `export B200_VENV=/đường/dẫn/venv` trước khi source để chọn venv khác. Khi đổi venv, truyền thêm `--main-python "$VIRTUAL_ENV/bin/python"` cho runner Stage II-F vì runner ưu tiên đường dẫn mặc định.
+- Chỉ sửa symlink `bin/python` bị gãy khi tìm được Python cùng major.minor với pyvenv.cfg. Thay đổi này áp dụng cho venv trên ổ dùng chung. Không thay Python hệ thống hoặc tự cài package.
+- Lệnh thông thường bỏ `--check` để kiểm tra nhanh prefix, phiên bản Transformers và metadata Torch. Thêm `--check` để nhập các thư viện và nhân ma trận BF16 trên GPU. Khi lỗi, dừng chuỗi lệnh bằng `&&`. Thiếu venv hoặc dependencies cần xử lý riêng.
+- Script đặt cache và TMPDIR dưới thư mục làm việc, bỏ PYTHONPATH sau kích hoạt và mặc định offline nếu chưa có biến offline. Giữ nguyên CUDA_VISIBLE_DEVICES của scheduler. Kiểm tra cấu hình proxy riêng nếu cần tải model.
 
 ---
 
