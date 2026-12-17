@@ -35,6 +35,7 @@ from src.daedal_sampler import generate_daedal_batch
 from src.block_order_sampler import BLOCK_ARCHS, generate_block_order_batch
 from src.llada_sampler import generate_llada_batch
 from src.rcd_sampler import RoleLookupTable, build_role_lookup_table
+from src.rcd_v2_sampler import RCD_V2_VERSION, RCDv2Config
 from src.metrics.knowledge import match_popqa
 from src.metrics.trajectory import (
     compute_eblr,
@@ -246,17 +247,120 @@ def _merge_stage2_telemetry(summaries: list[dict[str, Any]]) -> dict[str, Any]:
             ph_out[k] = round(wsum / dpn, 5) if ph_n else 0.0
         for ik in ("eos_before_boundary", "eos_behind_boundary", "committed_content_occluded_tokens"):
             ph_out[ik] = int(sum(int(s.get("by_phase", {}).get(ph, {}).get(ik, 0)) for s in summaries))
-        for rph in ("rcd_mean_opp_deficit", "rcd_binding_rate", "rcd_mean_kl_vs_cp"):
+        for rph in ("rcd_mean_opp_deficit", "rcd_binding_rate", "rcd_mean_kl_vs_cp", "rcd_v2_mean_delta_g", "rcd_v2_mean_kl_vs_cp"):
             if any(rph in s.get("by_phase", {}).get(ph, {}) for s in summaries):
                 wsum = sum(
                     float(s.get("by_phase", {}).get(ph, {}).get(rph, 0.0))
                     * float(s.get("by_phase", {}).get(ph, {}).get("n_steps", 0))
                     for s in summaries
                 )
-                ph_out[rph] = round(wsum / dpn, 5) if ph_n else 0.0
+                ph_out[rph] = round(wsum / dpn, 6 if rph.startswith("rcd_v2_") else 5) if ph_n else 0.0
+        if any("n_active" in s.get("by_phase", {}).get(ph, {}) for s in summaries):
+            ph_out["n_active"] = int(sum(int(s.get("by_phase", {}).get(ph, {}).get("n_active", 0)) for s in summaries))
         out["by_phase"][ph] = ph_out
 
-    if any(s.get("telemetry_type") == "rcd" for s in summaries):
+    if any(s.get("telemetry_type") == "rcd_v2" for s in summaries):
+        out["telemetry_type"] = "rcd_v2"
+        first_v2 = next((s for s in summaries if s.get("telemetry_type") == "rcd_v2"), {})
+        out["rcd_v2_version"] = first_v2.get("rcd_v2_version", RCD_V2_VERSION)
+        out["rcd_v2_config_hash"] = first_v2.get("rcd_v2_config_hash")
+
+        n_traj = sum(int(s.get("rcd_v2_n_trajectories", 0)) for s in summaries)
+        n_traj_act = sum(int(s.get("rcd_v2_n_traj_activated", 0)) for s in summaries)
+        n_act = sum(int(s.get("rcd_v2_n_active_steps", 0)) for s in summaries)
+        n_elig = sum(int(s.get("rcd_v2_n_eligible_steps", 0)) for s in summaries)
+        n_unc = sum(int(s.get("rcd_v2_uncertified_steps", 0)) for s in summaries)
+        out["rcd_v2_n_trajectories"] = int(n_traj)
+        out["rcd_v2_n_traj_activated"] = int(n_traj_act)
+        out["rcd_v2_traj_activation_rate"] = round(float(n_traj_act) / float(max(1, n_traj)), 6) if n_traj > 0 else 0.0
+        if n_traj_act > 0:
+            fas_wsum = sum(
+                float(s.get("rcd_v2_mean_first_act_step", 0.0)) * float(s.get("rcd_v2_n_traj_activated", 0))
+                for s in summaries
+            )
+            out["rcd_v2_mean_first_act_step"] = round(fas_wsum / float(n_traj_act), 4)
+        else:
+            out["rcd_v2_mean_first_act_step"] = 0.0
+        if n_traj > 0:
+            fatv_wsum = sum(
+                float(s.get("rcd_v2_mean_first_act_tv", 0.0)) * float(s.get("rcd_v2_n_trajectories", 0))
+                for s in summaries
+            )
+            out["rcd_v2_mean_first_act_tv"] = round(fatv_wsum / float(n_traj), 6)
+        else:
+            out["rcd_v2_mean_first_act_tv"] = 0.0
+
+        out["rcd_v2_n_active_steps"] = int(n_act)
+        out["rcd_v2_step_activation_rate"] = round(float(n_act) / d_tot, 6)
+        out["rcd_v2_n_eligible_steps"] = int(n_elig)
+        out["rcd_v2_eligible_activation_rate"] = round(float(n_act) / float(max(1, n_elig)), 6) if n_elig > 0 else 0.0
+        out["rcd_v2_uncertified_steps"] = int(n_unc)
+        unc_recs: list[dict[str, Any]] = []
+        for s in summaries:
+            unc_recs.extend(list(s.get("rcd_v2_uncertified_records", [])))
+            if len(unc_recs) >= 100:
+                break
+        out["rcd_v2_uncertified_records"] = unc_recs[:100]
+
+        skip_counts: dict[str, int] = {}
+        for s in summaries:
+            for rk, rv in s.get("rcd_v2_skip_reasons", {}).items():
+                skip_counts[rk] = int(skip_counts.get(rk, 0)) + int(rv)
+        out["rcd_v2_skip_reasons"] = dict(sorted(skip_counts.items()))
+
+        d_act = max(1.0, float(n_act))
+        act_keys = (
+            "rcd_v2_active_mean_delta_g", "rcd_v2_active_mean_V_lower", "rcd_v2_active_mean_V_free",
+            "rcd_v2_active_mean_tv_vs_p", "rcd_v2_active_mean_kl_vs_p", "rcd_v2_active_mean_dual_gap",
+            "rcd_v2_active_mean_dual_iters", "rcd_v2_active_mixing_rate",
+        )
+        for ak in act_keys:
+            if n_act > 0:
+                wsum = sum(float(s.get(ak, 0.0)) * float(s.get("rcd_v2_n_active_steps", 0)) for s in summaries)
+                val = wsum / d_act
+                out[ak] = val if ak == "rcd_v2_active_mean_dual_gap" else round(val, 6)
+            else:
+                out[ak] = 0.0
+        out["rcd_v2_max_dual_gap_active"] = max((float(s.get("rcd_v2_max_dual_gap_active", 0.0)) for s in summaries), default=0.0)
+        out["rcd_v2_max_primal_viol"] = max((float(s.get("rcd_v2_max_primal_viol", 0.0)) for s in summaries), default=0.0)
+
+        v2_fkeys = (
+            "rcd_v2_mean_kl_vs_cp", "rcd_v2_mean_kl_vs_p", "rcd_v2_mean_tv_vs_p",
+            "rcd_v2_mean_exp_rbar", "rcd_v2_mean_exp_rexact", "rcd_v2_mean_mu_a",
+            "rcd_v2_mean_q_a", "rcd_v2_mean_q_a_full", "rcd_v2_mean_mu_g", "rcd_v2_mean_q_g",
+            "rcd_v2_mean_mu_c", "rcd_v2_mean_q_c", "rcd_v2_mean_pos0_prob", "rcd_v2_mean_pos1_prob",
+            "rcd_v2_mean_unmapped_mass", "rcd_v2_mean_wall_ms",
+        )
+        for rk in v2_fkeys:
+            wsum = sum(float(s.get(rk, 0.0)) * float(s.get("n_steps", 0)) for s in summaries)
+            out[rk] = round(wsum / d_tot, 6)
+        rc_tot = sum(int(s.get("rcd_v2_r_change_count", 0)) for s in summaries)
+        out["rcd_v2_r_change_count"] = int(rc_tot)
+        if rc_tot > 0:
+            rc_wsum = sum(float(s.get("rcd_v2_mean_r_change", 0.0)) * float(s.get("rcd_v2_r_change_count", 0)) for s in summaries)
+            out["rcd_v2_mean_r_change"] = round(rc_wsum / float(rc_tot), 6)
+        else:
+            out["rcd_v2_mean_r_change"] = 0.0
+        out["rcd_v2_zero_dl_raw_steps"] = int(sum(int(s.get("rcd_v2_zero_dl_raw_steps", 0)) for s in summaries))
+        for rik in ("occluded_lex_tokens_total", "occluded_fmt_tokens_total"):
+            out[rik] = int(sum(int(s.get(rik, 0)) for s in summaries))
+        all_blocks_v2: set[str] = set()
+        for s in summaries:
+            all_blocks_v2.update(s.get("by_block", {}).keys())
+        if all_blocks_v2:
+            by_block_v2: dict[str, Any] = {}
+            for bk in sorted(all_blocks_v2, key=lambda z: int(z)):
+                bn = sum(int(s.get("by_block", {}).get(bk, {}).get("n_steps", 0)) for s in summaries)
+                bact = sum(int(s.get("by_block", {}).get(bk, {}).get("n_active", 0)) for s in summaries)
+                dbn = max(1.0, float(bn))
+                by_block_v2[bk] = {
+                    "n_steps": int(bn),
+                    "n_active": int(bact),
+                    "activation_rate": round(float(bact) / dbn, 6) if bn else 0.0,
+                    "boundary_eos_event_rate": round(sum(float(s.get("by_block", {}).get(bk, {}).get("boundary_eos_event_rate", 0.0)) * float(s.get("by_block", {}).get(bk, {}).get("n_steps", 0)) for s in summaries) / dbn, 4) if bn else 0.0,
+                }
+            out["by_block"] = by_block_v2
+    elif any(s.get("telemetry_type") == "rcd" for s in summaries):
         out["telemetry_type"] = "rcd"
         rcd_fkeys = (
             "rcd_mean_A_star", "rcd_mean_base_opp", "rcd_mean_achieved_opp", "rcd_mean_opp_deficit",
@@ -424,6 +528,20 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--rcd-eta", type=float, default=0.02, help="RCD visible lexical opportunity floor parameter eta")
     parser.add_argument("--rcd-floor-mode", choices=["squared", "proportional", "none"], default="squared")
     parser.add_argument("--rcd-neighbor-bit", action="store_true", help="Enable prespecified 1-bit left-neighbor exposure ablation (A3)")
+    parser.add_argument("--rcd-v2-enable", action="store_true", help="Enable RCD v2 (DEV 0.1) single-step certified lexical-competition intervention")
+    parser.add_argument("--rcd-v2-tau", type=float, default=0.15, help="RCD v2 Conditional-Poisson temperature tau")
+    parser.add_argument("--rcd-v2-lam", type=float, default=18.0, help="RCD v2 additive exposure aversion lambda")
+    parser.add_argument("--rcd-v2-beta", type=float, default=8.0, help="RCD v2 inverse KL temperature beta")
+    parser.add_argument("--rcd-v2-kappa", type=float, default=0.75, help="RCD v2 per-intervention KL trust-region cap kappa")
+    parser.add_argument("--rcd-v2-eps-a", type=float, default=0.05, help="RCD v2 relative lexical opportunity protection slack eps_A")
+    parser.add_argument("--rcd-v2-eps-c", type=float, default=0.15, help="RCD v2 confidence-sum drop budget eps_C")
+    parser.add_argument("--rcd-v2-eps-r", type=float, default=0.01, help="RCD v2 exposure increase budget eps_R")
+    parser.add_argument("--rcd-v2-gamma", type=float, default=0.005, help="RCD v2 minimum certified net benefit threshold gamma")
+    parser.add_argument("--rcd-v2-score-mode", choices=["g", "g2", "three_draw", "a"], default="g")
+    parser.add_argument("--rcd-v2-window-mode", choices=["early_quarter", "step0", "all"], default="early_quarter")
+    parser.add_argument("--rcd-v2-no-exposure-constraints", action="store_true", help="Omit r+/r0 constraints (for 2x2 no-exposure ablation)")
+    parser.add_argument("--rcd-v2-disable-intervention", action="store_true", help="Disable intervention inside RCD v2 selector (coupled P control)")
+    parser.add_argument("--rcd-v2-dual-gap-tol", type=float, default=1e-8, help="RCD v2 certified dual-gap tolerance")
     parser.add_argument("--exclude-mask-logit", action="store_true", help="Explicitly mask MASK token logit to -inf at sampling support")
     parser.add_argument("--alg-temp", type=float, default=None, help="Override position-selection Gumbel temperature")
     parser.add_argument(
@@ -465,8 +583,8 @@ def main() -> None:
     args = parser.parse_args()
     if args.alg in ("strict_tpp", "tlc") and (args.preserve_stop_commitments or float(args.eoser_min_gamma) < 1.0):
         parser.error("--alg strict_tpp/tlc forbids candidate-dependent --preserve-stop-commitments and --eoser-min-gamma < 1.0")
-    if args.rcd_enable and args.rac_enable:
-        raise ValueError("--rcd-enable and --rac-enable cannot be used together")
+    if sum(bool(x) for x in (args.rcd_enable, args.rcd_v2_enable, args.rac_enable)) > 1:
+        raise ValueError("--rcd-enable, --rcd-v2-enable, and --rac-enable cannot be used together")
     if args.rcd_enable:
         if args.arch == "ar":
             parser.error("--rcd-enable requires a diffusion architecture")
@@ -474,6 +592,32 @@ def main() -> None:
             parser.error("--rcd-enable requires --alg strict_tpp (identity-blind selection)")
         if float(args.rcd_tau) <= 0.0 or float(args.rcd_lam) < 0.0 or not (0.0 <= float(args.rcd_eta) < 1.0):
             parser.error("--rcd-tau must be > 0, --rcd-lam >= 0, and 0 <= --rcd-eta < 1")
+    rcd_v2_cfg: RCDv2Config | None = None
+    if args.rcd_v2_enable:
+        if args.arch == "ar":
+            parser.error("--rcd-v2-enable requires a diffusion architecture")
+        if args.alg != "strict_tpp":
+            parser.error("--rcd-v2-enable requires --alg strict_tpp (identity-blind selection)")
+        if args.preserve_stop_commitments or float(args.eoser_min_gamma) < 1.0 or args.sas_commit or args.sn_coe_mode != "none":
+            parser.error("--rcd-v2-enable cannot be combined with EOSER, --preserve-stop-commitments, SAS, or SN-COE")
+        try:
+            rcd_v2_cfg = RCDv2Config(
+                tau=float(args.rcd_v2_tau),
+                lam=float(args.rcd_v2_lam),
+                beta=float(args.rcd_v2_beta),
+                kappa=float(args.rcd_v2_kappa),
+                eps_a=float(args.rcd_v2_eps_a),
+                eps_c=float(args.rcd_v2_eps_c),
+                eps_r=float(args.rcd_v2_eps_r),
+                gamma=float(args.rcd_v2_gamma),
+                score_mode=str(args.rcd_v2_score_mode),
+                window_mode=str(args.rcd_v2_window_mode),
+                enforce_exposure_constraints=not bool(args.rcd_v2_no_exposure_constraints),
+                intervention_enable=not bool(args.rcd_v2_disable_intervention),
+                dual_gap_tol=float(args.rcd_v2_dual_gap_tol),
+            )
+        except ValueError as exc:
+            parser.error(f"Invalid --rcd-v2-* configuration: {exc}")
     if args.rcd_enable and (args.preserve_stop_commitments or float(args.eoser_min_gamma) < 1.0 or args.sas_commit or args.sn_coe_mode != "none"):
         parser.error("--rcd-enable cannot be combined with EOSER, --preserve-stop-commitments, SAS, or SN-COE")
     if args.rac_enable and (args.preserve_stop_commitments or float(args.eoser_min_gamma) < 1.0 or args.sas_commit or args.sn_coe_mode != "none"):
@@ -493,6 +637,7 @@ def main() -> None:
             or args.alg in ("strict_tpp", "tlc")
             or args.rac_enable
             or args.rcd_enable
+            or args.rcd_v2_enable
             or args.sas_commit
             or args.sn_coe_mode != "none"
         )
@@ -600,6 +745,13 @@ def main() -> None:
             "rcd_eta": float(args.rcd_eta),
             "rcd_floor_mode": str(args.rcd_floor_mode),
             "rcd_neighbor_bit": bool(args.rcd_neighbor_bit),
+        })
+    if is_diff and args.rcd_v2_enable and rcd_v2_cfg is not None:
+        config_payload.update({
+            "rcd_v2_enable": True,
+            "rcd_v2_version": RCD_V2_VERSION,
+            "rcd_v2_config_hash": rcd_v2_cfg.config_hash(),
+            "rcd_v2_config": rcd_v2_cfg.to_dict(),
         })
     if is_diff and args.exclude_mask_logit:
         config_payload["exclude_mask_logit"] = True
@@ -721,6 +873,8 @@ def main() -> None:
             "tlc_tpos": float(args.tlc_tpos) if (is_diff and args.alg == "tlc") else None,
             "rac_enable": bool(args.rac_enable) if is_diff else None,
             "rcd_enable": bool(args.rcd_enable) if is_diff else None,
+            "rcd_v2_enable": bool(args.rcd_v2_enable) if is_diff else None,
+            "rcd_v2_config": rcd_v2_cfg.to_dict() if (is_diff and args.rcd_v2_enable and rcd_v2_cfg is not None) else None,
             "rcd_config": (
                 {
                     "tau": float(args.rcd_tau),
@@ -790,7 +944,7 @@ def main() -> None:
 
     if not pending:
         need_acc = bool(args.log_candidate_acceptance and is_diff and not (out_dir / "acceptance_summary.json").exists())
-        need_s2 = bool(is_diff and (args.rcd_enable or args.rac_enable or args.alg == "tlc") and not (out_dir / "stage2_telemetry.json").exists())
+        need_s2 = bool(is_diff and (args.rcd_enable or args.rcd_v2_enable or args.rac_enable or args.alg == "tlc") and not (out_dir / "stage2_telemetry.json").exists())
         if not meta_path.exists() or need_acc or need_s2:
             _finalize_summaries(
                 load_sec_val=0.0,
@@ -836,7 +990,7 @@ def main() -> None:
         or 126336
     )
     rcd_role_table: RoleLookupTable | None = None
-    if is_diff and args.rcd_enable:
+    if is_diff and (args.rcd_enable or args.rcd_v2_enable):
         vocab_n = int(getattr(getattr(model, "config", None), "vocab_size", 0) or len(tok))
         rcd_role_table = build_role_lookup_table(
             tok,
@@ -952,6 +1106,8 @@ def main() -> None:
                         rcd_floor_mode=args.rcd_floor_mode,
                         rcd_neighbor_bit=args.rcd_neighbor_bit,
                         rcd_role_table=rcd_role_table,
+                        rcd_v2_enable=args.rcd_v2_enable,
+                        rcd_v2_config=rcd_v2_cfg,
                     )
                 elif is_diff and args.alg == "daedal":
                     out = generate_daedal_batch(
@@ -1039,6 +1195,8 @@ def main() -> None:
                             rcd_floor_mode=args.rcd_floor_mode,
                             rcd_neighbor_bit=args.rcd_neighbor_bit,
                             rcd_role_table=rcd_role_table,
+                            rcd_v2_enable=args.rcd_v2_enable,
+                            rcd_v2_config=rcd_v2_cfg,
                             exclude_mask_logit=args.exclude_mask_logit,
                         )
                 elif args.arch == "llada":
@@ -1096,6 +1254,8 @@ def main() -> None:
                         rcd_floor_mode=args.rcd_floor_mode,
                         rcd_neighbor_bit=args.rcd_neighbor_bit,
                         rcd_role_table=rcd_role_table,
+                        rcd_v2_enable=args.rcd_v2_enable,
+                        rcd_v2_config=rcd_v2_cfg,
                         exclude_mask_logit=args.exclude_mask_logit,
                     )
                 else:

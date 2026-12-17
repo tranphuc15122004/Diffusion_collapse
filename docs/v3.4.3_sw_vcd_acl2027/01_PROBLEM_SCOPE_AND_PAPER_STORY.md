@@ -2,6 +2,8 @@
 
 **Phạm vi hiện hành · v3.4.3 · 16/12/2026**
 
+**Từ 17/12/2026.** [Khóa phát triển Phase II](04_PHASE_II_RESEARCH_LOCK.md) cố định tiêu chí thành công của ứng viên tiếp theo. Giữ nguyên RQ1–RQ3 và ba đóng góp dưới đây.
+
 Giữ checkpoint, câu hỏi và ngân sách lấy mẫu cố định. Đo tập nhóm đáp án đúng mà decoder thực sự đưa tới người dùng. Sự khác nhau giữa hai tập là quan sát về hành vi ở ngân sách hữu hạn. Một đáp án vắng mặt chưa chứng minh mô hình không biết đáp án đó hay xác suất sinh bằng 0.
 
 ## Mạch lập luận trong 30 giây

@@ -6,7 +6,14 @@ cd "${REPO_DIR:-$PWD}"
 test -f scripts/run_stage2f_b200.py || { echo "Run from repo root"; exit 2; }
 base="$PWD/results/rcd_overnight"
 mkdir -p "$base/logs"
+if [[ ${1:-} == status ]]; then
+    if flock -n "$base/lock" true; then echo "STOPPED"; else echo "LOCK HELD"; fi
+    tail -12 "$base/status.log" || :
+    exit 0
+fi
 if [[ ${1:-} != worker ]]; then
+    test -x "${VIRTUAL_ENV:?Activate diffu_venv}/bin/python"
+    command -v timeout >/dev/null
     command -v setsid >/dev/null
     command -v flock >/dev/null
     exec 9>"$base/lock"
@@ -25,16 +32,29 @@ failed=0
 job() {
     local name=$1
     shift
-    if [[ -f "$base/$name.ok" ]]; then echo "SKIP $name"; return 0; fi
-    echo "$(date -Is) START $name" | tee -a "$base/status.log"
-    if "$@" 2>&1 | tee -a "$base/logs/$name.log"; then
-        touch "$base/$name.ok"
-        echo "$(date -Is) DONE $name" | tee -a "$base/status.log"
-    else
-        echo "$(date -Is) FAILED $name" | tee -a "$base/status.log"
-        failed=1
-        return 1
+    if [[ $name != preflight && $name != analyze_* && -f "$base/$name.ok" ]]; then
+        echo "SKIP $name"
+        return 0
     fi
+    local attempt rc limit=${RCD_JOB_TIMEOUT:-0}
+    [[ $name == smoke* || $name == preflight ]] && limit=${RCD_SMOKE_TIMEOUT:-45m}
+    for attempt in 1 2; do
+        echo "$(date -Is) START $name attempt=$attempt limit=$limit" | tee -a "$base/status.log"
+        if timeout -k 90s "$limit" "$@" 2>&1 | tee -a "$base/logs/$name.log"; then
+            touch "$base/$name.ok" || exit 1
+            echo "$(date -Is) DONE $name" | tee -a "$base/status.log"
+            return 0
+        else
+            rc=$?
+        fi
+        if (( attempt == 1 )); then
+            echo "$(date -Is) RETRY $name rc=$rc" | tee -a "$base/status.log"
+            sleep 30
+        fi
+    done
+    echo "$(date -Is) FAILED $name rc=$rc" | tee -a "$base/status.log"
+    failed=1
+    return 1
 }
 run() { local name=$1 root=$2 stage=$3; shift 3; job "$name" "${runner[@]}" --stage "$stage" --out-root "$root" "$@"; }
 job preflight "${runner[@]}" --stage f1a --preflight
@@ -58,7 +78,7 @@ if [[ -f "$base/f0.ok" ]]; then
 fi
 analyze() {
     local name=$1 root=$2
-    "$py" -u scripts/analyze_stage2f.py --results-root "$root" 2>&1 | tee -a "$base/logs/$name.log" || { echo "FAILED $name" | tee -a "$base/status.log"; failed=1; }
+    job "analyze_$name" "$py" -u scripts/analyze_stage2f.py --results-root "$root" || :
 }
 analyze screen "$dev"
 for e in 02 05; do

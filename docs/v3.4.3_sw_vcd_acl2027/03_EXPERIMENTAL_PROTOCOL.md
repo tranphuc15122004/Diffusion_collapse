@@ -1,5 +1,7 @@
 # 03. Giao thức thực nghiệm và cách ra quyết định
 
+**Sau F3 · 17/12/2026.** [Tài liệu 04](04_PHASE_II_RESEARCH_LOCK.md) giữ nguyên gate A ở §6, cụ thể hóa quyết định B và thêm mục tiêu cạnh tranh cho vòng phát triển mới. Các lệnh F3 và seed 404/505 bên dưới mô tả vòng đã kết thúc.
+
 **v3.4.3 · 16/12/2026.** Phân biệt phân tích đã có, mã đã kiểm thử CPU và thực nghiệm cần chạy. [Freeze II-E](../../results/stage2_freeze/STAGE2_FREEZE_AND_PREREG_AMENDMENT.md) giữ M3 RAC(3,18). Giao thức này không mở test. [Danh sách checkpoint và evaluator](03_EXPERIMENTAL_SYSTEM_MODELS_DATASETS_METRICS_V3.4.2.md) và [split manifest](../../configs/split_manifest.json) là hồ sơ tham chiếu.
 
 ## 1. Đơn vị đo và phạm vi

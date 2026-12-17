@@ -8,6 +8,9 @@ Cùng checkpoint và ngân sách, hai decoder có thể đạt số lượt đú
 
 | Tài liệu | Dùng để làm gì |
 |---|---|
+| [04 · Khóa mục tiêu Phase II sau F3](04_PHASE_II_RESEARCH_LOCK.md) | **17/12/2026 · LOCKED FOR DEVELOPMENT.** Mốc phải vượt, đối chứng, nghĩa vụ chứng minh, cách chọn và xác nhận ứng viên mới. |
+| [05 · RCD v2 · Đặc tả ứng viên sau F3](05_RCD_V2_METHOD_SPEC.md) | **Đề xuất DEV 0.1.** Một lần điều chỉnh xác suất chọn vị trí đầu, công thức, chứng minh, bộ giải và đối chứng. Chưa triển khai hoặc đánh giá. M3 vẫn là incumbent. |
+| [06 · Kế hoạch triển khai và đánh giá RCD v2](06_RCD_V2_IMPLEMENTATION_AND_EVALUATION_PLAN.md) | Sáu phần bàn giao, kiểm toán, replay, fork CoverageQA, ma trận DEV và cách đọc kết quả. Chưa chạy thực nghiệm v2. |
 | [01 · Phạm vi và mạch lập luận](01_PROBLEM_SCOPE_AND_PAPER_STORY.md) | RQ1–RQ3, ba đóng góp, giới hạn về tri thức tiềm ẩn |
 | [02 · Bản đồ bằng chứng](02_EVIDENCE_MAP.md) | Sáu đối chiếu B1-A, nguồn hình, kết quả âm, chính và phụ lục |
 | [03 · Giao thức và quyết định](03_EXPERIMENTAL_PROTOCOL.md) | Replay, F0–F3, lệnh chạy, chỉ số, tách hai quyết định |
@@ -34,7 +37,7 @@ OMP_NUM_THREADS=1 python -m pytest -q tests/test_rcd_sampler.py tests/test_stage
 | Hai tệp kiểm thử CPU ở trên | 18 kiểm thử đạt, gồm kiểm tra ký hiệu hóa học, nhãn nhóm 0, hỗ trợ chung, độ lặp lại và đối chứng âm. |
 | Lệnh F0–F3 | Đã kiểm tra 9 lệnh bằng `--dry-run`. Hai đối chứng bổ sung ở F3 có lệnh riêng để tách chi phí. |
 
-Chưa có kết quả thực nghiệm RCD để đưa vào §6. Đọc [runbook RTX 3090](../RTX3090_STAGE2F_RUNBOOK.md) cho F1a trên máy đơn và [B200](../B200_SERVER_RUNBOOK.md) cho môi trường server. Đường chạy F2 mới dùng [runner chung](../../scripts/run_stage2f_b200.py). Không tự động chạy GPU, đổi incumbent hoặc mở Phase C.
+**Cập nhật 17/12/2026.** F3 hoàn tất 88 run primary gồm đối chứng và 32 run low-NFE. RCD-05 trượt kiểm định SVP so với M3 và cận dưới accuracy so với Det trên cả hai model. Giữ M3, Phase C còn đóng. Bản thảo ngày 16/12 vẫn là bản trước F3. Xem [khóa sau F3](04_PHASE_II_RESEARCH_LOCK.md), [runbook RTX 3090](../RTX3090_STAGE2F_RUNBOOK.md), [B200](../B200_SERVER_RUNBOOK.md) và [runner chung](../../scripts/run_stage2f_b200.py).
 
 ## 3. Kho lưu trữ thăm dò `SW-VCD` (Đã nghỉ hưu — Giữ để đối chiếu)
 

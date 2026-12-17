@@ -42,7 +42,7 @@ Nguồn [Dream](../../results/stage1_premethod/matched_state_replay/matched_stat
 | Main ngắn | [Factorial](../../results/stage1_premethod/STAGE1_PREMETHOD_REPORT.md#L22) LLaDA 0,899 = 0,030 content + 0,869 stop. EOSER trên Dream giảm tuân thủ câu ngắn 0,948 → 0,792. | Displacement lớn có thể do đổi vị trí stop. Không gọi p lớn là chứng minh không có tương tác. |
 | Main ngắn | [Base, nhiệt độ và recall](../../results/phase_b_matched_temp/MATCHED_TEMP_REPORT.md), [WS-3](09_STAGE1_PREMETHOD_CLOSURE_REPORT.md#L41) | So sánh Base khác checkpoint. Spillover chỉ trên tập có phân nhánh. |
 | Main, kết quả âm | [II-A3](../../results/stage2_phase2a/PHASE2A_REPORT.md#L174) không thu được fork CoverageQA, một prompt Dream InfChat | Thiếu lịch sử đủ điều kiện, chưa bác bỏ giả thuyết. |
-| Main sau kiểm chứng | F2, F3, đối chứng, accuracy theo nhóm hẹp/vừa/rộng, RAC và baseline ngoài | Chờ dữ liệu. Không thay bằng chỉ số proxy. |
+| Main, cập nhật 17/12 | [F3 và đối chứng](04_PHASE_II_RESEARCH_LOCK.md), accuracy theo nhóm hẹp/vừa/rộng, RAC và baseline ngoài | RCD-05 trượt gate A trên Dream và LLaDA. Giữ số liệu âm. Không suy từ thay đổi hành động F2 sang phục hồi semantic modes. |
 | Appendix | TAPS, K, nhiệt độ, entropy, LockIn, Option A, SAS-Commit, SN-COE, DAEDAL, chi phí, [block transfer](../../results/stage2_phase2d/PHASE2D_REPORT.md) và chứng minh | Giữ kết quả âm, phiên bản evaluator và lựa chọn cấu hình có ảnh hưởng đến kết luận. |
 | Kho nội bộ | [SW-VCD](SW_VCD_DRAFT_ARCHIVED.md), thứ tự phát triển và log debug | Không lấy lịch sử phát triển làm bố cục paper. |
 
