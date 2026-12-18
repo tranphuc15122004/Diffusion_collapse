@@ -1,0 +1,42 @@
+{
+  "sdar_nli": {
+    "b2_sdar_pl20_val": {
+      "family": "other",
+      "n_prompts": 20,
+      "nli_distinct_idea_clusters": {
+        "mean": 5.55,
+        "ci_low": 4.6,
+        "ci_high": 6.451249999999982,
+        "n": 20
+      },
+      "mean_valid_draws": 7.25,
+      "mean_cluster_per_valid_ratio": 0.7777
+    },
+    "b2_sdar_s0_c0_det_val": {
+      "family": "other",
+      "n_prompts": 20,
+      "nli_distinct_idea_clusters": {
+        "mean": 5.65,
+        "ci_low": 4.75,
+        "ci_high": 6.5,
+        "n": 20
+      },
+      "mean_valid_draws": 7.45,
+      "mean_cluster_per_valid_ratio": 0.7565
+    }
+  },
+  "geoppl": {
+    "dream_strict_tpp_det": 54.06930168701813,
+    "dream_strict_tpp_pl20": 39.20049930612389,
+    "dream_sncoe": 37.54044106912979,
+    "dream_sas_sncoe_full": 8.474762551975875,
+    "dream_egi": 32.45001392965645,
+    "llada_strict_tpp_det": 32.854839758296,
+    "llada_strict_tpp_pl20": 24.09380594872489,
+    "llada_sncoe": 34.45218692564559,
+    "llada_sas_sncoe_full": 6.570835092751257,
+    "llada_egi": 15.437326951916932,
+    "sdar_strict_tpp_det": 21.31468616717195,
+    "sdar_strict_tpp_pl20": 22.658884596904834
+  }
+}

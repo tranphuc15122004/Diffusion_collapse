@@ -1,0 +1,99 @@
+{
+  "version": "V3.4.2-Final",
+  "updated_utc": "2026-12-11T21:28:00Z",
+  "split_governance": {
+    "test_unseen_locked": true,
+    "test_unseen_touches": 0,
+    "short_test_30_path": "data/short_test_30.jsonl",
+    "short_test_30_touches": 0
+  },
+  "colab_account": {
+    "balance_before_gate_b1_cu": 76.85,
+    "balance_after_gate_b1_cu": 46.47,
+    "balance_before_wave2_cu": 44.18,
+    "balance_after_b2_a_cu": 29.01,
+    "balance_after_b2_b_cu": 25.82,
+    "remaining_cu_for_phase_c": 25.82,
+    "active_sessions_after_wave2": 0
+  },
+  "waves": [
+    {
+      "wave": "Wave 0 — Pre-Method Fixes, Card 1 GeoPPL & Stage 1 NLI",
+      "hardware": "Local CPU + Local Tesla T4",
+      "cu_consumed": 0.0,
+      "status": "COMPLETED",
+      "artifacts": [
+        "src/metrics/stats.py",
+        "scripts/analyze_b0_closure.py",
+        "scripts/analyze_stage1_trajectories.py",
+        "src/llada_sampler.py",
+        "src/model_loader.py",
+        "src/block_order_sampler.py",
+        "scripts/run_benchmark.py",
+        "data/short_test_30.jsonl",
+        "results/phase_b_matched_temp/MATCHED_TEMP_REPORT.md",
+        "results/phase_b_matched_temp/card1_geoppl_summary.json",
+        "results/phase_b_stage1_diagnostics/TRAJECTORY_MECHANISMS.md",
+        "results/phase_b_stage1_diagnostics/stage1_e6_v2_nli.json"
+      ]
+    },
+    {
+      "wave": "Wave 1 — Gate B1 (Causal Disentanglement on val_unseen)",
+      "hardware": "Colab A100 High-RAM (gate_b1_a100)",
+      "status": "COMPLETED",
+      "total_session_wall_sec": 7162,
+      "benchmark_wall_sec_by_stage": {
+        "b1_a_clean": 914.87,
+        "b1_b_stopping": 3478.76,
+        "b1_temp_factorial": 2053.52,
+        "sum_benchmark_wall_sec": 6447.15
+      },
+      "estimated_a100_cu_consumed": 24.95,
+      "timing_files": [
+        "results/phase_b_gate_b1/timing_b1_a_clean.json",
+        "results/phase_b_gate_b1/timing_b1_b_stopping.json",
+        "results/phase_b_gate_b1/timing_b1_temp_factorial.json"
+      ],
+      "analysis_outputs": [
+        "results/phase_b_gate_b1/GATE_B1_REPORT.md",
+        "results/phase_b_gate_b1/gate_b1_report.json",
+        "results/phase_b_gate_b1/gate_b1_inf_nli.json"
+      ],
+      "phase_a_closure_decision": {
+        "foundation_policy": "strict_tpp",
+        "keep_sas_pos0": false,
+        "reason_drop_sas_pos0": "pos0_eos_rate already 0.000 in Panel B1-A; early EOS occurs at non-pos0 slots (earliest_eos=1.00-1.85). If stopping intervention is kept in Phase B2, use candidate-level / non-pos0 SAS-Commit or EOSER-calibrated control.",
+        "keep_rank_or_sn_coe_exploration": true,
+        "reason_rank_and_order": "Panel B1-A + B1-B confirm additive/synergistic gain of Strict TPP + stochastic order (Dream CovQA 25->37, p=0.0365; LLaDA InfChat SVP 0.062->0.162, p=0.0010, NLI clusters 3.20->5.05); Panel B1-Temp shows significant Rank x Order interaction (p=0.0485) where T_rank=1.0 calibrates local_displacement_dt (0.560->0.288) while improving coverage (18->24) and preserving accuracy (0.613)."
+      }
+    },
+    {
+      "wave": "Wave 2 — Phase B2 (Decoupled Commitment Factorial, Guardrails, Block Transfer & Option A Calibration)",
+      "hardware": "Colab A100 (phase_b2_a100) + Local Tesla T4 (0 CU)",
+      "status": "COMPLETED",
+      "colab_cu_consumed": 17.57,
+      "benchmark_wall_sec_by_stage": {
+        "b2_a_factorial_18_runs": 4181.95,
+        "b2_b_transfer_6_runs": 1063.39
+      },
+      "timing_files": [
+        "results/phase_b2/timing_b2_a_factorial.json",
+        "results/phase_b2/timing_b2_b_transfer.json"
+      ],
+      "analysis_outputs": [
+        "results/phase_b2/PHASE_B2_REPORT.md",
+        "results/phase_b2/phase_b2_report.json",
+        "results/phase_b2/phase_b2_e6_v2_audit.json",
+        "results/phase_b2/phase_b2_nli_geoppl_summary.json",
+        "results/phase_b2/gate_b_pre_registration_lock.json",
+        "results/option_a_calibration/OPTION_A_CALIBRATION_REPORT.md"
+      ],
+      "gate_b_pre_registration_decision": {
+        "verdict": "Scenario B/C Hybrid — Prune SAS-Commit & SN-COE; lock Strict TPP + Order (PL 0.20) alongside Mechanistic Focus",
+        "drop_sas_commit": "Violated Rep4<2% (4.20%-6.31%) and ShortComp>=85% (0.688-0.708); dropped InfClean & LLaDA CovQA Acc (0.500).",
+        "drop_sn_coe": "Strictly outperformed by Strict TPP + PL 0.20 (Dream 37 vs 30, LLaDA 29 vs 26; InfChat SVP 0.130/0.162 vs 0.118/0.141).",
+        "locked_phase_c_policy": "Strict TPP + PL(0.20) (ShortComp=0.922/0.969, Rep4=0.37%/0.46%, Dream 37, LLaDA 29, LLaDA2 23, SDAR 26, SDAR InfSVP=0.152 NLI=5.55)"
+      }
+    }
+  ]
+}
