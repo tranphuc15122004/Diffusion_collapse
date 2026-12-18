@@ -24,7 +24,8 @@ import subprocess
 import sys
 import tempfile
 import time
-from typing import Any
+import traceback
+from typing import Any, Sequence
 
 import torch
 import torch.nn.functional as F
@@ -1385,7 +1386,6 @@ def _run_v2_f0_replay(
         _hf_id, _rev, _local, arch, _blk, _tf = MODELS[fam]
         model_arg, rev_arg = _resolve_model_arg(fam, proto_p, models_dir=models_dir)
         ckpt_fp = compute_checkpoint_fingerprint(model_arg, rev_arg)
-        ckpt_fingerprints[fam] = ckpt_fp
         mspec = resolve_model_spec(model_arg, proto)
         mask_id = int(mspec["mask_token_id"])
         stop_ids = tuple(int(x) for x in mspec["stop_token_ids"])
@@ -1657,7 +1657,6 @@ def _run_v2_f2_forks(
         _hf_id, _rev, _local, arch, _blk, _tf = MODELS[fam]
         model_arg, rev_arg = _resolve_model_arg(fam, proto_p, models_dir=models_dir)
         ckpt_fp = compute_checkpoint_fingerprint(model_arg, rev_arg)
-        ckpt_fingerprints[fam] = ckpt_fp
         mspec = resolve_model_spec(model_arg, proto)
         mask_id = int(mspec["mask_token_id"])
         stop_ids = tuple(int(x) for x in mspec["stop_token_ids"])
@@ -1691,7 +1690,7 @@ def _run_v2_f2_forks(
         res["model"] = fam
         res["model_arg"] = model_arg
         res["revision"] = rev_arg
-        res["checkpoint_fingerprint"] = compute_checkpoint_fingerprint(model_arg, rev_arg)
+        res["checkpoint_fingerprint"] = ckpt_fp
         res["protocol_sha256"] = proto_sha
         res["dataset"] = "coverageqa"
         res["split"] = split_name
@@ -1709,9 +1708,11 @@ def _run_v2_f2_forks(
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
 
+        d_eh = scored["equal_hit"]["delta_a_minus_b"]
+        d_eh_str = f"{float(d_eh):.4f}" if d_eh is not None else "nan"
         print(
             f"[F2 v2 DONE] {fam} -> eligible={scored['n_eligible_prompts']}/{scored['n_prompts_total']}, "
-            f"m>=2={scored['n_prompts_m_ge_2']}, dU(m)={scored['equal_hit']['delta_a_minus_b']:.4f}, "
+            f"m>=2={scored['n_prompts_m_ge_2']}, dU(m)={d_eh_str}, "
             f"neg_ctrl_exact={scored['negative_control']['all_exact_match']}",
             flush=True,
         )
@@ -2221,6 +2222,7 @@ if __name__ == "__main__":
     except Exception as exc:
         msg = str(exc)
         low = msg.lower()
+        traceback.print_exc(file=sys.stderr)
         print(f"[RCD_V2_ERROR] {msg}", file=sys.stderr, flush=True)
         if "uncertified" in low:
             sys.exit(3)
