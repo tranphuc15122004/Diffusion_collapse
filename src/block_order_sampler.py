@@ -505,6 +505,7 @@ def generate_block_order_batch(
         out_dict["stage2_telemetry"] = rcd_telemetry.summary()
     elif rcd_v2_telemetry is not None:
         out_dict["stage2_telemetry"] = rcd_v2_telemetry.summary()
+        out_dict["rcd_v2_step_trace"] = rcd_v2_telemetry.export_step_trace_npz_dict()
     if sas_commit:
         out_dict["sas_stats"] = {
             "sas_fallback_steps": int(sas_fallback_steps),

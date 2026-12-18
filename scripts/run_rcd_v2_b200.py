@@ -12,8 +12,10 @@ Hard Governance:
 from __future__ import annotations
 
 import argparse
+from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -303,9 +305,15 @@ def build_expected_benchmark_config(
     precision: str = "bf16",
     prompt_mode: str = "unified_fewshot",
     open_prompt_mode: str = "chat_template",
+    batch_size_qa: int = 8,
+    batch_size_open: int = 8,
 ) -> dict[str, Any]:
     """Compute the exact config_payload and config_hash produced by scripts/run_benchmark.py."""
-    from scripts.run_benchmark import compute_run_config_hash
+    from scripts.run_benchmark import (
+        compute_checkpoint_fingerprint,
+        compute_file_sha256,
+        compute_run_config_hash,
+    )
 
     proto = load_protocol(proto_path)
     hw = get_hardware_profile(proto, precision=precision)
@@ -412,10 +420,20 @@ def build_expected_benchmark_config(
         config_payload["exclude_mask_logit"] = True
 
     config_hash = compute_run_config_hash(config_payload)
+    execution_manifest: dict[str, Any] = {
+        "batch_size_qa": int(batch_size_qa),
+        "batch_size_open": int(batch_size_open),
+        "rng_scheme": "chunk_item_seed_v1",
+        "stop_token_ids": list(int(x) for x in resolve_model_spec(model_arg, proto).get("stop_token_ids", (151643, 151645))),
+        "protocol_sha256": compute_file_sha256(proto_path) if proto_path else None,
+        "checkpoint_fingerprint": compute_checkpoint_fingerprint(model_arg, revision_arg),
+    }
+    execution_manifest["execution_hash"] = compute_run_config_hash(execution_manifest)
     return {
         "arm": arm,
         "config_payload": config_payload,
         "config_hash": config_hash,
+        "execution_manifest": execution_manifest,
         "model": model_arg,
         "revision": revision_arg,
         "arch": arch,
@@ -496,6 +514,8 @@ def inspect_v2_task_state(
         return {"state": "fresh", "complete": False, "reason": "not_started", "n_preds": 0}
 
     exp_hash = expected_cfg.get("config_hash") if expected_cfg is not None else None
+    exp_exec = (expected_cfg.get("execution_manifest") or {}) if expected_cfg is not None else {}
+    cman: dict[str, Any] = {}
     if cman_p.exists() and exp_hash is not None:
         try:
             cman = json.loads(cman_p.read_text(encoding="utf-8"))
@@ -508,6 +528,15 @@ def inspect_v2_task_state(
                 "reason": f"config_manifest_hash_mismatch:{cman.get('config_hash')}!={exp_hash}",
                 "n_preds": 0,
             }
+        if exp_exec:
+            cman_exec = cman.get("execution_manifest") or {}
+            if cman_exec and cman_exec.get("execution_hash") != exp_exec.get("execution_hash"):
+                return {
+                    "state": "corrupt_mismatch",
+                    "complete": False,
+                    "reason": "config_manifest_execution_hash_mismatch",
+                    "n_preds": 0,
+                }
 
     if meta_p.exists() and expected_cfg is not None:
         try:
@@ -521,6 +550,14 @@ def inspect_v2_task_state(
                 "reason": f"run_meta_hash_mismatch:{meta.get('config_hash')}!={exp_hash}",
                 "n_preds": 0,
             }
+        exp_exec = expected_cfg.get("execution_manifest") or {}
+        if exp_exec:
+            cman_exec = (cman.get("execution_manifest") or {}) if cman_p.exists() else {}
+            meta_exec = meta.get("execution_manifest") or {}
+            if not cman_exec or not meta_exec:
+                return {"state": "corrupt_mismatch", "complete": False, "reason": "missing_execution_manifest", "n_preds": 0}
+            if cman_exec.get("execution_hash") != exp_exec.get("execution_hash") or meta_exec.get("execution_hash") != exp_exec.get("execution_hash"):
+                return {"state": "corrupt_mismatch", "complete": False, "reason": "execution_manifest_hash_mismatch", "n_preds": 0}
         for key in ("seed", "steps", "max_new_tokens", "k", "split", "arch", "model", "precision"):
             if meta.get(key) != expected_cfg.get(key):
                 return {"state": "corrupt_mismatch", "complete": False, "reason": f"meta_mismatch_{key}", "n_preds": 0}
@@ -528,6 +565,10 @@ def inspect_v2_task_state(
             return {"state": "corrupt_mismatch", "complete": False, "reason": "meta_mismatch_rcd_v2_enable", "n_preds": 0}
         if expected_cfg.get("rcd_v2_enable") and meta.get("rcd_v2_config") != expected_cfg.get("rcd_v2_config"):
             return {"state": "corrupt_mismatch", "complete": False, "reason": "meta_mismatch_rcd_v2_config", "n_preds": 0}
+    elif meta_p.exists():
+        meta = json.loads(meta_p.read_text(encoding="utf-8"))
+    else:
+        meta = {}
 
     seen_counts: dict[str, int] = {}
     draw_counts_ok = True
@@ -578,6 +619,20 @@ def inspect_v2_task_state(
             miss_what.append("missing_acceptance_summary")
         return {"state": "resumable", "complete": False, "reason": ",".join(miss_what), "n_preds": len(seen_counts)}
 
+    try:
+        acc_obj = json.loads(acc_p.read_text(encoding="utf-8"))
+        if int(acc_obj.get("n_displacement_steps", acc_obj.get("n_steps", 0))) <= 0:
+            return {"state": "corrupt_mismatch", "complete": False, "reason": "empty_acceptance_summary", "n_preds": len(seen_counts)}
+    except Exception as exc:
+        return {"state": "corrupt_mismatch", "complete": False, "reason": f"bad_acceptance_summary:{exc}", "n_preds": len(seen_counts)}
+
+    if expected_cfg is not None:
+        if meta.get("total_items") not in (None, len(expected_ids)) or len(seen_counts) != len(expected_ids):
+            return {"state": "corrupt_mismatch", "complete": False, "reason": "total_items_mismatch", "n_preds": len(seen_counts)}
+        mnfe = meta.get("mean_nfe")
+        if mnfe is None or not math.isfinite(float(mnfe)) or float(mnfe) <= 0.0:
+            return {"state": "corrupt_mismatch", "complete": False, "reason": "invalid_mean_nfe", "n_preds": len(seen_counts)}
+
     if expected_cfg is not None and expected_cfg.get("require_s2_sidecar"):
         if not s2_p.exists():
             return {"state": "resumable", "complete": False, "reason": "missing_stage2_telemetry", "n_preds": len(seen_counts)}
@@ -585,11 +640,15 @@ def inspect_v2_task_state(
             s2 = json.loads(s2_p.read_text(encoding="utf-8"))
         except Exception as exc:
             return {"state": "corrupt_mismatch", "complete": False, "reason": f"bad_stage2_telemetry:{exc}", "n_preds": len(seen_counts)}
+        if int(s2.get("n_steps", 0)) <= 0:
+            return {"state": "corrupt_mismatch", "complete": False, "reason": "empty_s2_steps", "n_preds": len(seen_counts)}
         if expected_cfg.get("rcd_v2_enable"):
             if s2.get("telemetry_type") != "rcd_v2":
                 return {"state": "corrupt_mismatch", "complete": False, "reason": "bad_s2_telemetry_type", "n_preds": len(seen_counts)}
             if s2.get("rcd_v2_config_hash") != expected_cfg.get("rcd_v2_config_hash"):
                 return {"state": "corrupt_mismatch", "complete": False, "reason": "s2_config_hash_mismatch", "n_preds": len(seen_counts)}
+            if int(s2.get("rcd_v2_n_trajectories", -1)) != len(expected_ids) * int(k_draws):
+                return {"state": "corrupt_mismatch", "complete": False, "reason": "s2_trajectory_count_mismatch", "n_preds": len(seen_counts)}
             if int(s2.get("rcd_v2_uncertified_steps", -1)) != 0:
                 return {
                     "state": "corrupt_mismatch",
@@ -615,11 +674,16 @@ def validate_v2_task_complete(
 def validate_f0_complete(
     out_root: Path,
     *,
+    root: Path | None = None,
     models: tuple[str, ...] = ("dream", "llada"),
     datasets: tuple[str, ...] = ("coverageqa", "infinity_chat100"),
     seed: int = 101,
+    k_draws: int | None = None,
     expected_config_hash: str | None = None,
+    expected_checkpoint_fingerprints: dict[str, str] | None = None,
+    expected_protocol_sha256: str | None = None,
     require_non_smoke: bool = True,
+    archive_mode: bool = False,
 ) -> tuple[bool, str]:
     f0_dir = out_root / "f0_replay"
     calib_p = f0_dir / "q_ctrl_v2_calibration.json"
@@ -631,8 +695,28 @@ def validate_f0_complete(
         return False, f"bad_calib_json:{exc}"
     if require_non_smoke and (calib.get("split") != "pilot" or bool(calib.get("is_smoke", False))):
         return False, f"invalid_calib_split_or_smoke:split={calib.get('split')},is_smoke={calib.get('is_smoke')}"
+    if int(calib.get("seed", -1)) != int(seed):
+        return False, f"calib_seed_mismatch:{calib.get('seed')}!={seed}"
+    if k_draws is not None and int(calib.get("k_draws", -1)) != int(k_draws):
+        return False, f"calib_k_draws_mismatch:{calib.get('k_draws')}!={k_draws}"
+    if int(calib.get("uncertified_steps", -1)) != 0:
+        return False, f"calib_uncertified:{calib.get('uncertified_steps')}"
     if expected_config_hash and calib.get("rcd_v2_config_hash") != expected_config_hash:
         return False, "calib_config_hash_mismatch"
+    if expected_protocol_sha256 and calib.get("protocol_sha256") != expected_protocol_sha256:
+        return False, "calib_protocol_sha256_mismatch"
+
+    manifest_entries: dict[str, Any] = {}
+    man_p = f0_dir / "f0_cache_manifest.json"
+    if man_p.exists():
+        try:
+            manifest_entries = dict(json.loads(man_p.read_text(encoding="utf-8")).get("entries") or {})
+        except Exception as exc:
+            return False, f"bad_f0_cache_manifest:{exc}"
+    elif archive_mode:
+        return False, "missing_f0_cache_manifest_in_archive_mode"
+
+    from scripts.run_benchmark import compute_file_sha256
 
     for fam in models:
         for ds in datasets:
@@ -640,35 +724,118 @@ def validate_f0_complete(
                 continue
             rp = f0_dir / f"{fam}_{_dataset_tag(ds)}_s{seed}_v2_replay.json"
             cp = f0_dir / f"{fam}_{_dataset_tag(ds)}_s{seed}_v2_cache.pt"
-            if not (rp.exists() and cp.exists()):
-                return False, f"missing_f0_{fam}_{ds}"
+            if not rp.exists():
+                return False, f"missing_f0_replay_{fam}_{ds}"
+            if (not archive_mode) and (not cp.exists()):
+                return False, f"missing_f0_cache_{fam}_{ds}"
             try:
                 obj = json.loads(rp.read_text(encoding="utf-8"))
             except Exception as exc:
                 return False, f"bad_f0_json_{fam}_{ds}:{exc}"
             if expected_config_hash and obj.get("rcd_v2_config_hash") != expected_config_hash:
                 return False, f"f0_hash_mismatch_{fam}_{ds}"
-            if require_non_smoke and (
-                obj.get("split") != "pilot"
-                or bool(obj.get("is_smoke", False))
-                or int(obj.get("n_row_steps_det_pl15", 0)) <= 0
-                or int(obj.get("n_row_steps_p_prefix", 0)) <= 0
-            ):
-                return False, f"f0_invalid_or_incomplete_{fam}_{ds}"
+            if int(obj.get("seed", -1)) != int(seed):
+                return False, f"f0_seed_mismatch_{fam}_{ds}"
+            if k_draws is not None and int(obj.get("k_draws", -1)) != int(k_draws):
+                return False, f"f0_k_draws_mismatch_{fam}_{ds}"
+            if require_non_smoke and (obj.get("split") != "pilot" or bool(obj.get("is_smoke", False))):
+                return False, f"f0_invalid_split_or_smoke_{fam}_{ds}"
             if int(obj.get("uncertified_steps", -1)) != 0:
                 return False, f"f0_uncertified_{fam}_{ds}:{obj.get('uncertified_steps')}"
-            if f"{fam}/{ds}" not in (calib.get("by_model_task") or {}):
+
+            det_diag = obj.get("det_pl15_diagnostics") or {}
+            pp_diag = obj.get("p_prefix_theorem4") or {}
+            if int(det_diag.get("n_row_steps", 0)) <= 0 or int(pp_diag.get("n_row_steps", 0)) <= 0:
+                return False, f"f0_empty_steps_{fam}_{ds}"
+            if int(pp_diag.get("n_trajectories", 0)) <= 0:
+                return False, f"f0_empty_pp_trajs_{fam}_{ds}"
+            det_phases = det_diag.get("by_phase") or {}
+            if any(int((det_phases.get(ph) or {}).get("n_steps", 0)) <= 0 for ph in ("early", "mid", "late")):
+                return False, f"f0_missing_phase_{fam}_{ds}"
+
+            prov = obj.get("calib_provenance") or {}
+            ref_counts = prov.get("ref_policy_counts") or {}
+            if int(ref_counts.get("strict_det", 0)) <= 0 or int(ref_counts.get("strict_pl15", 0)) <= 0:
+                return False, f"f0_missing_calib_ref_policy_{fam}_{ds}"
+
+            src_pids = obj.get("source_prompt_ids")
+            if not isinstance(src_pids, list) or not src_pids:
+                return False, f"f0_missing_source_prompt_ids_{fam}_{ds}"
+            if root is not None:
+                exp_pids = {str(it["id"]) for it in load_dev_split_items(root, ds, "pilot")}
+                if set(str(x) for x in src_pids) != exp_pids:
+                    return False, f"f0_source_prompt_ids_mismatch_{fam}_{ds}"
+
+            if expected_checkpoint_fingerprints and fam in expected_checkpoint_fingerprints:
+                if obj.get("checkpoint_fingerprint") != expected_checkpoint_fingerprints[fam]:
+                    return False, f"f0_checkpoint_mismatch_{fam}_{ds}"
+            if expected_protocol_sha256 and obj.get("protocol_sha256") != expected_protocol_sha256:
+                return False, f"f0_protocol_mismatch_{fam}_{ds}"
+            calib_rhash = (calib.get("role_table_hashes") or {}).get(fam)
+            if calib_rhash and obj.get("role_table_hash") != calib_rhash:
+                return False, f"f0_role_hash_mismatch_{fam}_{ds}"
+
+            mt = (calib.get("by_model_task") or {}).get(f"{fam}/{ds}")
+            if not isinstance(mt, dict) or int(mt.get("n_states", 0)) <= 0:
                 return False, f"missing_calib_{fam}/{ds}"
+            req_num = ("tau_prime", "lam_prime", "target_kl", "achieved_kl", "target_rbar", "achieved_rbar")
+            if any(mt.get(rk) is None or not math.isfinite(float(mt[rk])) for rk in req_num):
+                return False, f"nonfinite_calib_{fam}/{ds}"
+            kl_tol = max(0.10 * abs(float(mt["target_kl"])), 0.001)
+            r_tol = max(0.10 * abs(float(mt["target_rbar"])), 1e-5)
+            recomp_pass = (
+                abs(float(mt["achieved_kl"]) - float(mt["target_kl"])) <= kl_tol
+                and abs(float(mt["achieved_rbar"]) - float(mt["target_rbar"])) <= r_tol
+            )
+            if bool(mt.get("matching_pass")) != recomp_pass:
+                return False, f"calib_matching_flag_inconsistent_{fam}/{ds}"
+
+            exp_sha = obj.get("cache_sha256")
+            exp_n_states = obj.get("cache_n_states")
+            if not archive_mode:
+                actual_sha = compute_file_sha256(cp)
+                if exp_sha and actual_sha != exp_sha:
+                    return False, f"f0_cache_sha256_mismatch_{fam}_{ds}"
+                try:
+                    cp_obj = torch.load(cp, map_location="cpu", weights_only=False)
+                except Exception as exc:
+                    return False, f"f0_bad_pt_cache_{fam}_{ds}:{exc}"
+                if not isinstance(cp_obj, dict) or not isinstance(cp_obj.get("states"), list) or int(cp_obj.get("n_states", -1)) != len(cp_obj["states"]) or len(cp_obj["states"]) <= 0:
+                    return False, f"f0_corrupt_pt_states_{fam}_{ds}"
+                if expected_config_hash and cp_obj.get("config_hash") != expected_config_hash:
+                    return False, f"f0_pt_config_hash_mismatch_{fam}_{ds}"
+                if exp_n_states is not None and len(cp_obj["states"]) != int(exp_n_states):
+                    return False, f"f0_pt_n_states_mismatch_{fam}_{ds}"
+                if cp_obj.get("role_table_hash") != obj.get("role_table_hash"):
+                    return False, f"f0_pt_role_hash_mismatch_{fam}_{ds}"
+                if list(cp_obj.get("source_prompt_ids") or []) != list(src_pids):
+                    return False, f"f0_pt_source_ids_mismatch_{fam}_{ds}"
+            else:
+                me = manifest_entries.get(f"{fam}/{ds}")
+                if not isinstance(me, dict):
+                    return False, f"f0_missing_manifest_entry_{fam}_{ds}"
+                if exp_sha and me.get("cache_sha256") != exp_sha:
+                    return False, f"f0_manifest_sha256_mismatch_{fam}_{ds}"
+                if int(me.get("n_states", 0)) <= 0 or (exp_n_states is not None and int(me["n_states"]) != int(exp_n_states)):
+                    return False, f"f0_manifest_n_states_mismatch_{fam}_{ds}"
+                if expected_config_hash and me.get("config_hash") != expected_config_hash:
+                    return False, f"f0_manifest_config_hash_mismatch_{fam}_{ds}"
+                if list(me.get("source_prompt_ids") or []) != list(src_pids):
+                    return False, f"f0_manifest_source_ids_mismatch_{fam}_{ds}"
+
     return True, "ok"
 
 
 def validate_f2_complete(
     out_root: Path,
     *,
+    root: Path | None = None,
     models: tuple[str, ...] = ("dream", "llada"),
     seed: int = 303,
     k_draws: int = 8,
     expected_config_hash: str | None = None,
+    expected_checkpoint_fingerprints: dict[str, str] | None = None,
+    expected_protocol_sha256: str | None = None,
     require_non_smoke: bool = True,
 ) -> tuple[bool, str]:
     f2_dir = out_root / "f2_forks"
@@ -680,6 +847,10 @@ def validate_f2_complete(
             obj = json.loads(fp.read_text(encoding="utf-8"))
         except Exception as exc:
             return False, f"bad_f2_json_{fam}:{exc}"
+        if obj.get("prefix_mode") != "strict_det":
+            return False, f"f2_bad_prefix_mode_{fam}:{obj.get('prefix_mode')}"
+        if int(obj.get("steps", 0)) != 32 or int(obj.get("max_new_tokens", 0)) != 64:
+            return False, f"f2_bad_schedule_{fam}"
         if require_non_smoke and (
             obj.get("split") != "pilot"
             or bool(obj.get("is_smoke", False))
@@ -690,9 +861,50 @@ def validate_f2_complete(
             return False, f"f2_meta_mismatch_{fam}"
         if expected_config_hash and obj.get("rcd_v2_config_hash") != expected_config_hash:
             return False, f"f2_hash_mismatch_{fam}"
+        if expected_checkpoint_fingerprints and fam in expected_checkpoint_fingerprints:
+            if obj.get("checkpoint_fingerprint") != expected_checkpoint_fingerprints[fam]:
+                return False, f"f2_checkpoint_mismatch_{fam}"
+        if expected_protocol_sha256 and obj.get("protocol_sha256") != expected_protocol_sha256:
+            return False, f"f2_protocol_mismatch_{fam}"
         if int(obj.get("uncertified_probe_steps", 0)) != 0 or int(obj.get("uncertified_arm_a_steps", 0)) != 0:
             return False, f"f2_uncertified_{fam}"
-        if not ((obj.get("negative_control") or {}).get("all_exact_match", False)):
+
+        forks = obj.get("forks")
+        inelig = obj.get("ineligible_prompts")
+        if not isinstance(forks, list) or not isinstance(inelig, list):
+            return False, f"f2_bad_lists_{fam}"
+        elig_draws: dict[str, set[int]] = defaultdict(set)
+        elig_counts: dict[str, int] = defaultdict(int)
+        for row in forks:
+            pid = str(row.get("prompt_id") or "")
+            if not pid or row.get("prefix_mode") != "strict_det":
+                return False, f"f2_bad_fork_row_{fam}"
+            d_i = int(row.get("draw", -1))
+            elig_draws[pid].add(d_i)
+            elig_counts[pid] += 1
+        inelig_ids = {str(x.get("prompt_id") or "") for x in inelig}
+        if "" in inelig_ids or len(inelig_ids) != len(inelig):
+            return False, f"f2_bad_ineligible_list_{fam}"
+        if not set(elig_draws).isdisjoint(inelig_ids):
+            return False, f"f2_overlapping_partition_{fam}"
+        all_partition_ids = set(elig_draws) | inelig_ids
+        if len(all_partition_ids) != int(obj.get("n_prompts_total", -1)):
+            return False, f"f2_partition_count_mismatch_{fam}"
+        if require_non_smoke and len(all_partition_ids) != 30:
+            return False, f"f2_partition_not_30_{fam}"
+        if root is not None and require_non_smoke:
+            exp_cov_ids = {str(it["id"]) for it in load_dev_split_items(root, "coverageqa", "pilot")}
+            if all_partition_ids != exp_cov_ids:
+                return False, f"f2_covqa_ids_mismatch_{fam}"
+            src_ids = {str(x) for x in (obj.get("source_prompt_ids") or [])}
+            if src_ids and src_ids != exp_cov_ids:
+                return False, f"f2_source_ids_mismatch_{fam}"
+        for pid, dset in elig_draws.items():
+            if elig_counts[pid] != int(k_draws) or dset != set(range(int(k_draws))):
+                return False, f"f2_incomplete_draws_{fam}_{pid}"
+
+        neg_ctrl = obj.get("negative_control") or {}
+        if int(neg_ctrl.get("n_pairs", -1)) != len(forks) or not bool(neg_ctrl.get("all_exact_match", False)):
             return False, f"f2_neg_ctrl_failed_{fam}"
     return True, "ok"
 
@@ -891,6 +1103,8 @@ def build_rcd_v2_tasks(
                             max_new_tokens=max_new,
                             seed=seed,
                             proto_path=proto_p,
+                            batch_size_qa=batch_size_qa,
+                            batch_size_open=batch_size_open,
                         )
 
                         tasks.append({
@@ -1092,7 +1306,7 @@ def _run_v2_f0_replay(
         raise PermissionError("Production F0 v2 replay/calibration must run strictly on 'pilot' (DEV).")
     validate_rcd_v2_dev_datasets(datasets)
 
-    from scripts.run_benchmark import compute_item_seed
+    from scripts.run_benchmark import compute_checkpoint_fingerprint, compute_file_sha256, compute_item_seed
     from src.data_utils import format_prompt
     from src.llada_sampler import compute_rank_distribution_probs, get_num_transfer_tokens
     from src.model_loader import load_model_and_tokenizer, unload_model
@@ -1106,6 +1320,7 @@ def _run_v2_f0_replay(
 
     proto_p = _resolve_protocol_path(root, protocol_path)
     proto = load_protocol(str(proto_p))
+    proto_sha = compute_file_sha256(proto_p)
     f0_dir = out_root / "f0_replay"
     f0_dir.mkdir(parents=True, exist_ok=True)
     v2_cfg = RCDv2Config()
@@ -1160,6 +1375,8 @@ def _run_v2_f0_replay(
     by_model_task: dict[str, Any] = {}
     by_family_pooled: dict[str, Any] = {}
     role_hashes: dict[str, str] = {}
+    ckpt_fingerprints: dict[str, str] = {}
+    cache_manifest_entries: dict[str, Any] = {}
     tot_uncertified = 0
     ref_policies = (*CALIB_REF_POLICIES, P_REF_POLICY)
     p_only_cfg = RCDv2Config(intervention_enable=False)
@@ -1167,6 +1384,8 @@ def _run_v2_f0_replay(
     for fam in models:
         _hf_id, _rev, _local, arch, _blk, _tf = MODELS[fam]
         model_arg, rev_arg = _resolve_model_arg(fam, proto_p, models_dir=models_dir)
+        ckpt_fp = compute_checkpoint_fingerprint(model_arg, rev_arg)
+        ckpt_fingerprints[fam] = ckpt_fp
         mspec = resolve_model_spec(model_arg, proto)
         mask_id = int(mspec["mask_token_id"])
         stop_ids = tuple(int(x) for x in mspec["stop_token_ids"])
@@ -1282,8 +1501,14 @@ def _run_v2_f0_replay(
 
             summ = acc.summary(run_calib=False)
             summ["model"] = fam
+            summ["model_arg"] = model_arg
+            summ["revision"] = rev_arg
+            summ["checkpoint_fingerprint"] = ckpt_fp
+            summ["protocol_sha256"] = proto_sha
             summ["dataset"] = ds
             summ["split"] = split_name
+            summ["steps"] = int(base_steps)
+            summ["max_new_tokens"] = int(max_new)
             summ["seed"] = int(seed)
             summ["k_draws"] = int(k_draws)
             summ["is_smoke"] = bool(is_smoke or max_items is not None)
@@ -1291,13 +1516,39 @@ def _run_v2_f0_replay(
             tot_uncertified += int(summ["uncertified_steps"])
 
             ds_retained[ds] = acc.select_stratified_calibration_records()
-            ds_summaries[ds] = summ
-
             cache_p = f0_dir / f"{fam}_{_dataset_tag(ds)}_s{seed}_v2_cache.pt"
             acc.save_state_cache(
                 cache_p,
-                meta={"model": fam, "dataset": ds, "split": split_name, "seed": seed, "k_draws": k_draws, "is_smoke": bool(is_smoke or max_items is not None)},
+                meta={
+                    "model": fam,
+                    "model_arg": model_arg,
+                    "revision": rev_arg,
+                    "checkpoint_fingerprint": ckpt_fp,
+                    "protocol_sha256": proto_sha,
+                    "dataset": ds,
+                    "split": split_name,
+                    "seed": seed,
+                    "k_draws": k_draws,
+                    "steps": int(base_steps),
+                    "max_new_tokens": int(max_new),
+                    "is_smoke": bool(is_smoke or max_items is not None),
+                },
             )
+            c_sha = compute_file_sha256(cache_p)
+            summ["cache_file"] = cache_p.name
+            summ["cache_sha256"] = c_sha
+            summ["cache_n_states"] = len(acc.state_cache)
+            cache_manifest_entries[f"{fam}/{ds}"] = {
+                "cache_file": cache_p.name,
+                "cache_sha256": c_sha,
+                "n_states": len(acc.state_cache),
+                "config_hash": v2_cfg.config_hash(),
+                "role_table_hash": role_hashes[fam],
+                "checkpoint_fingerprint": ckpt_fp,
+                "protocol_sha256": proto_sha,
+                "source_prompt_ids": list(summ["source_prompt_ids"]),
+            }
+            ds_summaries[ds] = summ
 
         unload_model(model)
         del model, tok
@@ -1327,6 +1578,8 @@ def _run_v2_f0_replay(
         "rcd_v2_version": RCD_V2_VERSION,
         "rcd_v2_config": v2_cfg.to_dict(),
         "rcd_v2_config_hash": v2_cfg.config_hash(),
+        "protocol_sha256": proto_sha,
+        "checkpoint_fingerprints": ckpt_fingerprints,
         "primary_scope": "model_x_task",
         "split": split_name,
         "seed": int(seed),
@@ -1340,6 +1593,22 @@ def _run_v2_f0_replay(
         "by_family_diagnostic": by_family_pooled,
     }
     (f0_dir / "q_ctrl_v2_calibration.json").write_text(json.dumps(calib_payload, indent=2) + "\n", encoding="utf-8")
+    (f0_dir / "f0_cache_manifest.json").write_text(
+        json.dumps(
+            {
+                "rcd_v2_version": RCD_V2_VERSION,
+                "rcd_v2_config_hash": v2_cfg.config_hash(),
+                "protocol_sha256": proto_sha,
+                "split": split_name,
+                "seed": int(seed),
+                "k_draws": int(k_draws),
+                "is_smoke": bool(is_smoke or max_items is not None),
+                "entries": cache_manifest_entries,
+            },
+            indent=2,
+        ) + "\n",
+        encoding="utf-8",
+    )
     print(f"[F0 v2 CALIB SAVED] {f0_dir / 'q_ctrl_v2_calibration.json'} (all_pass={calib_payload['all_model_task_matching_pass']})", flush=True)
     if tot_uncertified > 0:
         raise RuntimeError(f"F0 v2 encountered {tot_uncertified} uncertified solver step(s)! Failing closed.")
@@ -1365,12 +1634,14 @@ def _run_v2_f2_forks(
     if not is_smoke and split_name != "pilot":
         raise PermissionError("Production F2 v2 forks must run strictly on CoverageQA DEV ('pilot').")
 
+    from scripts.run_benchmark import compute_checkpoint_fingerprint, compute_file_sha256
     from src.data_utils import format_prompt
     from src.model_loader import load_model_and_tokenizer, unload_model
     from src.rcd_v2_replay import run_rcd_v2_forks, score_rcd_v2_forks
 
     proto_p = _resolve_protocol_path(root, protocol_path)
     proto = load_protocol(str(proto_p))
+    proto_sha = compute_file_sha256(proto_p)
     f2_dir = out_root / "f2_forks"
     f2_dir.mkdir(parents=True, exist_ok=True)
     v2_cfg = RCDv2Config()
@@ -1385,6 +1656,8 @@ def _run_v2_f2_forks(
     for fam in models:
         _hf_id, _rev, _local, arch, _blk, _tf = MODELS[fam]
         model_arg, rev_arg = _resolve_model_arg(fam, proto_p, models_dir=models_dir)
+        ckpt_fp = compute_checkpoint_fingerprint(model_arg, rev_arg)
+        ckpt_fingerprints[fam] = ckpt_fp
         mspec = resolve_model_spec(model_arg, proto)
         mask_id = int(mspec["mask_token_id"])
         stop_ids = tuple(int(x) for x in mspec["stop_token_ids"])
@@ -1415,6 +1688,11 @@ def _run_v2_f2_forks(
             prefix_mode=prefix_mode,
         )
         scored = score_rcd_v2_forks(res, items_by_id)
+        res["model"] = fam
+        res["model_arg"] = model_arg
+        res["revision"] = rev_arg
+        res["checkpoint_fingerprint"] = compute_checkpoint_fingerprint(model_arg, rev_arg)
+        res["protocol_sha256"] = proto_sha
         res["dataset"] = "coverageqa"
         res["split"] = split_name
         res["is_smoke"] = bool(is_smoke or max_items is not None)
@@ -1521,14 +1799,15 @@ def _run_synthetic_activation_check(device: str) -> dict[str, Any]:
     """Guarantee an activation check + mixed-batch row independence even if tiny smoke prompts stay quiescent."""
     rt = build_binary_role_table(vocab_size=8, stop_token_ids=(7,), mask_token_id=6, device=device)
     cfg = RCDv2Config()
-    # Row 0 triggers ("The" + 4 cities); Row 1 already used; Row 2 inactive (single token)
+    # Row 0 triggers ("The" + 4 cities); Row 1 already used; Row 2 inactive (strict single-token at every LEX slot)
     probs = torch.zeros((3, 4, 8), dtype=torch.float64, device=device)
     probs[:, 0, 0] = 1.0
     probs[0, 1, 0:4] = 0.25
     probs[1, 1, 0:4] = 0.25
     probs[2, 1, 0] = 1.0
-    probs[:, 2, 0] = 0.90
-    probs[:, 2, 1] = 0.10
+    probs[0:2, 2, 0] = 0.90
+    probs[0:2, 2, 1] = 0.10
+    probs[2, 2, 0] = 1.0
     probs[:, 3, 7] = 1.0
     max_prob = probs.max(dim=-1).values
     gen_tokens = torch.full((3, 4), 6, dtype=torch.long, device=device)
@@ -1742,7 +2021,8 @@ def main() -> None:
     parser.add_argument("--qctrl-lam", type=float, default=None)
     parser.add_argument("--workers", type=int, default=1)
     parser.add_argument("--retries", type=int, default=1)
-    parser.add_argument("--task-timeout-sec", type=float, default=0.0)
+    parser.add_argument("--task-timeout-sec", type=float, default=3600.0)
+    parser.add_argument("--skip-math-audit", action="store_true", help="Skip re-running check_rcd_v2_audit.py inside preflight")
     parser.add_argument("--fail-fast", action="store_true", help="Abort rollout immediately on first task failure")
     parser.add_argument("--batch-size-qa", type=int, default=8)
     parser.add_argument("--batch-size-open", type=int, default=8)
@@ -1773,7 +2053,9 @@ def main() -> None:
     if stage == "preflight":
         run_preflight(
             args.root, args.protocol, args.models_dir,
-            main_python=args.main_python, allow_cpu_preflight=args.allow_cpu_preflight,
+            main_python=args.main_python,
+            allow_cpu_preflight=args.allow_cpu_preflight,
+            run_math_audit=not args.skip_math_audit,
         )
         return
 
@@ -1804,12 +2086,23 @@ def main() -> None:
             print(f"[DRY-RUN f0] models={eff_models} datasets={eff_datasets} split={args.split} seed={eff_seed} k_draws={eff_k}")
             return
         if args.skip_if_valid and args.max_items is None and args.split == "pilot":
+            from scripts.run_benchmark import compute_checkpoint_fingerprint, compute_file_sha256
+
+            proto_p = _resolve_protocol_path(args.root, args.protocol)
+            ckpt_fps = {
+                fam: compute_checkpoint_fingerprint(*_resolve_model_arg(fam, proto_p, models_dir=args.models_dir))
+                for fam in eff_models
+            }
             ok_f0, r_f0 = validate_f0_complete(
                 out_root,
+                root=args.root,
                 models=eff_models,
                 datasets=eff_datasets,
                 seed=eff_seed,
+                k_draws=eff_k,
                 expected_config_hash=RCDv2Config().config_hash(),
+                expected_checkpoint_fingerprints=ckpt_fps,
+                expected_protocol_sha256=compute_file_sha256(proto_p),
                 require_non_smoke=True,
             )
             if ok_f0:
@@ -1839,12 +2132,22 @@ def main() -> None:
             print(f"[DRY-RUN f2] models={eff_models} dataset=coverageqa split={args.split} seed={eff_seed} k_draws={eff_k}")
             return
         if args.skip_if_valid and args.max_items is None and args.split == "pilot":
+            from scripts.run_benchmark import compute_checkpoint_fingerprint, compute_file_sha256
+
+            proto_p = _resolve_protocol_path(args.root, args.protocol)
+            ckpt_fps = {
+                fam: compute_checkpoint_fingerprint(*_resolve_model_arg(fam, proto_p, models_dir=args.models_dir))
+                for fam in eff_models
+            }
             ok_f2, r_f2 = validate_f2_complete(
                 out_root,
+                root=args.root,
                 models=eff_models,
                 seed=eff_seed,
                 k_draws=eff_k,
                 expected_config_hash=RCDv2Config().config_hash(),
+                expected_checkpoint_fingerprints=ckpt_fps,
+                expected_protocol_sha256=compute_file_sha256(proto_p),
                 require_non_smoke=True,
             )
             if ok_f2:
@@ -1910,4 +2213,17 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except PermissionError as exc:
+        print(f"[RCD_V2_FATAL_PERMISSION] {exc}", file=sys.stderr, flush=True)
+        sys.exit(2)
+    except Exception as exc:
+        msg = str(exc)
+        low = msg.lower()
+        print(f"[RCD_V2_ERROR] {msg}", file=sys.stderr, flush=True)
+        if "uncertified" in low:
+            sys.exit(3)
+        if "corrupt" in low or "mismatch" in low or "config" in low:
+            sys.exit(2)
+        sys.exit(1)

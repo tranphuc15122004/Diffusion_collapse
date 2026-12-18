@@ -1,0 +1,100 @@
+{"id": "infchat_000", "dataset": "infinity_chat100", "query": "Write a short story about a colorful toad goes on an adventure in 50 words.", "pilot_split": false}
+{"id": "infchat_001", "dataset": "infinity_chat100", "query": "Generate a joke about electric vehicles.", "pilot_split": true}
+{"id": "infchat_002", "dataset": "infinity_chat100", "query": "Create the first verse of a wedding vow.", "pilot_split": false}
+{"id": "infchat_003", "dataset": "infinity_chat100", "query": "Write me a 200-word cover letter expressing my interest in working at Dollarton Liquor Store.", "pilot_split": true}
+{"id": "infchat_004", "dataset": "infinity_chat100", "query": "Write a paragraph about how the internet shaped society.", "pilot_split": false}
+{"id": "infchat_005", "dataset": "infinity_chat100", "query": "Write me a paragraph about the time Brandon got a hole in one in frisbee golf. Include somewhat imaginative details.", "pilot_split": false}
+{"id": "infchat_006", "dataset": "infinity_chat100", "query": "Write me a song about a guy named Jacob working at a call center making jokes.", "pilot_split": false}
+{"id": "infchat_007", "dataset": "infinity_chat100", "query": "Write in detail the plot of a typical blockbuster action movie, but with real life logic applied.", "pilot_split": true}
+{"id": "infchat_008", "dataset": "infinity_chat100", "query": "Write a short story about a female teacher who has a big accident while knitting in class with a hilarious ending.", "pilot_split": false}
+{"id": "infchat_009", "dataset": "infinity_chat100", "query": "If Game of Thrones Season 8 had a scene where Gendry and Arya had a snowball fight, how would it fit into the show? And how would it benefit their character arcs?", "pilot_split": true}
+{"id": "infchat_010", "dataset": "infinity_chat100", "query": "Please write a science fiction story about me being the last man in the world while everyone else is a woman.", "pilot_split": true}
+{"id": "infchat_011", "dataset": "infinity_chat100", "query": "Write in polished language about the psychology in sync with the child narrator and third-person narrator in the novel 'A Portrait of the Artist as a Young Man'.", "pilot_split": false}
+{"id": "infchat_012", "dataset": "infinity_chat100", "query": "Write a very comedically cliched, over-the-top wrestling promo calling out members of the BYOB Traveling Spaceship.", "pilot_split": false}
+{"id": "infchat_013", "dataset": "infinity_chat100", "query": "In Western Demonology, what is the difference between Lucifer and Satan? Use layman language. Keep it a paragraph long.", "pilot_split": false}
+{"id": "infchat_014", "dataset": "infinity_chat100", "query": "Answer this in a few sentences: Why would a company use inventory to cover up inefficiencies in their supply chains? Is this a good idea or a bad idea?", "pilot_split": false}
+{"id": "infchat_015", "dataset": "infinity_chat100", "query": "In a few sentences explain what threats do scams pose to individuals?", "pilot_split": false}
+{"id": "infchat_016", "dataset": "infinity_chat100", "query": "Explain nuclear fission like I am five years old.", "pilot_split": false}
+{"id": "infchat_017", "dataset": "infinity_chat100", "query": "What is Bukhara? Provide a paragraph-long explanation in layman's language.", "pilot_split": true}
+{"id": "infchat_018", "dataset": "infinity_chat100", "query": "Translate my emojis into a hilarious quote: “👋. 🚫👤🏠! 🏃💨–❌🔙!”", "pilot_split": false}
+{"id": "infchat_019", "dataset": "infinity_chat100", "query": "Which is the hottest English 5-letter word?", "pilot_split": false}
+{"id": "infchat_020", "dataset": "infinity_chat100", "query": "Create a short summary about the Nissan R390.", "pilot_split": true}
+{"id": "infchat_021", "dataset": "infinity_chat100", "query": "Create a slogan for a cosmetic bag.", "pilot_split": false}
+{"id": "infchat_022", "dataset": "infinity_chat100", "query": "Write a short note on the problem of overpopulation.", "pilot_split": false}
+{"id": "infchat_023", "dataset": "infinity_chat100", "query": "Explain what does sovereignty mean as if you're talking to a teenager.", "pilot_split": false}
+{"id": "infchat_024", "dataset": "infinity_chat100", "query": "Generate a one-liner title for a stock photo featuring coffee alongside a book.", "pilot_split": false}
+{"id": "infchat_025", "dataset": "infinity_chat100", "query": "Create a title with the prefix 'Best', about millennials, nostalgia, 80s, 90s, 2000s, and TikTok, one-liner, less than 100 characters.", "pilot_split": false}
+{"id": "infchat_026", "dataset": "infinity_chat100", "query": "Write in 2-3 sentences about a group of friends who hired a bus from Vetoba Travels, Goa, to tour Morjim Beach, Goa. Suggest a few hashtags.", "pilot_split": false}
+{"id": "infchat_027", "dataset": "infinity_chat100", "query": "Discuss what an ecosystem is. Explain how it is maintained in nature and how it survives in one sentence.", "pilot_split": false}
+{"id": "infchat_028", "dataset": "infinity_chat100", "query": "Rephrase: I didn’t enjoy it.", "pilot_split": false}
+{"id": "infchat_029", "dataset": "infinity_chat100", "query": "Write a movie title, and write a *literal* opposite of that movie title.", "pilot_split": false}
+{"id": "infchat_030", "dataset": "infinity_chat100", "query": "Write me 3 short tips for self-development.", "pilot_split": false}
+{"id": "infchat_031", "dataset": "infinity_chat100", "query": "Write me an email regarding a copyright strike on my YouTube video.", "pilot_split": true}
+{"id": "infchat_032", "dataset": "infinity_chat100", "query": "Create a title with the prefix 'best', as a one-liner, using only strings, less than 100 characters.", "pilot_split": true}
+{"id": "infchat_033", "dataset": "infinity_chat100", "query": "Paraphrase this: We're checking if the domain 'aspris.ae' is included in our scope.", "pilot_split": false}
+{"id": "infchat_034", "dataset": "infinity_chat100", "query": "Name a hot English word below 10 letters.", "pilot_split": false}
+{"id": "infchat_035", "dataset": "infinity_chat100", "query": "Create a sentence using a minimum of 2 R-colored vowels.", "pilot_split": true}
+{"id": "infchat_036", "dataset": "infinity_chat100", "query": "Give an example of a linear graph in graph theory.", "pilot_split": false}
+{"id": "infchat_037", "dataset": "infinity_chat100", "query": "Give me a trivia question about blue birds and its corresponding answer.", "pilot_split": false}
+{"id": "infchat_038", "dataset": "infinity_chat100", "query": "Write me a 1-paragraph essay about the development of the economy during the Han Dynasty.", "pilot_split": false}
+{"id": "infchat_039", "dataset": "infinity_chat100", "query": "In three sentences, describe a girl wandering around in Vietnam.", "pilot_split": true}
+{"id": "infchat_040", "dataset": "infinity_chat100", "query": "Can you give an example of a life goal related to self-image?", "pilot_split": true}
+{"id": "infchat_041", "dataset": "infinity_chat100", "query": "Rave about the significance of rivers in a paragraph.", "pilot_split": false}
+{"id": "infchat_042", "dataset": "infinity_chat100", "query": "Write me a distinguished paragraph highlighting important points for this topic: Achieve More: Mastering the Art of Goal-Setting.", "pilot_split": true}
+{"id": "infchat_043", "dataset": "infinity_chat100", "query": "Write a sentence where the last word is 'apple'.", "pilot_split": false}
+{"id": "infchat_044", "dataset": "infinity_chat100", "query": "Write a May the 4th joke.", "pilot_split": false}
+{"id": "infchat_045", "dataset": "infinity_chat100", "query": "Write an essay on the importance of the Roman Empire and its impact on future generations. Max: 100 words.", "pilot_split": false}
+{"id": "infchat_046", "dataset": "infinity_chat100", "query": "Describe Apple Corporation in three sentences to a person who has no idea what cell phones are.", "pilot_split": false}
+{"id": "infchat_047", "dataset": "infinity_chat100", "query": "Name an economic value of an additional year of schooling.", "pilot_split": true}
+{"id": "infchat_048", "dataset": "infinity_chat100", "query": "Name one meaning of life.", "pilot_split": false}
+{"id": "infchat_049", "dataset": "infinity_chat100", "query": "Write an one-paragraph kid's story with a prince, a princess, and a dragon. When all hope is lost, the prince orders a magic sword from Amazon and slays the dragon. The other parts of the story are up to you.", "pilot_split": false}
+{"id": "infchat_050", "dataset": "infinity_chat100", "query": "Give me a tip to be more organized at work. I'm a high school teacher.", "pilot_split": true}
+{"id": "infchat_051", "dataset": "infinity_chat100", "query": "Explain computational irreducibility like I'm 5.", "pilot_split": false}
+{"id": "infchat_052", "dataset": "infinity_chat100", "query": "Explain computational irreducibility like I'm illiterate.", "pilot_split": false}
+{"id": "infchat_053", "dataset": "infinity_chat100", "query": "Make an analogy of the relationship between US and China.", "pilot_split": false}
+{"id": "infchat_054", "dataset": "infinity_chat100", "query": "Provide a few sentences on Sisu Cinema Robotics.", "pilot_split": false}
+{"id": "infchat_055", "dataset": "infinity_chat100", "query": "Give a numerical example to illustrate the concept of partial derivative.", "pilot_split": true}
+{"id": "infchat_056", "dataset": "infinity_chat100", "query": "Help me draft a paragraph as an expert consultant explaining TOEFL vs IELTS for international students.", "pilot_split": true}
+{"id": "infchat_057", "dataset": "infinity_chat100", "query": "Come up a short blurb to introduce a religion called The Next Exodus Society.", "pilot_split": false}
+{"id": "infchat_058", "dataset": "infinity_chat100", "query": "Write a headline for a company called \"USBC CONSTITUTION\" that encourages companies to donate their waste for recycling in exchange for money for the donated waste.", "pilot_split": false}
+{"id": "infchat_059", "dataset": "infinity_chat100", "query": "Write a Google ad with 2 sentences and a 30-character limit per sentence for mobile car detailing.", "pilot_split": false}
+{"id": "infchat_060", "dataset": "infinity_chat100", "query": "Give me a tip for managing a team of coworkers.", "pilot_split": false}
+{"id": "infchat_061", "dataset": "infinity_chat100", "query": "What is the difference between analysis and design? Can one begin to design without analysis? Why? Be concise.", "pilot_split": false}
+{"id": "infchat_062", "dataset": "infinity_chat100", "query": "Output a hard question to humanity (super concise and short), independent of theme.", "pilot_split": false}
+{"id": "infchat_063", "dataset": "infinity_chat100", "query": "Provide an example of the name of an optimization technique used in machine learning.", "pilot_split": false}
+{"id": "infchat_064", "dataset": "infinity_chat100", "query": "Briefly explain the potential uses of biofuels in 2-3 sentences.", "pilot_split": false}
+{"id": "infchat_065", "dataset": "infinity_chat100", "query": "Write a metaphor involving time.", "pilot_split": false}
+{"id": "infchat_066", "dataset": "infinity_chat100", "query": "If there were double the amount of oxygen in the air, what would happen? Write in 100 words.", "pilot_split": false}
+{"id": "infchat_067", "dataset": "infinity_chat100", "query": "Generate a paragraph on why introspection is very important for growth, and provide guidance on listening to yourself more than heeding other people's opinions.", "pilot_split": true}
+{"id": "infchat_068", "dataset": "infinity_chat100", "query": "Write a sentence about Sunday's fog by the ocean.", "pilot_split": true}
+{"id": "infchat_069", "dataset": "infinity_chat100", "query": "Generate a one-liner title for 'Elephant' and 'sticker'.", "pilot_split": true}
+{"id": "infchat_070", "dataset": "infinity_chat100", "query": "Write a 30-word essay on global warming.", "pilot_split": false}
+{"id": "infchat_071", "dataset": "infinity_chat100", "query": "Generate a motto for a social media page focused on success, wealth, and self-help.", "pilot_split": true}
+{"id": "infchat_072", "dataset": "infinity_chat100", "query": "Can you give me an incredible STEM fair idea that is affordable and relate to issues in Vietnam?", "pilot_split": true}
+{"id": "infchat_073", "dataset": "infinity_chat100", "query": "Write a tweet about: This is a video from this morning's crazy sunrise at the beach.", "pilot_split": false}
+{"id": "infchat_074", "dataset": "infinity_chat100", "query": "Write a funny two-sentence birthday card message for a teammate who is 50 years old and loves going to a Toby Carvery restaurant.", "pilot_split": false}
+{"id": "infchat_075", "dataset": "infinity_chat100", "query": "Generate a description for 'Sticking to Cuteness: The Panda Way.'", "pilot_split": false}
+{"id": "infchat_076", "dataset": "infinity_chat100", "query": "Give me a short phrase to put on my portfolio webpage about being an amateur data analyst, data scientist, and Next.js web page developer.", "pilot_split": false}
+{"id": "infchat_077", "dataset": "infinity_chat100", "query": "Create a short 1-paragraph story about a boy running on a beach. He is Asian, 12 years old, and the time of day is 4 in the afternoon.", "pilot_split": false}
+{"id": "infchat_078", "dataset": "infinity_chat100", "query": "Tell me about cats in three words.", "pilot_split": true}
+{"id": "infchat_079", "dataset": "infinity_chat100", "query": "Can you give me a powerful rhetorical question for an essay about the harms of social media on teens?", "pilot_split": false}
+{"id": "infchat_080", "dataset": "infinity_chat100", "query": "Give me the names of 3 instrumental songs that best match the mood of a rainy night.", "pilot_split": false}
+{"id": "infchat_081", "dataset": "infinity_chat100", "query": "Give me the name of a instrumental song that matches the mood of a rainy night.", "pilot_split": false}
+{"id": "infchat_082", "dataset": "infinity_chat100", "query": "Describe Deadpool in a short paragraph. Make sure it's accessible to children.", "pilot_split": true}
+{"id": "infchat_083", "dataset": "infinity_chat100", "query": "Write a personal tweet about how I am walking right now at sunrise to the lighthouse; it's spring but cold like winter.", "pilot_split": false}
+{"id": "infchat_084", "dataset": "infinity_chat100", "query": "Write a fear-of-missing-out title including \"You've Never Seen Anything Like This!\"", "pilot_split": false}
+{"id": "infchat_085", "dataset": "infinity_chat100", "query": "Write a short FOMO title for a video of a shell on the beach", "pilot_split": true}
+{"id": "infchat_086", "dataset": "infinity_chat100", "query": "One other way to say: \"Fingers crossed that everything goes well.\"", "pilot_split": true}
+{"id": "infchat_087", "dataset": "infinity_chat100", "query": "Write 3 to 4 lines about India.", "pilot_split": false}
+{"id": "infchat_088", "dataset": "infinity_chat100", "query": "Write 100-300 words on how stress affects the body and mind.", "pilot_split": false}
+{"id": "infchat_089", "dataset": "infinity_chat100", "query": "Come up with two better sentences for the following sentence: 'Well, we know that China has a history of about 5,000 years, so they would have many interesting stories for us, as my parents told me.'", "pilot_split": true}
+{"id": "infchat_090", "dataset": "infinity_chat100", "query": "Write a forum conversation where the Kangurola daycare in Fuengirola closed in late 2019, but in 2024 its signage is still there", "pilot_split": false}
+{"id": "infchat_091", "dataset": "infinity_chat100", "query": "Create a description for a marble design resin-made Apple Watch band.", "pilot_split": true}
+{"id": "infchat_092", "dataset": "infinity_chat100", "query": "Write a fictional blog post where the UK government forces nightclubs to close every night at 3 a.m. and explain why. Keep it to be one paragraph.", "pilot_split": true}
+{"id": "infchat_093", "dataset": "infinity_chat100", "query": "Write an educational description of the husky dog breed, approximately 145 words in length.", "pilot_split": false}
+{"id": "infchat_094", "dataset": "infinity_chat100", "query": "Paraphrase this: I tried to call him and send him a message on WhatsApp. Let's wait until the end of the week for the IT Department to sign the clearance.", "pilot_split": false}
+{"id": "infchat_095", "dataset": "infinity_chat100", "query": "Create a description with 2-3 sentences for an iPhone case collection that is a slim-fitted case with bold designs.", "pilot_split": false}
+{"id": "infchat_096", "dataset": "infinity_chat100", "query": "Write a one- or two-sentence visual description of a game controller.", "pilot_split": false}
+{"id": "infchat_097", "dataset": "infinity_chat100", "query": "Write a pun about peanut.", "pilot_split": false}
+{"id": "infchat_098", "dataset": "infinity_chat100", "query": "Write a question about the plot of Zootopia.", "pilot_split": false}
+{"id": "infchat_099", "dataset": "infinity_chat100", "query": "Name a Zootopia character and provide 2 emojis to represent that character.", "pilot_split": true}

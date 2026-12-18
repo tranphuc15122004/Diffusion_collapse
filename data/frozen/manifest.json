@@ -1,0 +1,59 @@
+{
+  "seed": 42,
+  "overlaps": {
+    "cov_pop": 0,
+    "cov_inf": 0,
+    "pop_inf": 0
+  },
+  "datasets": {
+    "coverageqa": {
+      "total": 145,
+      "in_105_core": 105,
+      "pilot_n": 30,
+      "categories": {
+        "country": 74,
+        "park": 5,
+        "physic": 31,
+        "chemical": 11,
+        "athlete": 18,
+        "instrument": 6
+      },
+      "pilot_categories": {
+        "country": 16,
+        "park": 1,
+        "chemical": 2,
+        "athlete": 4,
+        "physic": 6,
+        "instrument": 1
+      },
+      "avg_answer_groups": 21.379310344827587,
+      "path": "data/frozen/coverageqa.jsonl",
+      "sha256": "70c289e27103b941feb316714064416378f1462b8c424be842c2605744414fb3"
+    },
+    "popqa_stratified": {
+      "raw_total": 14267,
+      "deduped_total": 13066,
+      "s_pop_p20_threshold": 170.0,
+      "s_pop_p80_threshold": 8816.0,
+      "head_pool_size": 2616,
+      "tail_pool_size": 2620,
+      "selected_total": 200,
+      "pilot_n": 40,
+      "head_s_pop_median": 33500.5,
+      "tail_s_pop_median": 110.5,
+      "path": "data/frozen/popqa_stratified.jsonl",
+      "sha256": "3c507628ab74c8758795c22859fc8338715951ab39511313b49bb779169cfe71"
+    },
+    "infinity_chat100": {
+      "total": 100,
+      "pilot_n": 30,
+      "avg_chars": 83.07,
+      "path": "data/frozen/infinity_chat100.jsonl",
+      "sha256": "aa7b9f1903efa91b69d27b94cea64de043e09df23b6f9e8f9d07ab0526e044d0"
+    }
+  },
+  "totals": {
+    "full_questions": 445,
+    "pilot_questions": 100
+  }
+}

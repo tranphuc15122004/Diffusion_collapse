@@ -39,13 +39,18 @@ analyzer_py="${RCD_V2_ANALYZER_PY:-scripts/analyze_rcd_v2.py}"
 
 build_results_bundle() {
     mkdir -p "$base"
-    local list_file tmp_tgz
+    local override_state="${1:-}"
+    local list_file tmp_tgz stage_dir
     list_file=$(mktemp "$base/.bundle_list.XXXXXX")
     tmp_tgz="${bundle_file}.tmp.$$"
+    stage_dir=""
 
     : > "$list_file"
     local rel
     for rel in state.json status.log console.log; do
+        if [[ "$rel" == "state.json" && -n "$override_state" && -f "$override_state" ]]; then
+            continue
+        fi
         [[ -f "$base/$rel" ]] && printf '%s\n' "$rel" >> "$list_file"
     done
     if [[ -d "$logs_dir" ]]; then
@@ -74,13 +79,22 @@ build_results_bundle() {
         fi
     fi
 
-    if [[ ! -s "$list_file" ]]; then
+    if [[ -n "$override_state" && -f "$override_state" ]]; then
+        stage_dir=$(mktemp -d "$base/.bundle_stage.XXXXXX")
+        cp -f "$override_state" "$stage_dir/state.json"
+        if [[ -s "$list_file" ]]; then
+            tar -czf "$tmp_tgz" -C "$base" -T "$list_file" -C "$stage_dir" state.json
+        else
+            tar -czf "$tmp_tgz" -C "$stage_dir" state.json
+        fi
+        rm -rf "$stage_dir"
+    elif [[ ! -s "$list_file" ]]; then
         rm -f "$list_file"
         echo "[RCD_V2_PACKAGE] Nothing to archive yet under $base"
         return 0
+    else
+        tar -czf "$tmp_tgz" -C "$base" -T "$list_file"
     fi
-
-    tar -czf "$tmp_tgz" -C "$base" -T "$list_file"
     mv -f "$tmp_tgz" "$bundle_file"
     rm -f "$list_file"
     echo "[RCD_V2_PACKAGE] Wrote compact bundle: $bundle_file ($(du -h "$bundle_file" | awk '{print $1}'))"
@@ -179,6 +193,21 @@ if [[ "$cmd" != "worker" ]]; then
         exit 1
     }
 
+    if [[ -f "$state_file" ]]; then
+        orphan_pgid=$("$py" - "$state_file" <<'PY' 2>/dev/null || echo "0"
+import json, sys
+s = json.loads(open(sys.argv[1], encoding="utf-8").read())
+print(int(s.get("active_job_pgid") or 0))
+PY
+)
+        if (( orphan_pgid > 1 )) && kill -0 -- "-$orphan_pgid" 2>/dev/null; then
+            if ps -o args= -g "$orphan_pgid" 2>/dev/null | grep -Eq "run_rcd_v2_b200|run_benchmark|analyze_rcd_v2|check_rcd_v2_audit"; then
+                echo "[RCD_V2_ERROR] Orphaned RCD v2 job PGID $orphan_pgid is still active despite unlocked lockfile! Inspect with 'ps -g $orphan_pgid -f' before relaunching." >&2
+                exit 1
+            fi
+        fi
+    fi
+
     run_id="$(date -u +%Y%m%dT%H%M%SZ)_$$"
     export RCD_V2_LOCK_INHERITED=1
     nohup setsid bash "$script" worker "$run_id" </dev/null >>"$console_log" 2>&1 &
@@ -244,24 +273,34 @@ blocked_jobs=()
 f0_ok=0
 failed=0
 analyze_rc=0
+package_ok=true
 phase="STARTING"
 current_job="none"
+active_job_pid=0
+active_job_pgid=0
 last_rc=0
 
 write_state() {
-    local tmp_state="${state_file}.tmp.$$"
+    local target_file="${1:-$state_file}"
+    local tmp_state="${target_file}.tmp.$$"
     local comp_str="${completed_jobs[*]:-}"
     local fail_str="${failed_jobs[*]:-}"
     local blk_str="${blocked_jobs[*]:-}"
-    "$py" - "$tmp_state" "$run_id" "$$" "$phase" "$current_job" "$f0_ok" "$last_rc" "$comp_str" "$fail_str" "$blk_str" "$base" "$dev" <<'PY'
+    "$py" - "$tmp_state" "$run_id" "$$" "$phase" "$current_job" "$active_job_pid" "$active_job_pgid" "$f0_ok" "$package_ok" "$last_rc" "$comp_str" "$fail_str" "$blk_str" "$base" "$dev" <<'PY'
 import datetime, json, sys
-tmp_p, run_id, wpid, phase, cur, f0_ok, rc, c_str, f_str, b_str, base_p, dev_p = sys.argv[1:13]
+(
+    tmp_p, run_id, wpid, phase, cur, aj_pid, aj_pgid, f0_ok, pkg_ok, rc,
+    c_str, f_str, b_str, base_p, dev_p,
+) = sys.argv[1:16]
 payload = {
     "run_id": run_id,
     "worker_pid": int(wpid),
     "phase": phase,
     "current_job": cur,
+    "active_job_pid": int(aj_pid),
+    "active_job_pgid": int(aj_pgid),
     "f0_ok": bool(int(f0_ok)),
+    "package_ok": (pkg_ok == "true"),
     "dev_only": True,
     "last_rc": int(rc),
     "base_dir": base_p,
@@ -273,22 +312,48 @@ payload = {
 }
 open(tmp_p, "w", encoding="utf-8").write(json.dumps(payload, indent=2) + "\n")
 PY
-    mv -f "$tmp_state" "$state_file"
+    mv -f "$tmp_state" "$target_file"
 }
 
 log_status() {
     echo "$(date -Is) $*" | tee -a "$status_log"
 }
 
+cleanup_active_job() {
+    if (( active_job_pgid > 1 )) && kill -0 -- "-$active_job_pgid" 2>/dev/null; then
+        log_status "CLEANUP terminating active job PGID=$active_job_pgid ($current_job)" || true
+        kill -TERM -- "-$active_job_pgid" 2>/dev/null || true
+        sleep 2
+        if kill -0 -- "-$active_job_pgid" 2>/dev/null; then
+            kill -KILL -- "-$active_job_pgid" 2>/dev/null || true
+        fi
+    fi
+    active_job_pid=0
+    active_job_pgid=0
+}
+
+on_worker_signal() {
+    local sig=$1
+    cleanup_active_job
+    phase="INTERRUPTED_SIGNAL_${sig}"
+    write_state || true
+    log_status "SIGNAL $sig received; active job cleaned up" || true
+    exit 143
+}
+
 on_worker_exit() {
     local rc=$?
     last_rc=$rc
+    cleanup_active_job
     if [[ "$phase" != "DEV_COMPLETED" && "$phase" != "FAILED_OR_INCOMPLETE" && "$phase" != "ABORTED_PREFLIGHT" && "$phase" != "ABORTED_SMOKE" ]]; then
         phase="INTERRUPTED_OR_EXITED"
         write_state || true
     fi
     log_status "EXIT worker rc=$rc phase=$phase"
 }
+trap 'on_worker_signal TERM' SIGTERM
+trap 'on_worker_signal INT' SIGINT
+trap 'on_worker_signal HUP' SIGHUP
 trap on_worker_exit EXIT
 
 write_state
@@ -303,18 +368,42 @@ run_job() {
     shift 2
     current_job="$name"
     write_state
-    local attempt rc limit
-    if [[ "$kind" == "smoke" ]]; then
-        limit="${RCD_V2_SMOKE_TIMEOUT:-45m}"
-    else
-        limit="${RCD_V2_JOB_TIMEOUT:-0}"
-    fi
+    local attempt max_attempts rc limit job_pid
+    max_attempts=2
+    case "$kind" in
+        smoke)
+            limit="${RCD_V2_SMOKE_TIMEOUT:-45m}"
+            ;;
+        f0)
+            limit="${RCD_V2_F0_TIMEOUT:-3h}"
+            ;;
+        f2)
+            limit="${RCD_V2_F2_TIMEOUT:-3h}"
+            ;;
+        rollout)
+            limit="${RCD_V2_ROLLOUT_TIMEOUT:-8h}"
+            max_attempts=1
+            ;;
+        analyze)
+            limit="${RCD_V2_ANALYZE_TIMEOUT:-1h}"
+            ;;
+        *)
+            limit="${RCD_V2_JOB_TIMEOUT:-4h}"
+            ;;
+    esac
 
-    for attempt in 1 2; do
+    for (( attempt = 1; attempt <= max_attempts; attempt++ )); do
         log_status "START $name attempt=$attempt limit=$limit"
         set +e
-        timeout -k 90s "$limit" "$@" 9>&- 2>&1 | tee -a "$logs_dir/${name}.log" 9>&-
-        rc=${PIPESTATUS[0]}
+        setsid timeout -k 90s "$limit" "$@" </dev/null >>"$logs_dir/${name}.log" 2>&1 9>&- &
+        job_pid=$!
+        active_job_pid="$job_pid"
+        active_job_pgid="$job_pid"
+        write_state
+        wait "$job_pid"
+        rc=$?
+        active_job_pid=0
+        active_job_pgid=0
         set -e
         last_rc=$rc
         if (( rc == 0 )); then
@@ -324,7 +413,11 @@ run_job() {
             log_status "DONE $name"
             return 0
         fi
-        if (( attempt == 1 )); then
+        if (( rc == 2 || rc == 3 )); then
+            log_status "NON_RETRYABLE $name rc=$rc (skipping outer retry)"
+            break
+        fi
+        if (( attempt < max_attempts )); then
             log_status "RETRY $name rc=$rc sleep=${retry_sleep}s"
             sleep "$retry_sleep"
         fi
@@ -346,7 +439,7 @@ if ! run_job preflight_math_audit smoke "$py" "$audit_py"; then
     write_state
     exit 1
 fi
-if ! run_job preflight_env smoke "$py" -u "$runner_py" --stage preflight --main-python "$py"; then
+if ! run_job preflight_env smoke "$py" -u "$runner_py" --stage preflight --skip-math-audit --main-python "$py"; then
     phase="ABORTED_PREFLIGHT"
     write_state
     exit 1
@@ -364,7 +457,7 @@ fi
 # 3. Production F0 Replay + per-model x task Q_ctrl recalibration
 phase="F0_REPLAY"
 write_state
-if run_job f0 long "$py" -u "$runner_py" --stage f0 --main-python "$py" --out-root "$dev" --split pilot --seeds 101 --k-draws 2 --skip-if-valid; then
+if run_job f0 f0 "$py" -u "$runner_py" --stage f0 --main-python "$py" --out-root "$dev" --split pilot --seeds 101 --k-draws 2 --skip-if-valid; then
     f0_ok=1
 else
     f0_ok=0
@@ -375,18 +468,18 @@ write_state
 phase="F2_FORKS"
 write_state
 for fam in dream llada; do
-    run_job "f2_${fam}" long "$py" -u "$runner_py" --stage f2 --main-python "$py" --out-root "$dev" --split pilot --models "$fam" --seeds 303 --k-draws 8 --skip-if-valid || true
+    run_job "f2_${fam}" f2 "$py" -u "$runner_py" --stage f2 --main-python "$py" --out-root "$dev" --split pilot --models "$fam" --seeds 303 --k-draws 8 --skip-if-valid || true
 done
 
 # 5. Production DEV Main Rollout (88 cells = 40 + 16 + 24 + 8)
 phase="ROLLOUT_MAIN"
 write_state
-run_job dev_core long "$py" -u "$runner_py" --stage dev_core --main-python "$py" --out-root "$dev" --workers 1 --retries 1 --batch-size-qa 8 --batch-size-open 8 || true
-run_job dev_short long "$py" -u "$runner_py" --stage dev_short --main-python "$py" --out-root "$dev" --workers 1 --retries 1 --batch-size-qa 8 --batch-size-open 8 || true
-run_job dev_controls_base long "$py" -u "$runner_py" --stage dev_controls_base --main-python "$py" --out-root "$dev" --workers 1 --retries 1 --batch-size-qa 8 --batch-size-open 8 || true
+run_job dev_core rollout "$py" -u "$runner_py" --stage dev_core --main-python "$py" --out-root "$dev" --workers 1 --retries 1 --batch-size-qa 8 --batch-size-open 8 || true
+run_job dev_short rollout "$py" -u "$runner_py" --stage dev_short --main-python "$py" --out-root "$dev" --workers 1 --retries 1 --batch-size-qa 8 --batch-size-open 8 || true
+run_job dev_controls_base rollout "$py" -u "$runner_py" --stage dev_controls_base --main-python "$py" --out-root "$dev" --workers 1 --retries 1 --batch-size-qa 8 --batch-size-open 8 || true
 
 if (( f0_ok == 1 )); then
-    run_job dev_qctrl long "$py" -u "$runner_py" --stage dev_qctrl --main-python "$py" --out-root "$dev" --workers 1 --retries 1 --batch-size-qa 8 --batch-size-open 8 || true
+    run_job dev_qctrl rollout "$py" -u "$runner_py" --stage dev_qctrl --main-python "$py" --out-root "$dev" --workers 1 --retries 1 --batch-size-qa 8 --batch-size-open 8 || true
 else
     blocked_jobs+=("dev_qctrl")
     failed=1
@@ -397,15 +490,15 @@ fi
 # 6. Primary A/B/C Report BEFORE Ablations
 phase="ANALYZE_MAIN"
 write_state
-run_job analyze_main long "$py" -u "$analyzer_py" --results-root "$dev" --allow-incomplete || true
+run_job analyze_main analyze "$py" -u "$analyzer_py" --results-root "$dev" --allow-incomplete || true
 
 # 7. Priority Ablations (up to 48 cells), updating report after each group
 if [[ "${RCD_V2_SKIP_ABLATIONS:-0}" != "1" ]]; then
     phase="ROLLOUT_ABLATION"
     write_state
     for ab_stage in ablation_signal ablation_timing ablation_2x2; do
-        run_job "$ab_stage" long "$py" -u "$runner_py" --stage "$ab_stage" --main-python "$py" --out-root "$dev" --workers 1 --retries 1 --batch-size-qa 8 --batch-size-open 8 || true
-        run_job "analyze_${ab_stage}" long "$py" -u "$analyzer_py" --results-root "$dev" --allow-incomplete || true
+        run_job "$ab_stage" rollout "$py" -u "$runner_py" --stage "$ab_stage" --main-python "$py" --out-root "$dev" --workers 1 --retries 1 --batch-size-qa 8 --batch-size-open 8 || true
+        run_job "analyze_${ab_stage}" analyze "$py" -u "$analyzer_py" --results-root "$dev" --allow-incomplete || true
     done
 fi
 
@@ -413,8 +506,15 @@ fi
 phase="ANALYZE_FINAL"
 write_state
 set +e
-"$py" -u "$analyzer_py" --results-root "$dev" 9>&- 2>&1 | tee -a "$logs_dir/analyze_final.log" 9>&-
-analyze_rc=${PIPESTATUS[0]}
+setsid timeout -k 90s "${RCD_V2_ANALYZE_TIMEOUT:-1h}" "$py" -u "$analyzer_py" --results-root "$dev" </dev/null >>"$logs_dir/analyze_final.log" 2>&1 9>&- &
+job_pid=$!
+active_job_pid="$job_pid"
+active_job_pgid="$job_pid"
+write_state
+wait "$job_pid"
+analyze_rc=$?
+active_job_pid=0
+active_job_pgid=0
 set -e
 last_rc=$analyze_rc
 if (( analyze_rc == 0 )); then
@@ -424,21 +524,56 @@ else
     failed=1
 fi
 
-# 9. Package compact downloadable DEV results bundle
-phase="PACKAGE"
-write_state
-build_results_bundle 9>&- 2>&1 | tee -a "$logs_dir/package.log" || true
-
-# Strictly stop at DEV (never trigger val_unseen, F3, frozen_eta, or Phase C).
+# 9. Keep live phase=PACKAGING until bundle completes, while embedding terminal state in the archive
 if (( failed != 0 || analyze_rc != 0 )); then
+    final_phase="FAILED_OR_INCOMPLETE"
+    final_rc="$last_rc"
+else
+    final_phase="DEV_COMPLETED"
+    final_rc=0
+fi
+
+phase="PACKAGING"
+current_job="package"
+write_state
+
+staged_state=$(mktemp "$base/.staged_state.XXXXXX")
+phase="$final_phase"
+current_job="none"
+last_rc="$final_rc"
+write_state "$staged_state"
+phase="PACKAGING"
+current_job="package"
+
+set +e
+build_results_bundle "$staged_state" 9>&- >>"$logs_dir/package.log" 2>&1
+pkg_rc=$?
+set -e
+rm -f "$staged_state"
+
+if (( pkg_rc != 0 )); then
+    package_ok=false
+    failed_jobs+=("package")
+    failed=1
     phase="FAILED_OR_INCOMPLETE"
+    current_job="none"
+    last_rc=$pkg_rc
     write_state
+    exec 9>&- || true
+    log_status "DEV_ONLY_STOP status=FAILED_OR_INCOMPLETE pkg_rc=$pkg_rc analyze_rc=$analyze_rc"
+    exit 1
+fi
+
+phase="$final_phase"
+current_job="none"
+last_rc="$final_rc"
+write_state
+exec 9>&- || true
+
+if (( failed != 0 || analyze_rc != 0 )); then
     log_status "DEV_ONLY_STOP status=FAILED_OR_INCOMPLETE analyze_rc=$analyze_rc failed=$failed"
     exit 1
 fi
 
-phase="DEV_COMPLETED"
-last_rc=0
-write_state
 log_status "DEV_ONLY_STOP status=DEV_COMPLETED bundle=$bundle_file"
 exit 0

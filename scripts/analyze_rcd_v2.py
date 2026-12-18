@@ -36,6 +36,7 @@ from scripts.analyze_stage2f import (
     _greedy_cluster_count,
     _load_bge_embedder_offline_first,
 )
+from scripts.run_benchmark import compute_run_config_hash
 from scripts.run_rcd_v2_b200 import (
     ABLATION_2X2_ARMS,
     ABLATION_SIGNAL_ARMS,
@@ -119,8 +120,12 @@ def audit_rcd_v2_zero_leakage(root: Path, results_root: Path) -> dict[str, Any]:
             sp = str(obj.get("split") or "")
             if sp and sp not in allowed_splits:
                 flagged_meta_splits.append(f"{fp}:{sp}")
-            for fk in obj.get("forks") or []:
-                rid = str(fk.get("prompt_id") or "")
+            for pid_val in (
+                [fk.get("prompt_id") for fk in (obj.get("forks") or [])]
+                + [ip.get("prompt_id") for ip in (obj.get("ineligible_prompts") or [])]
+                + list(obj.get("source_prompt_ids") or [])
+            ):
+                rid = str(pid_val or "")
                 if rid in sealed_non_dev_ids:
                     non_dev_touched.add(rid)
                 if rid and positive_allowlist and rid not in positive_allowlist:
@@ -132,6 +137,22 @@ def audit_rcd_v2_zero_leakage(root: Path, results_root: Path) -> dict[str, Any]:
             sp = str(obj.get("split") or "")
             if sp and sp not in allowed_splits:
                 flagged_meta_splits.append(f"{rp}:{sp}")
+            for pid_val in (obj.get("source_prompt_ids") or []):
+                rid = str(pid_val or "")
+                if rid in sealed_non_dev_ids:
+                    non_dev_touched.add(rid)
+                if rid and positive_allowlist and rid not in positive_allowlist:
+                    unexpected_ids.add(rid)
+
+        for mp_f0 in sorted(results_root.rglob("f0_cache_manifest.json")):
+            obj = json.loads(mp_f0.read_text(encoding="utf-8"))
+            for ent in (obj.get("entries") or {}).values():
+                for pid_val in (ent.get("source_prompt_ids") or []):
+                    rid = str(pid_val or "")
+                    if rid in sealed_non_dev_ids:
+                        non_dev_touched.add(rid)
+                    if rid and positive_allowlist and rid not in positive_allowlist:
+                        unexpected_ids.add(rid)
 
     clean = (
         len(non_dev_touched) == 0
@@ -209,6 +230,7 @@ def _extract_run_diagnostics(run_dir: Path) -> dict[str, Any]:
         "expected_u": s2.get("expected_u"),
         "expected_r": s2.get("expected_r"),
         "policy_kl_vs_q0": s2.get("policy_kl_vs_q0"),
+        "rcd_mean_kl_vs_cp": s2.get("rcd_mean_kl_vs_cp"),
         "by_phase": s2.get("by_phase") or {},
         "s2_raw": s2,
     }
@@ -737,6 +759,29 @@ def _compute_2x2_interactions(
     return out
 
 
+def _sanitize_json_obj(obj: Any) -> Any:
+    """Convert non-finite floats recursively into JSON-compliant None."""
+    if isinstance(obj, float):
+        return obj if math.isfinite(obj) else None
+    if isinstance(obj, dict):
+        return {k: _sanitize_json_obj(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_sanitize_json_obj(v) for v in obj]
+    return obj
+
+
+def _fmt_num(val: Any, spec: str) -> str:
+    if val is None:
+        return "—"
+    try:
+        f = float(val)
+    except Exception:
+        return "—"
+    if not math.isfinite(f):
+        return "—"
+    return format(f, spec)
+
+
 def analyze_rcd_v2_dev(
     *,
     root: Path,
@@ -747,6 +792,7 @@ def analyze_rcd_v2_dev(
     protocol_path: Path | None = None,
     embedder_mode: str = "bge",
     skip_model_path_match: bool = False,
+    archive_mode: bool = False,
 ) -> dict[str, Any]:
     """Run complete fail-closed DEV analysis and return full structured JSON payload."""
     leakage = audit_rcd_v2_zero_leakage(root, results_root)
@@ -761,14 +807,17 @@ def analyze_rcd_v2_dev(
     covqa_meta = {str(it["id"]): it for it in cov_items}
     short_meta = {str(it["id"]): it for it in short_items}
 
-    # 1. Audit F0 and Q_ctrl matching
+    # 1. Audit F0 and Q_ctrl matching (re-verify tolerances independently across model x task entries)
     f0_ok, f0_reason = validate_f0_complete(
         results_root,
+        root=root,
         models=models,
         datasets=("coverageqa", "infinity_chat100"),
         seed=101,
+        k_draws=2,
         expected_config_hash=expected_v2_hash,
         require_non_smoke=True,
+        archive_mode=archive_mode,
     )
     f0_reports: dict[str, Any] = {}
     f0_dir = results_root / "f0_replay"
@@ -784,11 +833,36 @@ def analyze_rcd_v2_dev(
             f0_reports[rp.stem] = obj
 
     qctrl_calib = _safe_read_json(f0_dir / "q_ctrl_v2_calibration.json")
-    all_qctrl_matching_pass = bool(qctrl_calib.get("all_model_task_matching_pass", False)) if qctrl_calib else False
+    bymt_cal = (qctrl_calib.get("by_model_task") or {}) if qctrl_calib else {}
+    qctrl_pairs_ok = bool(models)
+    for fam in models:
+        for ds in ("coverageqa", "infinity_chat100"):
+            ent = bymt_cal.get(f"{fam}/{ds}")
+            if not isinstance(ent, dict) or int(ent.get("n_states", 0)) <= 0:
+                qctrl_pairs_ok = False
+                continue
+            t_kl = float(ent.get("target_kl", float("nan")))
+            a_kl = float(ent.get("achieved_kl", float("nan")))
+            t_rb = float(ent.get("target_rbar", float("nan")))
+            a_rb = float(ent.get("achieved_rbar", float("nan")))
+            if not all(math.isfinite(x) for x in (t_kl, a_kl, t_rb, a_rb)):
+                qctrl_pairs_ok = False
+                continue
+            kl_ok = abs(a_kl - t_kl) <= max(0.10 * abs(t_kl), 0.001)
+            rb_ok = abs(a_rb - t_rb) <= max(0.10 * abs(t_rb), 1e-5)
+            if not (kl_ok and rb_ok and bool(ent.get("matching_pass", False))):
+                qctrl_pairs_ok = False
+    all_qctrl_matching_pass = bool(
+        f0_ok
+        and qctrl_calib
+        and bool(qctrl_calib.get("all_model_task_matching_pass", False))
+        and qctrl_pairs_ok
+    )
 
     # 2. Audit and score F2 forks
     f2_ok, f2_reason = validate_f2_complete(
         results_root,
+        root=root,
         models=models,
         seed=303,
         k_draws=8,
@@ -842,9 +916,13 @@ def analyze_rcd_v2_dev(
             if skip_model_path_match and (od / "run_meta.json").exists():
                 rm_actual = _safe_read_json(od / "run_meta.json")
                 exp_cfg_cmp = dict(exp_cfg)
-                if "model" in rm_actual and "config_hash" in rm_actual:
+                if "model" in rm_actual:
+                    recomp_payload = dict(exp_cfg["config_payload"])
+                    recomp_payload["model"] = rm_actual["model"]
                     exp_cfg_cmp["model"] = rm_actual["model"]
-                    exp_cfg_cmp["config_hash"] = rm_actual["config_hash"]
+                    exp_cfg_cmp["config_payload"] = recomp_payload
+                    exp_cfg_cmp["config_hash"] = compute_run_config_hash(recomp_payload)
+                exp_cfg_cmp.pop("execution_manifest", None)
             else:
                 exp_cfg_cmp = exp_cfg
             # Check stage2 telemetry for uncertified steps regardless
@@ -936,7 +1014,14 @@ def analyze_rcd_v2_dev(
         for ds_tag_name, s_map in (("coverageqa", cov_scores), ("infinity_chat100", inf_scores)):
             if all((fam, "rcd_v2", sd) in s_map and (fam, "q_ctrl_v2", sd) in s_map for sd in seeds):
                 v2_kl = float(np.mean([s_map[(fam, "rcd_v2", sd)]["diag"].get("rcd_v2_mean_kl_vs_cp", 0.0) for sd in seeds]))
-                qc_kl = float(np.mean([s_map[(fam, "q_ctrl_v2", sd)]["diag"].get("policy_kl_vs_q0", 0.0) for sd in seeds]))
+                qc_kl = float(np.mean([
+                    (
+                        s_map[(fam, "q_ctrl_v2", sd)]["diag"].get("rcd_mean_kl_vs_cp")
+                        if s_map[(fam, "q_ctrl_v2", sd)]["diag"].get("rcd_mean_kl_vs_cp") is not None
+                        else 0.0
+                    )
+                    for sd in seeds
+                ]))
                 v2_r = float(np.mean([s_map[(fam, "rcd_v2", sd)]["diag"].get("rcd_v2_mean_exp_rbar", 0.0) for sd in seeds]))
                 qc_r = float(np.mean([s_map[(fam, "q_ctrl_v2", sd)]["diag"].get("expected_r", 0.0) for sd in seeds]))
                 by_ph: dict[str, Any] = {}
@@ -946,7 +1031,7 @@ def analyze_rcd_v2_dev(
                         for sd in seeds
                     ]))
                     qc_ph_kl = float(np.mean([
-                        ((s_map[(fam, "q_ctrl_v2", sd)]["diag"]["by_phase"].get(ph) or {}).get("policy_kl_vs_q0", 0.0))
+                        ((s_map[(fam, "q_ctrl_v2", sd)]["diag"]["by_phase"].get(ph) or {}).get("rcd_mean_kl_vs_cp", 0.0))
                         for sd in seeds
                     ]))
                     v2_ph_r = float(np.mean([
@@ -959,7 +1044,7 @@ def analyze_rcd_v2_dev(
                     ]))
                     by_ph[ph] = {
                         "v2_kl_vs_cp": v2_ph_kl,
-                        "qctrl_kl_vs_q0": qc_ph_kl,
+                        "qctrl_kl_vs_cp": qc_ph_kl,
                         "diff_kl": qc_ph_kl - v2_ph_kl,
                         "v2_exp_r": v2_ph_r,
                         "qctrl_exp_r": qc_ph_r,
@@ -967,7 +1052,7 @@ def analyze_rcd_v2_dev(
                     }
                 rollout_qctrl_matching[f"{fam}/{ds_tag_name}"] = {
                     "v2_mean_kl_vs_cp": v2_kl,
-                    "qctrl_mean_kl_vs_q0": qc_kl,
+                    "qctrl_mean_kl_vs_cp": qc_kl,
                     "diff_kl": qc_kl - v2_kl,
                     "v2_mean_exp_r": v2_r,
                     "qctrl_mean_exp_r": qc_r,
@@ -975,8 +1060,8 @@ def analyze_rcd_v2_dev(
                     "by_phase": by_ph,
                 }
 
-    # 7. Completeness check
-    complete_main = (
+    # 7. Preliminary completeness (augmented below once A & B endpoints are verified finite/defined)
+    base_complete = (
         leakage["clean_zero_leakage"]
         and not any_uncertified
         and f0_ok
@@ -1107,8 +1192,59 @@ def analyze_rcd_v2_dev(
     b1_ni_all_pass = all(
         bool(t.get("ni_acc_pass", False))
         for t in family_b_tests
-        if t["kind"] in ("B1_rollout_equal_hit", "B1_fork_equal_hit")
+        if t["kind"] == "B1_rollout_equal_hit"
     )
+    b1_fork_ni_diag = all(
+        bool(t.get("ni_acc_pass", False))
+        for t in family_b_tests
+        if t["kind"] == "B1_fork_equal_hit"
+    )
+
+    # P0.4: Verify all required Decision A and Family B endpoints are finite and supported
+    missing_or_undefined_endpoints: list[str] = []
+    for fam in models:
+        da_m = dec_a_by_model.get(fam) or {}
+        if not da_m.get("complete"):
+            missing_or_undefined_endpoints.append(f"A:{fam}:incomplete")
+        else:
+            a_vals = [
+                da_m.get("inf_delta_svp_vs_det"),
+                da_m.get("inf_delta_svp_vs_m3"),
+                da_m.get("inf_p_svp_vs_m3_raw"),
+                da_m.get("inf_p_svp_vs_m3_holm"),
+                da_m.get("cov_delta_recall_vs_det"),
+                (da_m.get("cov_delta_acc_ci95_vs_det") or [float("nan")])[0],
+            ]
+            if not all(v is not None and math.isfinite(float(v)) for v in a_vals):
+                missing_or_undefined_endpoints.append(f"A:{fam}:nonfinite")
+        f2sc = f2_scored_by_model.get(fam)
+        if f2sc and f2sc.get("incomplete_draw_prompts"):
+            missing_or_undefined_endpoints.append(f"F2:{fam}:incomplete_draws")
+
+    for t in family_b_tests:
+        if not t.get("present"):
+            missing_or_undefined_endpoints.append(f"{t['id']}:missing")
+            continue
+        ci = t.get("ci95") or [float("nan"), float("nan")]
+        if not all(
+            v is not None and math.isfinite(float(v))
+            for v in (t.get("effect"), ci[0], ci[1], t.get("p_raw"), t.get("p_holm"))
+        ):
+            missing_or_undefined_endpoints.append(f"{t['id']}:nonfinite")
+        elif t["kind"] == "B1_rollout_equal_hit":
+            daci = t.get("delta_acc_ci95") or [float("nan"), float("nan")]
+            if not all(v is not None and math.isfinite(float(v)) for v in daci) or int(t.get("n_prompt_seeds_m_ge_2", 0)) <= 0:
+                missing_or_undefined_endpoints.append(f"{t['id']}:empty_support")
+        elif t["kind"] == "B2_rollout_cond_dissim_common":
+            if int(t.get("n_prompt_seeds_common", 0)) <= 0:
+                missing_or_undefined_endpoints.append(f"{t['id']}:zero_common_support")
+        elif t["kind"] == "B1_fork_equal_hit":
+            if int(t.get("n_eligible_prompts", 0)) <= 0:
+                missing_or_undefined_endpoints.append(f"{t['id']}:zero_eligible_prompts")
+
+    required_endpoints_complete = len(missing_or_undefined_endpoints) == 0
+    complete_main = bool(base_complete and required_endpoints_complete)
+
     b_strong_all_pass = (
         complete_main
         and all_qctrl_matching_pass
@@ -1118,13 +1254,14 @@ def analyze_rcd_v2_dev(
     decision_b = {
         "family_b_n_tests": len(family_b_tests),
         "q_ctrl_f0_all_model_task_matching_pass": all_qctrl_matching_pass,
-        "strong_mechanism_claim_allowed": bool(all_qctrl_matching_pass and complete_main),
+        "role_specificity_matching_eligible": bool(all_qctrl_matching_pass and complete_main),
         "identification_limitation_note": (
             None
             if all_qctrl_matching_pass
             else "One or more model x task Q_ctrl matching tolerances failed or missing; do NOT attribute B effects purely to role specificity."
         ),
         "b1_ni_accuracy_all_pass": b1_ni_all_pass,
+        "b1_fork_ni_diagnostic_all_pass": b1_fork_ni_diag,
         "all_10_family_b_holm_pass": all(t["holm_pos_pass"] for t in family_b_tests),
         "strong_b_claim_pass": b_strong_all_pass,
         "tests": family_b_tests,
@@ -1214,13 +1351,52 @@ def analyze_rcd_v2_dev(
             ab_rows[arm] = row
         ablation_summary[fam] = ab_rows
 
-    process_status = "COMPLETED" if complete_main else "INCOMPLETE"
-    exit_code = 0 if (leakage["clean_zero_leakage"] and not any_uncertified and complete_main) else (2 if not leakage["clean_zero_leakage"] else 3)
+    diagnostic_reasons: list[str] = []
+    if tuple(models) != ("dream", "llada"):
+        diagnostic_reasons.append(f"non_prod_models:{list(models)}")
+    if tuple(seeds) != (101, 202):
+        diagnostic_reasons.append(f"non_prod_seeds:{list(seeds)}")
+    if embedder_mode != "bge":
+        diagnostic_reasons.append(f"embedder_mode:{embedder_mode}")
+    if skip_model_path_match:
+        diagnostic_reasons.append("skip_model_path_match")
+    if len(main_tasks) != 88:
+        diagnostic_reasons.append(f"main_expected={len(main_tasks)}!=88")
+    if len(family_b_tests) != 10:
+        diagnostic_reasons.append(f"family_b_n_tests={len(family_b_tests)}!=10")
+    if len(family_c_tests) != 18:
+        diagnostic_reasons.append(f"family_c_n_tests={len(family_c_tests)}!=18")
+    is_production_scope = len(diagnostic_reasons) == 0
+
+    if not is_production_scope:
+        decision_a["all_models_a_pass"] = False
+        decision_b["role_specificity_matching_eligible"] = False
+        decision_b["strong_b_claim_pass"] = False
+        decision_c["c_point_all_pass"] = False
+        decision_c["c_18test_holm_all_pass"] = False
+        process_status = "DIAGNOSTIC_ONLY"
+    elif complete_main:
+        process_status = "COMPLETED"
+    else:
+        process_status = "INCOMPLETE"
+
+    if not leakage["clean_zero_leakage"]:
+        exit_code = 2
+    elif any_uncertified or not complete_main:
+        exit_code = 3
+    elif not is_production_scope:
+        exit_code = 4
+    else:
+        exit_code = 0
 
     return {
         "rcd_v2_version": "0.1",
         "rcd_v2_config_hash": expected_v2_hash,
         "process_status": process_status,
+        "production_verdict_allowed": bool(is_production_scope and complete_main),
+        "is_production_scope": bool(is_production_scope),
+        "diagnostic_reasons": diagnostic_reasons,
+        "archive_mode": bool(archive_mode),
         "exit_code_strict": exit_code,
         "zero_test_leakage": leakage,
         "completeness": {
@@ -1236,6 +1412,8 @@ def analyze_rcd_v2_dev(
             "f0_reason": f0_reason,
             "f2_complete": f2_ok,
             "f2_reason": f2_reason,
+            "required_endpoints_complete": required_endpoints_complete,
+            "missing_or_undefined_endpoints": missing_or_undefined_endpoints,
             "any_uncertified_steps": any_uncertified,
             "uncertified_sources": uncertified_sources,
         },
@@ -1282,18 +1460,23 @@ def render_markdown_report(payload: dict[str, Any]) -> str:
     lines = [
         "# RCD v2 (DEV 0.1) Fail-Closed Evaluation Report",
         "",
-        f"- **Process Status:** `{payload['process_status']}` (`main={comp['main_valid']}/{comp['main_expected']}`, `ablation={comp['ablation_valid']}/{comp['ablation_expected']}`, `f0={comp['f0_complete']}`, `f2={comp['f2_complete']}`, `any_uncertified={comp['any_uncertified_steps']}`)",
+        f"- **Process Status:** `{payload['process_status']}` (`production_verdict_allowed={payload.get('production_verdict_allowed', False)}`, `main={comp['main_valid']}/{comp['main_expected']}`, `ablation={comp['ablation_valid']}/{comp['ablation_expected']}`, `f0={comp['f0_complete']}`, `f2={comp['f2_complete']}`, `endpoints={comp.get('required_endpoints_complete', False)}`, `any_uncertified={comp['any_uncertified_steps']}`)",
         f"- **Zero-Leakage DEV Audit:** `clean_zero_leakage={leak['clean_zero_leakage']}` (`non_dev_touched={leak['non_dev_ids_touched']}`, `sealed_short_file_opened={leak['sealed_short_file_opened']}`, `unexpected={leak['unexpected_count']}`, `flagged_splits={len(leak['flagged_meta_splits'])}`)",
         f"- **RCD v2 Config Hash:** `{payload['rcd_v2_config_hash']}`",
         "",
     ]
+    if payload.get("diagnostic_reasons"):
+        lines.append(f"- **DIAGNOSTIC_ONLY Scope Restrictions:** `{payload['diagnostic_reasons']}`")
+        lines.append("")
 
-    if comp["main_missing"] or comp["main_invalid"] or comp["uncertified_sources"]:
+    if comp["main_missing"] or comp["main_invalid"] or comp["uncertified_sources"] or comp.get("missing_or_undefined_endpoints"):
         lines.extend(["## 0. Incomplete / Invalid / Uncertified Audit", ""])
         if comp["main_missing"]:
             lines.append(f"- **Missing Main Cells ({len(comp['main_missing'])}):** `{comp['main_missing'][:15]}`")
         if comp["main_invalid"]:
             lines.append(f"- **Invalid Main Cells ({len(comp['main_invalid'])}):** `{comp['main_invalid'][:15]}`")
+        if comp.get("missing_or_undefined_endpoints"):
+            lines.append(f"- **Missing / Undefined Endpoints:** `{comp['missing_or_undefined_endpoints'][:20]}`")
         if comp["uncertified_sources"]:
             lines.append(f"- **Uncertified Step Sources:** `{comp['uncertified_sources']}`")
         lines.append("")
@@ -1326,9 +1509,9 @@ def render_markdown_report(payload: dict[str, Any]) -> str:
             cr = sc["change_rates"]
             lines.append(
                 f"| `{fam}` | {sc['n_eligible_prompts']}/{sc['n_prompts_total']} | {sc['n_prompts_m_ge_2']} | "
-                f"{eh['delta_a_minus_b']:+.4f} `[{eh['ci95'][0]:+.4f}, {eh['ci95'][1]:+.4f}]` (`{eh['p_value']:.4f}`) | "
-                f"{ac['delta_a_minus_b']:+.4f} `[{ac['ci95'][0]:+.4f}, {ac['ci95'][1]:+.4f}]` (`{ac['ni_pass_ci']}`) | "
-                f"{cr['subset_change_rate']:.3f} | {cr['text_change_rate']:.3f} | {cr['group_change_rate_given_both_valid']:.3f} | "
+                f"{_fmt_num(eh['delta_a_minus_b'], '+.4f')} `[{_fmt_num(eh['ci95'][0], '+.4f')}, {_fmt_num(eh['ci95'][1], '+.4f')}]` (`{_fmt_num(eh['p_value'], '.4f')}`) | "
+                f"{_fmt_num(ac['delta_a_minus_b'], '+.4f')} `[{_fmt_num(ac['ci95'][0], '+.4f')}, {_fmt_num(ac['ci95'][1], '+.4f')}]` (`{ac['ni_pass_ci']}`) | "
+                f"{_fmt_num(cr['subset_change_rate'], '.3f')} | {_fmt_num(cr['text_change_rate'], '.3f')} | {_fmt_num(cr['group_change_rate_given_both_valid'], '.3f')} | "
                 f"`{sc['negative_control']['all_exact_match']}` |"
             )
         lines.append("")
@@ -1386,10 +1569,10 @@ def render_markdown_report(payload: dict[str, Any]) -> str:
     # Decision B
     db = payload["decisions"]["B"]
     lines.extend([
-        f"## 4. Decision B · Mechanism Proof (Family B 10 Holm Tests, `strong_b_claim_pass={db['strong_b_claim_pass']}`)",
+        f"## 4. Decision B · Mechanism Proof (Family B {db['family_b_n_tests']} Holm Tests, `strong_b_claim_pass={db['strong_b_claim_pass']}`)",
         "",
-        f"- `q_ctrl_f0_all_model_task_matching_pass={db['q_ctrl_f0_all_model_task_matching_pass']}`",
-        f"- `b1_ni_accuracy_all_pass={db['b1_ni_accuracy_all_pass']}`, `all_10_family_b_holm_pass={db['all_10_family_b_holm_pass']}`",
+        f"- `q_ctrl_f0_all_model_task_matching_pass={db['q_ctrl_f0_all_model_task_matching_pass']}` (`role_specificity_matching_eligible={db.get('role_specificity_matching_eligible', False)}`)",
+        f"- `b1_ni_accuracy_all_pass={db['b1_ni_accuracy_all_pass']}`, `b1_fork_ni_diagnostic_all_pass={db.get('b1_fork_ni_diagnostic_all_pass', False)}`, `all_10_family_b_holm_pass={db['all_10_family_b_holm_pass']}`",
     ])
     if db.get("identification_limitation_note"):
         lines.append(f"- **LIMITATION:** {db['identification_limitation_note']}")
@@ -1401,13 +1584,13 @@ def render_markdown_report(payload: dict[str, Any]) -> str:
             f"m>=2={t['n_prompt_seeds_m_ge_2']}, NI_acc={t['ni_acc_pass']}"
             if t["kind"].startswith("B1_rollout")
             else (
-                f"common={t['n_prompt_seeds_common']}, excl={t['n_prompt_seeds_excluded']}, dSVP={t['delta_svp']:+.4f} (y={t['svp_decomp_yield']:+.4f}, d={t['svp_decomp_dissim']:+.4f}, out={t['svp_decomp_outside']:+.4f})"
+                f"common={t['n_prompt_seeds_common']}, excl={t['n_prompt_seeds_excluded']}, dSVP={_fmt_num(t['delta_svp'], '+.4f')} (y={_fmt_num(t['svp_decomp_yield'], '+.4f')}, d={_fmt_num(t['svp_decomp_dissim'], '+.4f')}, out={_fmt_num(t['svp_decomp_outside'], '+.4f')})"
                 if t["kind"] == "B2_rollout_cond_dissim_common"
-                else f"elig={t['n_eligible_prompts']}, m>=2={t['n_prompts_m_ge_2']}, NI_acc={t['ni_acc_pass']}"
+                else f"elig={t['n_eligible_prompts']}, m>=2={t['n_prompts_m_ge_2']}, NI_acc_diag={t['ni_acc_pass']}"
             )
         )
         lines.append(
-            f"| `{t['id']}` | {t['effect']:+.4f} | `[{t['ci95'][0]:+.4f}, {t['ci95'][1]:+.4f}]` | {t['p_raw']:.4f} | {t['p_holm']:.4f} | `{t['holm_pos_pass']}` | {note} |"
+            f"| `{t['id']}` | {_fmt_num(t['effect'], '+.4f')} | `[{_fmt_num(t['ci95'][0], '+.4f')}, {_fmt_num(t['ci95'][1], '+.4f')}]` | {_fmt_num(t['p_raw'], '.4f')} | {_fmt_num(t['p_holm'], '.4f')} | `{t['holm_pos_pass']}` | {note} |"
         )
     lines.append("")
     # Gold-support strata breakdown for B1 rollout controls
@@ -1433,14 +1616,14 @@ def render_markdown_report(payload: dict[str, Any]) -> str:
     # Decision C
     dc = payload["decisions"]["C"]
     lines.extend([
-        f"## 5. Decision C · Competitive Ranking (`c_point_all_pass={dc['c_point_all_pass']}`, `18_holm={dc['c_18test_holm_all_pass']}`)",
+        f"## 5. Decision C · Competitive Ranking (`n={len(dc['family_c_18_tests'])}`, `c_point_all_pass={dc['c_point_all_pass']}`, `holm={dc['c_18test_holm_all_pass']}`)",
         "",
-        "| Contrast | Delta | `95% CI` | `p_raw` | `p_holm_18` |",
+        f"| Contrast | Delta | `95% CI` | `p_raw` | `p_holm_{len(dc['family_c_18_tests'])}` |",
         "| :--- | ---: | :--- | ---: | ---: |",
     ])
     for t in dc["family_c_18_tests"]:
         lines.append(
-            f"| `{t['id']}` | {t['delta']:+.5f} | `[{t['ci95'][0]:+.5f}, {t['ci95'][1]:+.5f}]` | {t['p_raw']:.4f} | {t['p_holm_18']:.4f} |"
+            f"| `{t['id']}` | {_fmt_num(t['delta'], '+.5f')} | `[{_fmt_num(t['ci95'][0], '+.5f')}, {_fmt_num(t['ci95'][1], '+.5f')}]` | {_fmt_num(t['p_raw'], '.4f')} | {_fmt_num(t['p_holm_18'], '.4f')} |"
         )
     lines.append("")
 
@@ -1484,6 +1667,7 @@ def main() -> None:
     parser.add_argument("--protocol", type=Path, default=None)
     parser.add_argument("--embedder-mode", choices=("bge", "hash_mock"), default="bge")
     parser.add_argument("--skip-model-path-match", action="store_true")
+    parser.add_argument("--archive-mode", action="store_true", help="Verify F0 via f0_cache_manifest.json when .pt caches are excluded from compact bundle")
     parser.add_argument("--allow-incomplete", action="store_true", help="Exit 0 on intermediate snapshot if clean_zero_leakage and 0 uncertified steps")
     args = parser.parse_args()
 
@@ -1499,12 +1683,14 @@ def main() -> None:
         protocol_path=args.protocol,
         embedder_mode=args.embedder_mode,
         skip_model_path_match=args.skip_model_path_match,
+        archive_mode=args.archive_mode,
     )
 
     args.results_root.mkdir(parents=True, exist_ok=True)
     out_json = args.results_root / "rcd_v2_dev_summary.json"
     out_md = args.results_root / "RCD_V2_DEV_REPORT.md"
-    out_json.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    clean_payload = _sanitize_json_obj(payload)
+    out_json.write_text(json.dumps(clean_payload, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     out_md.write_text(render_markdown_report(payload), encoding="utf-8")
 
     print(

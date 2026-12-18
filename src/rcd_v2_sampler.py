@@ -8,6 +8,7 @@ exposure primitives without modifying RCD v1 behavior.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+from decimal import Decimal, localcontext
 import hashlib
 import json
 import math
@@ -37,6 +38,7 @@ VALID_SCORE_MODES: tuple[str, ...] = ("g", "g2", "three_draw", "a")
 VALID_WINDOW_MODES: tuple[str, ...] = ("early_quarter", "step0", "all")
 
 _NEG_INF: float = -1e300
+GAMMA_ROUND_GUARD: float = 1e-13
 
 
 @dataclass(frozen=True)
@@ -445,6 +447,91 @@ def _eval_dual_tensors(
     return Psi, grad, H, log_z, z, kl_z
 
 
+def _eval_free_v_decimal(
+    log_pi_row: torch.Tensor,
+    g_row: torch.Tensor,
+    beta: float,
+    gamma: float,
+    *,
+    q_row: torch.Tensor | None = None,
+) -> tuple[Decimal, Decimal, int]:
+    """Resolve unconstrained V_free (or primal F(q)-mu_g) vs gamma in 80-digit Decimal."""
+    lp_vals = log_pi_row.detach().cpu().tolist()
+    g_vals = g_row.detach().cpu().tolist()
+    q_vals = q_row.detach().cpu().tolist() if q_row is not None else None
+    tie_eps = Decimal("1e-50")
+    with localcontext() as ctx:
+        ctx.prec = 80
+        lp_d = [Decimal(float(x)) for x in lp_vals]
+        mx_lp = max(lp_d)
+        w_pi = [(x - mx_lp).exp() for x in lp_d]
+        z_pi = sum(w_pi)
+        log_z_pi = mx_lp + z_pi.ln()
+        log_pi_norm = [x - log_z_pi for x in lp_d]
+        pi_d = [w / z_pi for w in w_pi]
+
+        g_d = [Decimal(float(x)) for x in g_vals]
+        mu_g_d = sum(p * gv for p, gv in zip(pi_d, g_d))
+        beta_d = Decimal(str(float(beta)))
+        gamma_d = Decimal(str(float(gamma)))
+
+        if q_vals is None:
+            shifts = [beta_d * (gv - mu_g_d) for gv in g_d]
+            mx_s = max(shifts)
+            w_z = [p * (s - mx_s).exp() for p, s in zip(pi_d, shifts)]
+            val_d = (mx_s + sum(w_z).ln()) / beta_d
+        else:
+            q_raw = [max(Decimal(0), Decimal(float(x))) for x in q_vals]
+            q_sum = sum(q_raw)
+            if q_sum <= Decimal(0):
+                val_d = Decimal(0)
+            else:
+                q_d = [qv / q_sum for qv in q_raw]
+                kl_d = Decimal(0)
+                for qv, lpv in zip(q_d, log_pi_norm):
+                    if qv > Decimal(0):
+                        kl_d += qv * (qv.ln() - lpv)
+                val_d = sum(qv * (gv - mu_g_d) for qv, gv in zip(q_d, g_d)) - (kl_d / beta_d)
+
+        diff = val_d - gamma_d
+        if abs(diff) <= tie_eps:
+            side = 0
+        elif diff < Decimal(0):
+            side = -1
+        else:
+            side = 1
+        return val_d, gamma_d, side
+
+
+def _verify_primal_candidate(
+    *,
+    q_cand: torch.Tensor,  # [..., n]
+    log_pi: torch.Tensor,  # [..., n]
+    g: torch.Tensor,       # [..., n]
+    h: torch.Tensor,       # [..., n, m]
+    alpha: float,
+    kappa: float,
+) -> dict[str, torch.Tensor]:
+    """Recompute F(q), KL(q||pi), and full primal constraint violation directly from q_cand."""
+    q_c = q_cand.to(dtype=torch.float64).clamp_min(0.0)
+    q_sum = q_c.sum(dim=-1)
+    q_norm = q_c / q_sum.unsqueeze(-1).clamp_min(1e-300)
+    log_q = torch.where(q_norm > 0.0, torch.log(q_norm.clamp_min(1e-323)), torch.zeros_like(q_norm))
+    kl_q = torch.where(q_norm > 0.0, q_norm * (log_q - log_pi), torch.zeros_like(q_norm)).sum(dim=-1).clamp_min(0.0)
+    eh_q = torch.einsum("...n,...nm->...m", q_norm, h)
+    lin_viol = eh_q.max(dim=-1).values.clamp_min(0.0)
+    kl_viol = (kl_q - float(kappa)).clamp_min(0.0)
+    sum_viol = (q_sum - 1.0).abs()
+    primal_viol = torch.maximum(torch.maximum(lin_viol, kl_viol), sum_viol)
+    f_q = (q_norm * g).sum(dim=-1) - float(alpha) * kl_q
+    return {
+        "q_norm": q_norm,
+        "kl": kl_q,
+        "F": f_q,
+        "primal_viol": primal_viol,
+    }
+
+
 def _recover_feasible_primal(
     *,
     log_pi: torch.Tensor,   # [..., n]
@@ -579,25 +666,56 @@ def solve_rcd_v2_dual_pgd_reference(
     psi0, _, _, _, _, _ = _eval_dual_tensors(x_dual=x0, log_pi=lp, g=g64, h=h, alpha=alpha, kappa=config.kappa)
     b = (psi0 - mu_g).clamp_min(0.0)
     v_free = float(b.item())
-    if v_free < config.gamma:
-        return {
-            "q": pi,
-            "activated": False,
-            "certified": True,
-            "uncertified": False,
-            "skip_reason": "v_free_below_gamma",
-            "V_free": v_free,
-            "V_lower": 0.0,
-            "V_upper": v_free,
-            "dual_gap": 0.0,
-            "delta_g": 0.0,
-            "kl_vs_p": 0.0,
-            "tv_vs_p": 0.0,
-            "omega": 1.0,
-            "primal_viol": 0.0,
-            "iters": 0,
-            "duals": x0,
-        }
+    if v_free <= config.gamma + GAMMA_ROUND_GUARD:
+        _, _, side = _eval_free_v_decimal(lp, g64, config.beta, config.gamma)
+        if side < 0:
+            return {
+                "q": pi,
+                "best_feasible_q": pi,
+                "best_feasible_kl": 0.0,
+                "best_feasible_omega": 1.0,
+                "best_feasible_viol": 0.0,
+                "best_L": float(mu_g.item()),
+                "activated": False,
+                "certified": True,
+                "uncertified": False,
+                "skip_reason": "v_free_below_gamma",
+                "V_free": v_free,
+                "V_lower": 0.0,
+                "V_upper": v_free,
+                "dual_gap": 0.0,
+                "delta_g": 0.0,
+                "kl_vs_p": 0.0,
+                "tv_vs_p": 0.0,
+                "omega": 1.0,
+                "primal_viol": 0.0,
+                "iters": 0,
+                "duals": x0,
+            }
+        if side == 0:
+            return {
+                "q": pi,
+                "best_feasible_q": pi,
+                "best_feasible_kl": 0.0,
+                "best_feasible_omega": 1.0,
+                "best_feasible_viol": 0.0,
+                "best_L": float(mu_g.item()),
+                "activated": False,
+                "certified": False,
+                "uncertified": True,
+                "skip_reason": "uncertified_threshold",
+                "V_free": v_free,
+                "V_lower": 0.0,
+                "V_upper": v_free,
+                "dual_gap": 0.0,
+                "delta_g": 0.0,
+                "kl_vs_p": 0.0,
+                "tv_vs_p": 0.0,
+                "omega": 1.0,
+                "primal_viol": 0.0,
+                "iters": 0,
+                "duals": x0,
+            }
 
     bounds_den = torch.cat([slacks, torch.tensor([config.kappa], dtype=torch.float64, device=lp.device)])
     ub = b / bounds_den.clamp_min(1e-30)
@@ -652,16 +770,24 @@ def solve_rcd_v2_dual_pgd_reference(
         v_lower = best_L - mu_g_val
         gap = max(0.0, best_U - best_L)
 
-        if v_upper < config.gamma:
+        if v_upper < config.gamma - GAMMA_ROUND_GUARD:
             certified = True
             activated = False
             skip_reason = "v_upper_below_gamma"
             break
-        if v_lower >= config.gamma and gap <= config.dual_gap_tol:
-            certified = True
-            activated = True
-            skip_reason = "activated"
-            break
+        if v_lower >= config.gamma + GAMMA_ROUND_GUARD and gap <= config.dual_gap_tol:
+            chk = _verify_primal_candidate(q_cand=best_q, log_pi=lp, g=g64, h=h, alpha=alpha, kappa=config.kappa)
+            v_chk = float(chk["F"].item()) - mu_g_val
+            gap_chk = max(0.0, best_U - float(chk["F"].item()))
+            if float(chk["primal_viol"].item()) <= 1e-11 and v_chk >= config.gamma + GAMMA_ROUND_GUARD and gap_chk <= config.dual_gap_tol:
+                certified = True
+                activated = True
+                skip_reason = "activated"
+                best_q = chk["q_norm"]
+                best_kl = float(chk["kl"].item())
+                best_viol = float(chk["primal_viol"].item())
+                best_L = float(chk["F"].item())
+                break
 
         # Exact 05 §6.2 projected gradient backtracking: t = 1, 1/2, 1/4, ...
         t = 1.0
@@ -718,15 +844,43 @@ def solve_rcd_v2_dual_pgd_reference(
         v_upper = best_U - mu_g_val
         v_lower = best_L - mu_g_val
         gap = max(0.0, best_U - best_L)
-        if v_upper < config.gamma:
+        if v_upper < config.gamma - GAMMA_ROUND_GUARD:
             certified = True
             activated = False
             skip_reason = "v_upper_below_gamma"
-        elif v_lower >= config.gamma and gap <= config.dual_gap_tol:
-            certified = True
-            activated = True
-            skip_reason = "activated"
-        elif v_lower < config.gamma <= v_upper:
+        elif v_lower >= config.gamma + GAMMA_ROUND_GUARD and gap <= config.dual_gap_tol:
+            chk = _verify_primal_candidate(q_cand=best_q, log_pi=lp, g=g64, h=h, alpha=alpha, kappa=config.kappa)
+            v_chk = float(chk["F"].item()) - mu_g_val
+            gap_chk = max(0.0, best_U - float(chk["F"].item()))
+            if float(chk["primal_viol"].item()) <= 1e-11 and v_chk >= config.gamma + GAMMA_ROUND_GUARD and gap_chk <= config.dual_gap_tol:
+                certified = True
+                activated = True
+                skip_reason = "activated"
+                best_q = chk["q_norm"]
+                best_kl = float(chk["kl"].item())
+                best_viol = float(chk["primal_viol"].item())
+                best_L = float(chk["F"].item())
+            else:
+                certified = False
+                activated = False
+                skip_reason = "uncertified_primal_mismatch"
+        elif abs(v_upper - config.gamma) <= GAMMA_ROUND_GUARD and (best_dual.abs().max().item() <= 1e-15):
+            _, _, side = _eval_free_v_decimal(lp, g64, config.beta, config.gamma)
+            if side < 0:
+                certified = True
+                activated = False
+                skip_reason = "v_free_below_gamma"
+            elif side > 0 and best_viol <= 1e-11 and gap <= config.dual_gap_tol:
+                _, _, q_side = _eval_free_v_decimal(lp, g64, config.beta, config.gamma, q_row=best_q)
+                if q_side > 0:
+                    certified = True
+                    activated = True
+                    skip_reason = "activated"
+                else:
+                    skip_reason = "uncertified_threshold"
+            else:
+                skip_reason = "uncertified_threshold"
+        elif v_lower < config.gamma + GAMMA_ROUND_GUARD and v_upper >= config.gamma - GAMMA_ROUND_GUARD:
             skip_reason = "uncertified_threshold"
         else:
             skip_reason = "uncertified_gap"
@@ -737,6 +891,11 @@ def solve_rcd_v2_dual_pgd_reference(
     tv_final = float(0.5 * (q_final - pi).abs().sum().item())
     return {
         "q": q_final,
+        "best_feasible_q": best_q,
+        "best_feasible_kl": best_kl,
+        "best_feasible_omega": best_omega,
+        "best_feasible_viol": best_viol,
+        "best_L": best_L,
         "activated": activated,
         "certified": certified,
         "uncertified": not certified,
@@ -879,13 +1038,26 @@ def solve_rcd_v2_dual_batch(
 
     # Fast exact screens (05 §5 & 06 §2.3)
     const_or_zero = active_req & ((w_g <= 0.0) | (mu_a <= 0.0))
-    wg_screen = active_req & (~const_or_zero) & (0.25 * float(cfg.beta) * (w_g * w_g) < float(cfg.gamma) - 1e-12)
+    wg_screen = active_req & (~const_or_zero) & (0.25 * float(cfg.beta) * (w_g * w_g) < float(cfg.gamma) - max(1e-12, GAMMA_ROUND_GUARD))
+    eval_vfree = active_req & (~const_or_zero)
     need_eval0 = active_req & (~const_or_zero) & (~wg_screen)
 
     for r in torch.where(const_or_zero)[0].tolist():
         skip_reasons[r] = "zero_or_const_g"
     for r in torch.where(wg_screen)[0].tolist():
         skip_reasons[r] = "wg_bound_below_gamma"
+
+    # P1.1: Compute vectorized V_free (and valid V_upper = V_free) for ALL non-constant active rows including wg_screen.
+    if bool(torch.any(eval_vfree)):
+        idx_vf = torch.where(eval_vfree)[0]
+        lp_vf = log_pi.index_select(0, idx_vf)
+        g_vf = g.index_select(0, idx_vf)
+        mu_g_vf = mu_g.index_select(0, idx_vf)
+        vf_raw = (
+            torch.logsumexp(lp_vf + float(cfg.beta) * (g_vf - mu_g_vf.unsqueeze(-1)), dim=-1) / float(cfg.beta)
+        ).clamp_min(0.0)
+        v_free_out[idx_vf] = vf_raw
+        v_upper_out[idx_vf] = vf_raw
 
     if bool(torch.any(need_eval0)):
         idx0 = torch.where(need_eval0)[0]
@@ -905,7 +1077,6 @@ def solve_rcd_v2_dual_batch(
         v_free_out[idx0] = b0
         v_upper_out[idx0] = b0
 
-        free_skip = b0 < float(cfg.gamma)
         rec0 = _recover_feasible_primal(
             log_pi=lp0,
             pi=pi0,
@@ -918,23 +1089,64 @@ def solve_rcd_v2_dual_batch(
             alpha=alpha,
             kappa=cfg.kappa,
         )
-        free_act = (~free_skip) & ((rec0["z_lin_viol"] <= 1e-12) & (rec0["z_kl_viol"] <= 1e-12)) & ((rec0["L_F"] - mu_g0) >= float(cfg.gamma))
+
+        # P0.5: Exact Decimal resolution whenever b0 or free-primal gap sits within GAMMA_ROUND_GUARD of gamma.
+        free_skip = b0 < float(cfg.gamma) - GAMMA_ROUND_GUARD
+        free_uncert_thresh = torch.zeros_like(free_skip)
+        v_free_strict_gt_gamma = b0 > float(cfg.gamma) + GAMMA_ROUND_GUARD
+        near_free = (~free_skip) & (b0 <= float(cfg.gamma) + GAMMA_ROUND_GUARD)
+        if bool(torch.any(near_free)):
+            for loc_i in torch.where(near_free)[0].tolist():
+                _, _, side = _eval_free_v_decimal(lp0[loc_i], g0[loc_i], cfg.beta, cfg.gamma)
+                if side < 0:
+                    free_skip[loc_i] = True
+                elif side == 0:
+                    free_uncert_thresh[loc_i] = True
+                else:
+                    v_free_strict_gt_gamma[loc_i] = True
+
+        z0_feasible = (rec0["z_lin_viol"] <= 1e-12) & (rec0["z_kl_viol"] <= 1e-12)
+        lf_free_v = rec0["L_F"] - mu_g0
+        free_act_clear = v_free_strict_gt_gamma & (~free_uncert_thresh) & z0_feasible & (lf_free_v >= float(cfg.gamma) + GAMMA_ROUND_GUARD)
+        free_act = free_act_clear.clone()
+        near_free_act = v_free_strict_gt_gamma & (~free_uncert_thresh) & z0_feasible & (~free_act_clear) & (lf_free_v >= float(cfg.gamma) - GAMMA_ROUND_GUARD)
+        if bool(torch.any(near_free_act)):
+            for loc_i in torch.where(near_free_act)[0].tolist():
+                _, _, q_side = _eval_free_v_decimal(lp0[loc_i], g0[loc_i], cfg.beta, cfg.gamma, q_row=rec0["q_hat"][loc_i])
+                if q_side > 0:
+                    free_act[loc_i] = True
 
         for loc_i, orig_r in enumerate(idx0.tolist()):
             if bool(free_skip[loc_i].item()):
                 skip_reasons[orig_r] = "v_free_below_gamma"
-            elif bool(free_act[loc_i].item()):
-                skip_reasons[orig_r] = "activated_free"
-                activated[orig_r] = True
-                q_out[orig_r] = rec0["q_hat"][loc_i]
-                kl_out[orig_r] = rec0["kl_hat"][loc_i]
-                v_lower_out[orig_r] = rec0["L_F"][loc_i] - mu_g0[loc_i]
+            elif bool(free_uncert_thresh[loc_i].item()):
+                skip_reasons[orig_r] = "uncertified_threshold"
+                activated[orig_r] = False
+                certified[orig_r] = False
+                uncertified[orig_r] = True
+                v_lower_out[orig_r] = 0.0
                 v_upper_out[orig_r] = b0[loc_i]
-                dual_gap_out[orig_r] = 0.0
-                omega_out[orig_r] = 1.0
-                primal_viol_out[orig_r] = rec0["primal_viol"][loc_i]
+                dual_gap_out[orig_r] = (psi0[loc_i] - rec0["L_F"][loc_i]).clamp_min(0.0)
+            elif bool(free_act[loc_i].item()):
+                chk0 = _verify_primal_candidate(
+                    q_cand=rec0["q_hat"][loc_i], log_pi=lp0[loc_i], g=g0[loc_i], h=h0[loc_i], alpha=alpha, kappa=cfg.kappa
+                )
+                real_gap = (psi0[loc_i] - chk0["F"]).clamp_min(0.0)
+                if float(chk0["primal_viol"].item()) <= 1e-11 and float(real_gap.item()) <= float(cfg.dual_gap_tol):
+                    skip_reasons[orig_r] = "activated_free"
+                    activated[orig_r] = True
+                    q_out[orig_r] = chk0["q_norm"]
+                    kl_out[orig_r] = chk0["kl"]
+                    v_lower_out[orig_r] = (chk0["F"] - mu_g0[loc_i]).clamp_min(0.0)
+                    v_upper_out[orig_r] = b0[loc_i]
+                    dual_gap_out[orig_r] = real_gap
+                    omega_out[orig_r] = rec0["omega"][loc_i]
+                    primal_viol_out[orig_r] = chk0["primal_viol"]
+                else:
+                    # Fall through to constrained optimization if free primal verification flagged a discrepancy
+                    free_act[loc_i] = False
 
-        rem_local = torch.where((~free_skip) & (~free_act))[0]
+        rem_local = torch.where((~free_skip) & (~free_uncert_thresh) & (~free_act))[0]
         if rem_local.numel() > 0:
             rem_idx = idx0.index_select(0, rem_local)
             g_cnt = int(rem_idx.numel())
@@ -1022,8 +1234,8 @@ def solve_rcd_v2_dual_batch(
                 v_lo_a = best_L[a_idx] - mu_g_a
                 gap_a = (best_U[a_idx] - best_L[a_idx]).clamp_min(0.0)
 
-                cert_skip_a = v_up_a < float(cfg.gamma)
-                cert_act_a = (~cert_skip_a) & (v_lo_a >= float(cfg.gamma)) & (gap_a <= float(cfg.dual_gap_tol))
+                cert_skip_a = v_up_a < float(cfg.gamma) - GAMMA_ROUND_GUARD
+                cert_act_a = (~cert_skip_a) & (v_lo_a >= float(cfg.gamma) + GAMMA_ROUND_GUARD) & (gap_a <= float(cfg.dual_gap_tol))
                 newly_done = cert_skip_a | cert_act_a
                 if bool(torch.any(newly_done)):
                     for loc_j in torch.where(newly_done)[0].tolist():
@@ -1165,11 +1377,11 @@ def solve_rcd_v2_dual_batch(
                     v_up = float(best_U[rj].item()) - mu_gv
                     v_lo = float(best_L[rj].item()) - mu_gv
                     gap_v = max(0.0, float(best_U[rj].item() - best_L[rj].item()))
-                    if v_up < cfg.gamma:
+                    if v_up < cfg.gamma - GAMMA_ROUND_GUARD:
                         done[rj] = True
                         act_r[rj] = False
                         reasons_r[rj] = "v_upper_below_gamma"
-                    elif v_lo >= cfg.gamma and gap_v <= cfg.dual_gap_tol:
+                    elif v_lo >= cfg.gamma + GAMMA_ROUND_GUARD and gap_v <= cfg.dual_gap_tol:
                         done[rj] = True
                         act_r[rj] = True
                         reasons_r[rj] = "activated"
@@ -1205,12 +1417,12 @@ def solve_rcd_v2_dual_batch(
                 v_up = float(best_U[rj].item()) - mu_gv
                 v_lo = float(best_L[rj].item()) - mu_gv
                 gap_v = max(0.0, float(best_U[rj].item() - best_L[rj].item()))
-                if v_up < cfg.gamma:
+                if v_up < cfg.gamma - GAMMA_ROUND_GUARD:
                     done[rj] = True
                     act_r[rj] = False
                     reasons_r[rj] = "v_upper_below_gamma"
                     continue
-                if v_lo >= cfg.gamma and gap_v <= cfg.dual_gap_tol:
+                if v_lo >= cfg.gamma + GAMMA_ROUND_GUARD and gap_v <= cfg.dual_gap_tol:
                     done[rj] = True
                     act_r[rj] = True
                     reasons_r[rj] = "activated"
@@ -1230,34 +1442,42 @@ def solve_rcd_v2_dual_batch(
                     )
                     iters_r[rj] += int(pgd_res["iters"])
                     u_pgd = pgd_res["V_upper"] + mu_gv
-                    l_pgd = pgd_res["V_lower"] + mu_gv
+                    l_pgd = float(pgd_res.get("best_L", pgd_res["V_lower"] + mu_gv))
                     if u_pgd < float(best_U[rj].item()):
                         best_U[rj] = u_pgd
                         best_dual[rj] = pgd_res["duals"]
                     if l_pgd > float(best_L[rj].item()):
                         best_L[rj] = l_pgd
-                        best_q[rj] = pgd_res["q"]
-                        best_kl[rj] = pgd_res["kl_vs_p"]
-                        best_om[rj] = pgd_res["omega"]
-                        best_viol[rj] = pgd_res["primal_viol"]
+                        best_q[rj] = pgd_res["best_feasible_q"]
+                        best_kl[rj] = float(pgd_res["best_feasible_kl"])
+                        best_om[rj] = float(pgd_res["best_feasible_omega"])
+                        best_viol[rj] = float(pgd_res["best_feasible_viol"])
 
                 v_up = float(best_U[rj].item()) - mu_gv
                 v_lo = float(best_L[rj].item()) - mu_gv
                 gap_v = max(0.0, float(best_U[rj].item() - best_L[rj].item()))
-                if v_up < cfg.gamma:
+                if v_up < cfg.gamma - GAMMA_ROUND_GUARD:
                     done[rj] = True
                     act_r[rj] = False
                     reasons_r[rj] = "v_upper_below_gamma"
-                elif v_lo >= cfg.gamma and gap_v <= cfg.dual_gap_tol:
+                elif v_lo >= cfg.gamma + GAMMA_ROUND_GUARD and gap_v <= cfg.dual_gap_tol:
                     done[rj] = True
                     act_r[rj] = True
                     reasons_r[rj] = "activated"
-                elif v_lo < cfg.gamma <= v_up:
+                elif abs(v_up - cfg.gamma) <= GAMMA_ROUND_GUARD and (best_dual[rj].abs().max().item() <= 1e-15):
+                    _, _, side_u = _eval_free_v_decimal(lp_r[rj], g_r[rj], cfg.beta, cfg.gamma)
+                    if side_u < 0:
+                        done[rj] = True
+                        act_r[rj] = False
+                        reasons_r[rj] = "v_free_below_gamma"
+                    else:
+                        reasons_r[rj] = "uncertified_threshold"
+                elif v_lo < cfg.gamma + GAMMA_ROUND_GUARD and v_up >= cfg.gamma - GAMMA_ROUND_GUARD:
                     reasons_r[rj] = "uncertified_threshold"
                 else:
                     reasons_r[rj] = "uncertified_gap"
 
-            # Write back results (fail closed on uncertified rows)
+            # Write back results (fail closed on uncertified rows AND verify primal consistency on activation)
             for loc_j, orig_r in enumerate(rem_idx.tolist()):
                 v_lower_out[orig_r] = best_L[loc_j] - mu_g_r[loc_j]
                 v_upper_out[orig_r] = best_U[loc_j] - mu_g_r[loc_j]
@@ -1266,13 +1486,46 @@ def solve_rcd_v2_dual_batch(
                 duals_out[orig_r] = best_dual[loc_j]
                 skip_reasons[orig_r] = reasons_r[loc_j]
                 if bool(done[loc_j].item()) and bool(act_r[loc_j].item()):
-                    activated[orig_r] = True
-                    certified[orig_r] = True
-                    uncertified[orig_r] = False
-                    q_out[orig_r] = best_q[loc_j]
-                    kl_out[orig_r] = best_kl[loc_j]
-                    omega_out[orig_r] = best_om[loc_j]
-                    primal_viol_out[orig_r] = best_viol[loc_j]
+                    chk = _verify_primal_candidate(
+                        q_cand=best_q[loc_j],
+                        log_pi=lp_r[loc_j],
+                        g=g_r[loc_j],
+                        h=h_r[loc_j],
+                        alpha=alpha,
+                        kappa=cfg.kappa,
+                    )
+                    v_chk = float(chk["F"].item()) - float(mu_g_r[loc_j].item())
+                    gap_chk = max(0.0, float(best_U[loc_j].item() - float(chk["F"].item())))
+                    viol_chk = float(chk["primal_viol"].item())
+                    if viol_chk <= 1e-11 and gap_chk <= float(cfg.dual_gap_tol):
+                        v_ok = v_chk >= cfg.gamma + GAMMA_ROUND_GUARD
+                        if (not v_ok) and v_chk >= cfg.gamma - GAMMA_ROUND_GUARD:
+                            _, _, q_side = _eval_free_v_decimal(
+                                lp_r[loc_j], g_r[loc_j], cfg.beta, cfg.gamma, q_row=chk["q_norm"]
+                            )
+                            v_ok = q_side > 0
+                        if v_ok:
+                            activated[orig_r] = True
+                            certified[orig_r] = True
+                            uncertified[orig_r] = False
+                            q_out[orig_r] = chk["q_norm"]
+                            kl_out[orig_r] = chk["kl"]
+                            v_lower_out[orig_r] = chk["F"] - mu_g_r[loc_j]
+                            dual_gap_out[orig_r] = torch.tensor(gap_chk, dtype=torch.float64, device=dev)
+                            omega_out[orig_r] = best_om[loc_j]
+                            primal_viol_out[orig_r] = chk["primal_viol"]
+                        else:
+                            activated[orig_r] = False
+                            certified[orig_r] = False
+                            uncertified[orig_r] = True
+                            skip_reasons[orig_r] = "uncertified_threshold"
+                    else:
+                        activated[orig_r] = False
+                        certified[orig_r] = False
+                        uncertified[orig_r] = True
+                        primal_viol_out[orig_r] = torch.tensor(viol_chk, dtype=torch.float64, device=dev)
+                        dual_gap_out[orig_r] = torch.tensor(gap_chk, dtype=torch.float64, device=dev)
+                        skip_reasons[orig_r] = "uncertified_primal_mismatch"
                 elif bool(done[loc_j].item()):
                     activated[orig_r] = False
                     certified[orig_r] = True
@@ -1282,10 +1535,24 @@ def solve_rcd_v2_dual_batch(
                     certified[orig_r] = False
                     uncertified[orig_r] = True
 
+    sl_a_q = (q_out * a).sum(dim=-1) - (1.0 - float(cfg.eps_a)) * mu_a
+    sl_c_q = (q_out * c).sum(dim=-1) - (ref_means["mu_c"] - float(cfg.eps_c))
+    sl_rb_q = (ref_means["mu_rbar"] + float(cfg.eps_r)) - (q_out * rbar).sum(dim=-1)
+    sl_re_q = (ref_means["mu_rexact"] + float(cfg.eps_r)) - (q_out * rexact).sum(dim=-1)
+    sl_kl_q = float(cfg.kappa) - kl_out
+    slacks_q_5 = torch.stack([sl_a_q, sl_c_q, sl_rb_q, sl_re_q, sl_kl_q], dim=-1)
+    if cfg.enforce_exposure_constraints and d_dim >= 5:
+        duals_5 = duals_out[:, :5]
+    else:
+        z_col = torch.zeros((bsz,), dtype=torch.float64, device=dev)
+        duals_5 = torch.stack([duals_out[:, 0], duals_out[:, 1], z_col, z_col, duals_out[:, -1]], dim=-1)
+
     return {
         "q": q_out,
         "h": h,
         "slacks": slacks,
+        "slacks_q_5": slacks_q_5,
+        "w_g": w_g,
         "activated": activated,
         "certified": certified,
         "uncertified": uncertified,
@@ -1299,6 +1566,7 @@ def solve_rcd_v2_dual_batch(
         "primal_viol": primal_viol_out,
         "dual_iters": dual_iters_out,
         "duals": duals_out,
+        "duals_5": duals_5,
         "mu_a": mu_a,
         "mu_g": mu_g,
         "mu_c": ref_means["mu_c"],
@@ -1397,11 +1665,11 @@ def select_rcd_v2_positions_batch(
     selected_idx_list: list[torch.Tensor] = [torch.empty((0,), dtype=torch.long, device=dev) for _ in range(bsz)]
 
     float_keys = (
-        "mu_a", "q_a", "q_a_full", "mu_g", "q_g", "delta_g", "mu_c", "q_c",
+        "mu_a", "q_a", "mu_a_full", "q_a_full", "mu_g", "q_g", "delta_g", "mu_c", "q_c",
         "mu_rbar", "exp_rbar", "mu_rexact", "exp_rexact",
         "V_free", "V_lower", "V_upper", "dual_gap",
         "kl_vs_p", "tv_vs_p", "kl_vs_cp", "tv_cert_bound",
-        "omega", "primal_viol", "pos0_prob", "pos1_prob",
+        "omega", "primal_viol", "pos0_prob", "pos1_prob", "w_g",
     )
     stat_tensors: dict[str, torch.Tensor] = {k: torch.zeros((bsz,), dtype=torch.float64, device=dev) for k in float_keys}
     stat_tensors["omega"].fill_(1.0)
@@ -1411,6 +1679,10 @@ def select_rcd_v2_positions_batch(
     stat_tensors["uncertified"] = torch.zeros((bsz,), dtype=torch.bool, device=dev)
     stat_tensors["used_mixing"] = torch.zeros((bsz,), dtype=torch.bool, device=dev)
     stat_tensors["dual_iters"] = torch.zeros((bsz,), dtype=torch.long, device=dev)
+    stat_tensors["lead_slot"] = torch.full((bsz,), -1, dtype=torch.long, device=dev)
+    stat_tensors["used_prev"] = used_prev.clone()
+    duals_5_all = torch.zeros((bsz, 5), dtype=torch.float64, device=dev)
+    slacks_q_5_all = torch.zeros((bsz, 5), dtype=torch.float64, device=dev)
 
     skip_reasons: list[str] = ["trivial_k" for _ in range(bsz)]
     row_details: list[dict[str, Any] | None] | None = ([None for _ in range(bsz)] if return_distributions else None)
@@ -1466,13 +1738,12 @@ def select_rcd_v2_positions_batch(
             rbar_val = r_g.sum(dim=1)
             rexact_val, afull_val = _batch_full_subset_rexact_afull(r_g, e_g, a_g, ell_g)
             p0 = (mask_pos[:, 0] == 0).double()
-            if n_m >= 2:
-                p1 = ((mask_pos[:, 0] == 1) | (mask_pos[:, 1] == 1)).double()
-            else:
-                p1 = (mask_pos[:, 0] == 1).double()
+            p1 = (mask_pos[:, 0] == 1).double()
 
+            stat_tensors["lead_slot"][r_idx] = abs_sel[:, 0]
             stat_tensors["mu_a"][r_idx] = a_val
             stat_tensors["q_a"][r_idx] = a_val
+            stat_tensors["mu_a_full"][r_idx] = afull_val
             stat_tensors["q_a_full"][r_idx] = afull_val
             stat_tensors["mu_g"][r_idx] = g_val
             stat_tensors["q_g"][r_idx] = g_val
@@ -1545,21 +1816,18 @@ def select_rcd_v2_positions_batch(
         cdf_lead = q_lead.cumsum(dim=-1)
         lead_idx = (cdf_lead <= u_lead.unsqueeze(-1)).sum(dim=-1).clamp(0, n_lead - 1)
 
-        picked = torch.empty((g_bsz, k_eff), dtype=torch.long, device=dev)
-        picked[:, 0] = lead_idx
-
         if k_eff > 1:
             u_seq = torch.rand((g_bsz, n_m), device=dev, dtype=torch.float64, generator=generator)
             b_rem = torch.full((g_bsz,), k_eff - 1, dtype=torch.long, device=dev)
             slot_cursor = torch.ones((g_bsz,), dtype=torch.long, device=dev)
+            picked_buf = torch.empty((g_bsz, k_eff + 1), dtype=torch.long, device=dev)
+            picked_buf[:, 0] = lead_idx
             batch_arange = torch.arange(g_bsz, device=dev, dtype=torch.long)
             E = dp["E"]
             u_g = dp["u_rows"]
 
             for j in range(1, n_m):
                 active_j = (j > lead_idx) & (b_rem > 0)
-                if not bool(torch.any(active_j)):
-                    continue
                 b_safe = b_rem.clamp(1, k_eff)
                 e_take = E[batch_arange, j + 1, b_safe - 1]
                 e_cur = E[batch_arange, j, b_safe]
@@ -1567,12 +1835,14 @@ def select_rcd_v2_positions_batch(
                 force_take = b_rem >= (n_m - j)
                 take = active_j & ((u_seq[:, j] < p_take) | force_take)
 
-                if bool(torch.any(take)):
-                    rows_take = batch_arange[take]
-                    cols_take = slot_cursor[take].clamp(0, k_eff - 1)
-                    picked[rows_take, cols_take] = j
-                    slot_cursor = torch.where(take, slot_cursor + 1, slot_cursor)
-                    b_rem = torch.where(take, b_rem - 1, b_rem)
+                write_col = torch.where(take, slot_cursor.clamp(0, k_eff - 1), k_eff)
+                picked_buf[batch_arange, write_col] = j
+                take_i = take.long()
+                slot_cursor = slot_cursor + take_i
+                b_rem = b_rem - take_i
+            picked = picked_buf[:, :k_eff]
+        else:
+            picked = lead_idx.unsqueeze(1)
 
         abs_sel = mask_pos.gather(1, picked)
         selected_mask[r_idx.unsqueeze(1), abs_sel] = True
@@ -1609,6 +1879,7 @@ def select_rcd_v2_positions_batch(
 
         stat_tensors["mu_a"][r_idx] = dual_res["mu_a"]
         stat_tensors["q_a"][r_idx] = q_a
+        stat_tensors["mu_a_full"][r_idx] = (pi_lead * dp["a_full_lead"]).sum(dim=-1)
         stat_tensors["q_a_full"][r_idx] = q_a_full
         stat_tensors["mu_g"][r_idx] = dual_res["mu_g"]
         stat_tensors["q_g"][r_idx] = q_g
@@ -1634,6 +1905,10 @@ def select_rcd_v2_positions_batch(
         stat_tensors["activated"][r_idx] = dual_res["activated"]
         stat_tensors["certified"][r_idx] = dual_res["certified"]
         stat_tensors["uncertified"][r_idx] = dual_res["uncertified"]
+        stat_tensors["lead_slot"][r_idx] = abs_sel[:, 0]
+        stat_tensors["w_g"][r_idx] = dual_res["w_g"]
+        duals_5_all[r_idx] = dual_res["duals_5"]
+        slacks_q_5_all[r_idx] = dual_res["slacks_q_5"]
         stat_tensors["used_mixing"][r_idx] = dual_res["activated"] & (dual_res["omega"] < 1.0 - 1e-12)
         stat_tensors["dual_iters"][r_idx] = dual_res["dual_iters"]
 
@@ -1684,6 +1959,8 @@ def select_rcd_v2_positions_batch(
         "skip_reasons": skip_reasons,
         "unmapped_mass_mean": unmapped_masked,
         "wall_ms": wall_ms,
+        "duals_5": duals_5_all,
+        "slacks_q_5": slacks_q_5_all,
     }
     for k, v in stat_tensors.items():
         metrics[k] = v
@@ -1721,6 +1998,10 @@ class RCDv2TelemetryTracker:
         self.role_table = role_table
         self.config = config if config is not None else RCDv2Config()
         self._prev_state: dict[str, Any] | None = None
+        self._ctx_prompt_id: str = ""
+        self._ctx_seed: int = -1
+        self._ctx_draw_offset: int = 0
+        self._trace_rows: list[dict[str, Any]] = []
         self.n_row_steps: int = 0
         self.n_trajectories: int = 0
         self.ever_activated: list[bool] = []
@@ -1869,18 +2150,49 @@ class RCDv2TelemetryTracker:
         for reason in m["skip_reasons"]:
             self.skip_reasons[reason] = int(self.skip_reasons.get(reason, 0)) + 1
 
-        if n_unc > 0 and len(self.uncertified_records) < 100:
+        if n_unc > 0 and len(self.uncertified_records) < 10000:
             for r in torch.where(unc_b)[0].tolist():
-                if len(self.uncertified_records) >= 100:
+                if len(self.uncertified_records) >= 10000:
                     break
                 self.uncertified_records.append(
                     {
+                        "prompt_id": self._ctx_prompt_id,
+                        "seed": int(self._ctx_seed),
+                        "draw_idx": int(self._ctx_draw_offset + r),
                         "step": int(step_idx),
                         "row": int(r),
                         "reason": str(m["skip_reasons"][r]),
                         "V_lower": float(m["V_lower"][r].item()),
                         "V_upper": float(m["V_upper"][r].item()),
                         "dual_gap": float(m["dual_gap"][r].item()),
+                    }
+                )
+
+        if "duals_5" in m and "slacks_q_5" in m:
+            d5_cpu = m["duals_5"].detach().cpu().tolist()
+            s5_cpu = m["slacks_q_5"].detach().cpu().tolist()
+            for r in range(bsz):
+                self._trace_rows.append(
+                    {
+                        "draw_idx": int(self._ctx_draw_offset + r),
+                        "step_idx": int(step_idx),
+                        "used_prev": bool(m["used_prev"][r].item()) if "used_prev" in m else False,
+                        "eligible": bool(elig_b[r].item()),
+                        "activated": bool(act_b[r].item()),
+                        "certified": bool(m["certified"][r].item()),
+                        "skip_reason": str(m["skip_reasons"][r]),
+                        "v_free": float(m["V_free"][r].item()),
+                        "v_lower": float(m["V_lower"][r].item()),
+                        "v_upper": float(m["V_upper"][r].item()),
+                        "dual_gap": float(m["dual_gap"][r].item()),
+                        "w_g": float(m["w_g"][r].item()) if "w_g" in m else 0.0,
+                        "kl_vs_p": float(m["kl_vs_p"][r].item()),
+                        "tv_vs_p": float(m["tv_vs_p"][r].item()),
+                        "kl_vs_cp": float(m["kl_vs_cp"][r].item()),
+                        "lead_slot": int(m["lead_slot"][r].item()) if "lead_slot" in m else -1,
+                        "omega": float(m["omega"][r].item()),
+                        "duals": [float(x) for x in d5_cpu[r]],
+                        "slacks": [float(x) for x in s5_cpu[r]],
                     }
                 )
 
@@ -1955,6 +2267,43 @@ class RCDv2TelemetryTracker:
             "ell": ell.detach().clone(),
             "boundary_after": b_next,
             "block_index": block_index,
+        }
+
+    def set_context(self, *, prompt_id: str | None = None, seed: int | None = None, draw_offset: int = 0) -> None:
+        """Bind prompt/seed/draw chunk context for per-draw-step traces and uncertified records."""
+        if prompt_id is not None:
+            self._ctx_prompt_id = str(prompt_id)
+        if seed is not None:
+            self._ctx_seed = int(seed)
+        self._ctx_draw_offset = int(draw_offset)
+
+    def export_step_trace_npz_dict(self) -> dict[str, np.ndarray]:
+        """Return compact per-(draw, step) diagnostic trace arrays for sidecar NPZ storage."""
+        if not self._trace_rows:
+            return {"draw_idx": np.zeros((0,), dtype=np.int16)}
+        reasons = sorted({r["skip_reason"] for r in self._trace_rows})
+        rmap = {name: i for i, name in enumerate(reasons)}
+        return {
+            "draw_idx": np.asarray([r["draw_idx"] for r in self._trace_rows], dtype=np.int16),
+            "step_idx": np.asarray([r["step_idx"] for r in self._trace_rows], dtype=np.int16),
+            "used_prev": np.asarray([r["used_prev"] for r in self._trace_rows], dtype=np.bool_),
+            "eligible": np.asarray([r["eligible"] for r in self._trace_rows], dtype=np.bool_),
+            "activated": np.asarray([r["activated"] for r in self._trace_rows], dtype=np.bool_),
+            "certified": np.asarray([r["certified"] for r in self._trace_rows], dtype=np.bool_),
+            "skip_reason_id": np.asarray([rmap[r["skip_reason"]] for r in self._trace_rows], dtype=np.int16),
+            "skip_reason_vocab": np.asarray(reasons),
+            "v_free": np.asarray([r["v_free"] for r in self._trace_rows], dtype=np.float32),
+            "v_lower": np.asarray([r["v_lower"] for r in self._trace_rows], dtype=np.float32),
+            "v_upper": np.asarray([r["v_upper"] for r in self._trace_rows], dtype=np.float32),
+            "dual_gap": np.asarray([r["dual_gap"] for r in self._trace_rows], dtype=np.float64),
+            "w_g": np.asarray([r["w_g"] for r in self._trace_rows], dtype=np.float32),
+            "kl_vs_p": np.asarray([r["kl_vs_p"] for r in self._trace_rows], dtype=np.float32),
+            "tv_vs_p": np.asarray([r["tv_vs_p"] for r in self._trace_rows], dtype=np.float32),
+            "kl_vs_cp": np.asarray([r["kl_vs_cp"] for r in self._trace_rows], dtype=np.float32),
+            "lead_slot": np.asarray([r["lead_slot"] for r in self._trace_rows], dtype=np.int16),
+            "omega": np.asarray([r["omega"] for r in self._trace_rows], dtype=np.float32),
+            "duals": np.asarray([r["duals"] for r in self._trace_rows], dtype=np.float32),
+            "slacks": np.asarray([r["slacks"] for r in self._trace_rows], dtype=np.float32),
         }
 
     def summary(self) -> dict[str, Any]:

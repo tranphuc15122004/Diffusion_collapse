@@ -129,6 +129,34 @@ def compute_run_config_hash(payload: dict[str, Any]) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:16]
 
 
+def compute_file_sha256(path: Path) -> str | None:
+    if not path.exists() or not path.is_file():
+        return None
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def compute_checkpoint_fingerprint(model_arg: str, revision: str | None = None) -> str:
+    p = Path(model_arg)
+    if p.exists() and p.is_dir():
+        cfg_hashes: dict[str, str | None] = {}
+        for fname in ("config.json", "tokenizer_config.json", "tokenizer.json", "vocab.json", "generation_config.json"):
+            fp = p / fname
+            if fp.exists() and fp.is_file():
+                cfg_hashes[fname] = compute_file_sha256(fp)
+        files_meta = sorted(
+            [str(child.relative_to(p)), int(child.stat().st_size)]
+            for child in p.iterdir()
+            if child.is_file()
+        )
+        payload = {"revision": revision, "cfg_hashes": cfg_hashes, "files": files_meta}
+        return "local:" + compute_run_config_hash(payload)
+    return f"hf:{model_arg}@{revision or 'default'}"
+
+
 def _merge_acceptance_summaries(summaries: list[dict[str, Any]]) -> dict[str, Any]:
     acc_buckets: dict[tuple[int, int, bool, bool], list[int]] = {}
     disp_tot = 0.0
@@ -298,9 +326,9 @@ def _merge_stage2_telemetry(summaries: list[dict[str, Any]]) -> dict[str, Any]:
         unc_recs: list[dict[str, Any]] = []
         for s in summaries:
             unc_recs.extend(list(s.get("rcd_v2_uncertified_records", [])))
-            if len(unc_recs) >= 100:
+            if len(unc_recs) >= 10000:
                 break
-        out["rcd_v2_uncertified_records"] = unc_recs[:100]
+        out["rcd_v2_uncertified_records"] = unc_recs[:10000]
 
         skip_counts: dict[str, int] = {}
         for s in summaries:
@@ -657,7 +685,18 @@ def main() -> None:
     precision_used = str(hw.get("precision", args.precision or "nf4"))
 
     datasets = [d.strip() for d in args.datasets.split(",") if d.strip()]
+    if args.rcd_v2_enable:
+        if args.split not in ("pilot", "short_suite", "smoke10"):
+            raise PermissionError(
+                f"RCD v2 DEV 0.1 strictly forbids split={args.split!r}; only pilot/short_suite/smoke10 are allowed."
+            )
+        bad_ds = [d for d in datasets if d not in ("coverageqa", "infinity_chat100", "short_suite")]
+        if bad_ds:
+            raise PermissionError(
+                f"RCD v2 DEV 0.1 forbids datasets={bad_ds}; only coverageqa/infinity_chat100/short_suite are allowed."
+            )
     all_items = select_items(datasets, args.split)
+    target_items = all_items[: int(args.max_items)] if args.max_items is not None else all_items
 
     out_dir = Path(args.out_dir)
     traj_dir = out_dir / "trajectories"
@@ -756,6 +795,16 @@ def main() -> None:
     if is_diff and args.exclude_mask_logit:
         config_payload["exclude_mask_logit"] = True
     config_hash = compute_run_config_hash(config_payload)
+    proto_path_obj = Path(args.protocol) if args.protocol else (ROOT / "configs" / "protocol_v3.json")
+    execution_manifest: dict[str, Any] = {
+        "batch_size_qa": int(batch_size_qa),
+        "batch_size_open": int(batch_size_open),
+        "rng_scheme": "chunk_item_seed_v1",
+        "stop_token_ids": list(stop_ids),
+        "protocol_sha256": compute_file_sha256(proto_path_obj),
+        "checkpoint_fingerprint": compute_checkpoint_fingerprint(args.model, args.revision),
+    }
+    execution_manifest["execution_hash"] = compute_run_config_hash(execution_manifest)
 
     existing_meta: dict[str, Any] = {}
     config_manifest_path = out_dir / "config_manifest.json"
@@ -766,6 +815,12 @@ def main() -> None:
             raise ValueError(
                 f"Resume config_manifest mismatch in {out_dir}: existing {cman_hash} != current {config_hash}. "
                 "Use a clean --out-dir instead of mixing configurations."
+            )
+        prev_exec_hash = (cman.get("execution_manifest") or {}).get("execution_hash")
+        if prev_exec_hash and prev_exec_hash != execution_manifest["execution_hash"]:
+            raise ValueError(
+                f"Resume execution_manifest mismatch in {out_dir}: existing {prev_exec_hash} != current {execution_manifest['execution_hash']}. "
+                "Use a clean --out-dir instead of mixing batch size or checkpoint configurations."
             )
     if meta_path.exists():
         existing_meta = json.loads(meta_path.read_text(encoding="utf-8"))
@@ -782,7 +837,8 @@ def main() -> None:
             {
                 "config_hash": config_hash,
                 "config_payload": config_payload,
-                "expected_ids": [str(it["id"]) for it in all_items],
+                "execution_manifest": execution_manifest,
+                "expected_ids": [str(it["id"]) for it in target_items],
             },
             indent=2,
         ) + "\n",
@@ -791,13 +847,11 @@ def main() -> None:
     manifest_tmp.replace(config_manifest_path)
 
     completed_ids = load_completed_ids(pred_path)
-    pending = [it for it in all_items if it["id"] not in completed_ids]
-    if args.max_items is not None:
-        pending = pending[: args.max_items]
+    pending = [it for it in target_items if it["id"] not in completed_ids]
 
     print(
         f"[run_benchmark] model={args.model} arch={args.arch} prec={precision_used} alg={args.alg} "
-        f"steps={args.steps} temp={temp} K={args.k} total={len(all_items)} "
+        f"steps={args.steps} temp={temp} K={args.k} total={len(target_items)} "
         f"already_done={len(completed_ids)} pending={len(pending)}"
     )
 
@@ -844,6 +898,8 @@ def main() -> None:
         shift_flag = bool(model_spec.get("shift_logits", args.arch == "dream"))
         meta_obj = {
             "config_hash": config_hash,
+            "execution_manifest": execution_manifest,
+            "total_items": len(load_completed_ids(pred_path)),
             "model": args.model,
             "revision": args.revision,
             "arch": args.arch,
@@ -888,6 +944,7 @@ def main() -> None:
                 else None
             ),
             "rcd_role_audit": role_audit_meta,
+            "role_table_hash": (role_audit_meta or {}).get("role_table_hash"),
             "rac_config": (
                 {
                     "prior": args.rac_prior,
@@ -1033,6 +1090,7 @@ def main() -> None:
             item_final_lens: list[int] = []
             item_acc_summaries: list[dict[str, Any]] = []
             item_s2_summaries: list[dict[str, Any]] = []
+            item_v2_traces: list[dict[str, np.ndarray]] = []
             item_sas_fb_steps = 0
             item_sas_tot_steps = 0
             item_sas_fb_slots = 0
@@ -1289,7 +1347,19 @@ def main() -> None:
                     if "candidate_acceptance_summary" in out:
                         item_acc_summaries.append(out["candidate_acceptance_summary"])
                     if "stage2_telemetry" in out:
-                        item_s2_summaries.append(out["stage2_telemetry"])
+                        s2_chunk = dict(out["stage2_telemetry"])
+                        draw_offset = len(clean_texts)
+                        if s2_chunk.get("telemetry_type") == "rcd_v2":
+                            for rec_u in s2_chunk.get("rcd_v2_uncertified_records", []):
+                                rec_u["prompt_id"] = str(item["id"])
+                                rec_u["seed"] = int(seed)
+                                rec_u["draw_idx"] = int(draw_offset + int(rec_u.get("row", 0)))
+                        item_s2_summaries.append(s2_chunk)
+                    if "rcd_v2_step_trace" in out:
+                        tr_chunk = dict(out["rcd_v2_step_trace"])
+                        if "draw_idx" in tr_chunk and tr_chunk["draw_idx"].size > 0:
+                            tr_chunk["draw_idx"] = tr_chunk["draw_idx"] + np.int16(len(clean_texts))
+                            item_v2_traces.append(tr_chunk)
                     if "sas_stats" in out:
                         ss = out["sas_stats"]
                         item_sas_fb_steps += int(ss.get("sas_fallback_steps", 0))
@@ -1389,6 +1459,23 @@ def main() -> None:
                 (item_metrics_dir / f"{item['id']}.json").write_text(
                     json.dumps(item_metric_payload), encoding="utf-8"
                 )
+                if item_v2_traces:
+                    merged_trace: dict[str, np.ndarray] = {}
+                    array_keys = [k for k in item_v2_traces[0].keys() if k != "skip_reason_vocab"]
+                    if "skip_reason_vocab" in item_v2_traces[0]:
+                        merged_vocab = sorted({str(x) for tc in item_v2_traces for x in tc.get("skip_reason_vocab", [])})
+                        vmap = {name: i for i, name in enumerate(merged_vocab)}
+                        merged_trace["skip_reason_vocab"] = np.asarray(merged_vocab)
+                        remapped = []
+                        for tc in item_v2_traces:
+                            lv = [str(x) for x in tc["skip_reason_vocab"]]
+                            remapped.append(np.asarray([vmap[lv[int(idx_v)]] for idx_v in tc["skip_reason_id"]], dtype=np.int16))
+                        merged_trace["skip_reason_id"] = np.concatenate(remapped, axis=0)
+                    for ak in array_keys:
+                        if ak == "skip_reason_id":
+                            continue
+                        merged_trace[ak] = np.concatenate([tc[ak] for tc in item_v2_traces], axis=0)
+                    np.savez_compressed(item_metrics_dir / f"{item['id']}_v2_trace.npz", **merged_trace)
 
             rec_out: dict[str, Any] = {
                 "id": item["id"],

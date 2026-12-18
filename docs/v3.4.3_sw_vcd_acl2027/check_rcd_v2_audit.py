@@ -505,6 +505,31 @@ def verify_the_and_four_cities() -> dict[str, Any]:
     return {"pi1": pi1, "q1": q1, "kl": rd["kl_vs_p"], "V": rd["V_lower"], "dual_gap": rd["dual_gap"]}
 
 
+def _build_ref_h_np(
+    pi_np: np.ndarray,
+    a_np: np.ndarray,
+    c_np: np.ndarray,
+    rbar_np: np.ndarray,
+    rexact_np: np.ndarray,
+    cfg: RCDv2Config,
+) -> np.ndarray:
+    """Build constraint matrix h(l) <= 0 independently from 05 §6.2 in NumPy float64."""
+    mu_a = float(np.dot(pi_np, a_np))
+    mu_c = float(np.dot(pi_np, c_np))
+    mu_rb = float(np.dot(pi_np, rbar_np))
+    mu_re = float(np.dot(pi_np, rexact_np))
+    cols = [
+        (1.0 - float(cfg.eps_a)) * mu_a - a_np,
+        (mu_c - float(cfg.eps_c)) - c_np,
+    ]
+    if cfg.enforce_exposure_constraints:
+        cols.extend([
+            rbar_np - (mu_rb + float(cfg.eps_r)),
+            rexact_np - (mu_re + float(cfg.eps_r)),
+        ])
+    return np.stack(cols, axis=-1)
+
+
 def verify_solvers_vs_primal() -> dict[str, Any]:
     """Compare Batched Newton vs §6.2 Reference PGD vs direct SciPy SLSQP primal solver (+ CUDA parity)."""
     rng = Random(9911)
@@ -512,7 +537,9 @@ def verify_solvers_vs_primal() -> dict[str, Any]:
     max_q_l1_diff = 0.0
     max_gap_act = 0.0
     max_primal_viol = 0.0
+    max_h_diff = 0.0
     n_cases = 0
+    slsqp_converged = 0
     pgd_certified_count = 0
     pgd_bracket_checked = 0
 
@@ -527,7 +554,7 @@ def verify_solvers_vs_primal() -> dict[str, Any]:
         *,
         check_pgd: bool = True,
     ) -> dict[str, Any]:
-        nonlocal max_obj_diff, max_q_l1_diff, max_gap_act, max_primal_viol, n_cases, pgd_certified_count, pgd_bracket_checked
+        nonlocal max_obj_diff, max_q_l1_diff, max_gap_act, max_primal_viol, max_h_diff, n_cases, slsqp_converged, pgd_certified_count, pgd_bracket_checked
         n_cases += 1
         pi = torch.exp(log_pi)
         pi = pi / pi.sum()
@@ -544,16 +571,22 @@ def verify_solvers_vs_primal() -> dict[str, Any]:
         )
         assert bool(bat["certified"][0].item()), f"Expected certified, got {bat['skip_reasons'][0]}"
         q_bat = bat["q"][0].numpy()
+        h_ref_np = _build_ref_h_np(
+            pi.numpy(), a.numpy(), c.numpy(), rbar.numpy(), rexact.numpy(), cfg
+        )
+        max_h_diff = max(max_h_diff, float(np.abs(h_ref_np - bat["h"][0].numpy()).max()))
+        assert max_h_diff < 1e-13, max_h_diff
         slp = _solve_primal_simplex_slsqp(
             pi_np=pi.numpy(),
             g_np=g.numpy(),
-            h_np=bat["h"][0].numpy(),
+            h_np=h_ref_np,
             beta=cfg.beta,
             kappa=cfg.kappa,
         )
         mu_g = float((pi * g).sum().item())
         f_bat = mu_g + float(bat["V_lower"][0].item()) if bool(bat["activated"][0].item()) else mu_g
         if slp["success"]:
+            slsqp_converged += 1
             v_slp = slp["F"] - mu_g
             if v_slp >= cfg.gamma + 1e-4:
                 assert bool(bat["activated"][0].item())
@@ -653,8 +686,9 @@ def verify_solvers_vs_primal() -> dict[str, Any]:
     assert torch.isfinite(bat_under["q"]).all()
 
     # 4. CPU vs CUDA parity if available
-    cuda_diff = 0.0
-    if torch.cuda.is_available():
+    cuda_checked = bool(torch.cuda.is_available())
+    cuda_diff: float | None = None
+    if cuda_checked:
         logits_b = torch.randn((8, 12), dtype=torch.float64, generator=torch.Generator().manual_seed(7))
         lp_b = torch.log_softmax(logits_b, dim=-1)
         pi_b = torch.exp(lp_b)
@@ -671,6 +705,7 @@ def verify_solvers_vs_primal() -> dict[str, Any]:
         cuda_diff = float((res_cpu["q"] - res_gpu["q"].cpu()).abs().max().item())
         assert cuda_diff < 1e-10, cuda_diff
 
+    assert slsqp_converged == n_cases, f"Only {slsqp_converged}/{n_cases} SLSQP cases converged"
     assert pgd_certified_count >= 5, pgd_certified_count
     assert max_obj_diff < 1e-6, max_obj_diff
     assert max_q_l1_diff < 5e-4, max_q_l1_diff
@@ -679,12 +714,15 @@ def verify_solvers_vs_primal() -> dict[str, Any]:
 
     return {
         "n_cases": n_cases,
+        "slsqp_converged": slsqp_converged,
         "pgd_certified": pgd_certified_count,
         "pgd_warm_checked": pgd_bracket_checked,
         "max_obj_diff": max_obj_diff,
         "max_q_l1_diff": max_q_l1_diff,
         "max_gap_act": max_gap_act,
         "max_primal_viol": max_primal_viol,
+        "max_h_diff": max_h_diff,
+        "cuda_checked": cuda_checked,
         "cuda_q_max_diff": cuda_diff,
     }
 
@@ -743,6 +781,27 @@ def verify_edge_cases_and_certification() -> dict[str, Any]:
     assert not bool(res_unc["certified"][0].item())
     assert bool(res_unc["uncertified"][0].item())
     assert torch.allclose(res_unc["q"][0], pi_pair, atol=1e-14)
+
+    # T4: Sub-ULP near-gamma counterexamples from Astra P0.5 (80-digit Decimal resolution)
+    pi_sym = torch.tensor([[0.5, 0.5]], dtype=torch.float64)
+    lp_sym = torch.log(pi_sym)
+    for x_val, exp_act, exp_reason in (
+        (0.07118301194944712, False, "v_free_below_gamma"),
+        (0.07118301194944718, True, "activated_free"),
+    ):
+        res_dec = solve_rcd_v2_dual_batch(
+            log_pi=lp_sym,
+            pi=pi_sym,
+            g=torch.tensor([[0.0, x_val]], dtype=torch.float64),
+            a=torch.tensor([[0.4, 0.4]], dtype=torch.float64),
+            c=torch.tensor([[0.6, 0.6]], dtype=torch.float64),
+            rbar=torch.zeros((1, 2), dtype=torch.float64),
+            rexact=torch.zeros((1, 2), dtype=torch.float64),
+            config=cfg,
+        )
+        assert bool(res_dec["certified"][0].item()), (x_val, res_dec["skip_reasons"][0])
+        assert bool(res_dec["activated"][0].item()) is exp_act, (x_val, res_dec["activated"][0].item())
+        assert res_dec["skip_reasons"][0] == exp_reason, res_dec["skip_reasons"][0]
 
     return {"edge_cases": len(edge_configs), "straddle_reason": res_unc["skip_reasons"][0]}
 
@@ -1055,9 +1114,10 @@ if __name__ == "__main__":
           f"KL={ex_res['kl']:.6f}, V={ex_res['V']:.6f}, gap={ex_res['dual_gap']:.3e}")
 
     sol_res = verify_solvers_vs_primal()
-    print(f"Solvers vs SLSQP Primal ({sol_res['n_cases']} cases, pgd_cert={sol_res['pgd_certified']}, pgd_warm={sol_res['pgd_warm_checked']}): obj_diff={sol_res['max_obj_diff']:.3e}, "
+    cuda_str = f"{sol_res['cuda_q_max_diff']:.3e}" if sol_res["cuda_checked"] else "N/A(no_cuda)"
+    print(f"Solvers vs SLSQP Primal ({sol_res['slsqp_converged']}/{sol_res['n_cases']} converged, pgd_cert={sol_res['pgd_certified']}, pgd_warm={sol_res['pgd_warm_checked']}): obj_diff={sol_res['max_obj_diff']:.3e}, "
           f"q_l1_diff={sol_res['max_q_l1_diff']:.3e}, max_gap={sol_res['max_gap_act']:.3e}, "
-          f"primal_viol={sol_res['max_primal_viol']:.3e}, cuda_diff={sol_res['cuda_q_max_diff']:.3e}")
+          f"primal_viol={sol_res['max_primal_viol']:.3e}, h_diff={sol_res['max_h_diff']:.3e}, cuda_diff={cuda_str}")
 
     edge_res = verify_edge_cases_and_certification()
     print(f"Edge Cases & Fail-Closed: {edge_res['edge_cases']} edge configs ok, straddle={edge_res['straddle_reason']}")

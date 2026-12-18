@@ -277,15 +277,30 @@ def test_rcd_v2_the_and_four_cities_worked_example() -> None:
 
     assert abs(float(rd["pi"][1].item()) - exp_pi1) < 1e-12
     assert abs(float(rd["q"][1].item()) - exp_q1) < 1e-7
-    assert abs(rd["kl_vs_p"] - exp_kl) < 1e-6
+    assert abs(float(rd["kl_vs_p"]) - exp_kl) < 1e-6
     assert abs(rd["delta_g"] - exp_dg) < 1e-6
     assert abs(rd["V_lower"] - exp_v) < 1e-6
     assert rd["activated"] and rd["certified"] and rd["dual_gap"] <= 1e-8
 
-    # Once pos 1 is selected, the 4 city tokens remain uniform 0.25 each
-    tok_draws = torch.multinomial(probs[0, 1, :4], num_samples=8000, replacement=True, generator=torch.Generator().manual_seed(9))
-    freqs = torch.bincount(tok_draws, minlength=4).double() / 8000.0
-    assert torch.all((freqs - 0.25).abs() < 0.025)
+    # T2: Conditioned on city slot selection, committed canvas tokens at pos 1 stay uniform 0.25 each
+    n_city_draws = 4000
+    probs_c = probs.expand(n_city_draws, 2, 6).contiguous()
+    mp_c = max_prob.expand(n_city_draws, 2)
+    gt_c = torch.full((n_city_draws, 2), 4, dtype=torch.long)
+    gm_c = torch.ones((n_city_draws, 2), dtype=torch.bool)
+    x0_city = torch.multinomial(
+        probs_c.view(-1, 6), num_samples=1, generator=torch.Generator().manual_seed(9)
+    ).view(n_city_draws, 2)
+    sel_city = select_rcd_v2_positions_batch(
+        max_prob=mp_c, sample_probs=probs_c, gen_tokens=gt_c, gen_mask=gm_c,
+        role_table=rt, k_per_row=1, step_idx=0, total_steps=32, config=cfg,
+        generator=torch.Generator().manual_seed(17),
+    )
+    canvas = torch.where(sel_city["selected_mask"], x0_city, gt_c)
+    picked_pos1 = sel_city["selected_mask"][:, 1]
+    assert int(picked_pos1.sum().item()) > 500
+    freqs = torch.bincount(canvas[picked_pos1, 1], minlength=4)[:4].double() / float(picked_pos1.sum().item())
+    assert torch.all((freqs - 0.25).abs() < 0.04)
 
 
 def test_rcd_v2_dual_solvers_vs_primal_simplex_and_edge_cases() -> None:
@@ -556,13 +571,73 @@ def test_rcd_v2_token_law_invariance_and_rng_coupling() -> None:
     assert abs(float(emp_counts[0].item() - exp_p[0].item())) < 0.03
     assert abs(float(emp_counts[2].item() - exp_p[2].item())) < 0.015
 
-    # Mutating x0 does not change position distribution or sampled subsets when position_rng is fixed
+    # T1: Truly mutating sampled candidate tokens x0 does not change position law or step-0 subset selection
+    torch.manual_seed(999)
+    st_alt = sample_candidates_and_rank_stats(
+        logits.expand(n_draws, 2, 8), temperature=0.6, top_p=0.999999, rank_temperature=0.6, rank_apply_top_p=False
+    )
+    assert not torch.equal(st["x0"], st_alt["x0"])
     pos_rng2 = torch.Generator().manual_seed(777)
     sel2 = select_rcd_v2_positions_batch(
-        max_prob=st["max_prob"], sample_probs=st["sample_probs"], gen_tokens=gt, gen_mask=gm,
+        max_prob=st_alt["max_prob"], sample_probs=st_alt["sample_probs"], gen_tokens=gt, gen_mask=gm,
         role_table=rt, k_per_row=1, step_idx=0, total_steps=32, config=cfg, generator=pos_rng2,
     )
     assert torch.equal(sel1["selected_mask"], sel2["selected_mask"])
+
+    # Integration-level x0 mutation invariance in generate_llada_batch with fixed position RNG
+    class _SingleStepMockModel(torch.nn.Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self._p = torch.nn.Parameter(torch.zeros(()))
+            self.config = SimpleNamespace(vocab_size=8, mask_token_id=6)
+        @property
+        def device(self):
+            return self._p.device
+        def forward(self, input_ids, attention_mask=None, use_cache=False):
+            bsz, slen = input_ids.shape
+            lg = torch.full((bsz, slen, 8), -20.0)
+            lg[:, 2:, :] = -20.0
+            lg[:, 2, 0] = 8.0
+            lg[:, 3, 0:4] = 2.0
+            lg[:, 4, 7] = 8.0
+            return SimpleNamespace(logits=lg)
+
+    class _MinTok:
+        pad_token_id = 0
+        eos_token_id = 7
+        def __call__(self, texts, return_tensors="pt", padding=True):
+            ids = torch.tensor([[1, 2] for _ in texts], dtype=torch.long)
+            return {"input_ids": ids, "attention_mask": torch.ones_like(ids)}
+        def decode(self, ids, skip_special_tokens=True):
+            return " ".join(str(x) for x in ids)
+
+    m_x0 = _SingleStepMockModel()
+    t_x0 = _MinTok()
+    out_orig = generate_llada_batch(
+        m_x0, t_x0, ["p"] * 6, max_new_tokens=3, steps=3, alg="strict_tpp",
+        temperature=0.6, top_p=0.95, rank_temperature=0.6, rank_apply_top_p=False,
+        seed=515, mask_token_id=6, stop_token_ids=(7,),
+        rcd_v2_enable=True, rcd_v2_config=cfg, rcd_role_table=rt,
+    )
+    orig_multinomial = torch.multinomial
+    def _rotated_tok_multinomial(inp, num_samples=1, replacement=False, *, generator=None, out=None):
+        res = orig_multinomial(inp, num_samples=num_samples, replacement=replacement, generator=generator, out=out)
+        if inp.ndim == 2 and inp.shape[-1] == 8:
+            return (res + 1) % 4
+        return res
+    import src.llada_sampler as _ls_mod
+    old_m = _ls_mod.torch.multinomial
+    _ls_mod.torch.multinomial = _rotated_tok_multinomial
+    try:
+        out_mut = generate_llada_batch(
+            m_x0, t_x0, ["p"] * 6, max_new_tokens=3, steps=3, alg="strict_tpp",
+            temperature=0.6, top_p=0.95, rank_temperature=0.6, rank_apply_top_p=False,
+            seed=515, mask_token_id=6, stop_token_ids=(7,),
+            rcd_v2_enable=True, rcd_v2_config=cfg, rcd_role_table=rt,
+        )
+    finally:
+        _ls_mod.torch.multinomial = old_m
+    assert torch.equal(out_orig["unmask_steps"] == 1, out_mut["unmask_steps"] == 1)
 
     # 2. Coupled intervention_enable=False matches v1 CP15+Risk18 bit-for-bit across k=1,2,4
     cfg_off = RCDv2Config(intervention_enable=False)
@@ -834,3 +909,108 @@ def test_rcd_v2_dream_llada_block_integration_and_benchmark_cli() -> None:
     assert merged["rcd_v2_n_active_steps"] == 4
     assert merged["rcd_v2_uncertified_steps"] == 1
     assert merged["rcd_v2_max_dual_gap_active"] == 5e-9
+
+
+def test_rcd_v2_audit_solver_precision_screen_pgd_pos1_and_trace() -> None:
+    from src.rcd_v2_sampler import _eval_free_v_decimal
+
+    cfg = RCDv2Config()
+    # 1. P0.5: Astra sub-ULP counterexamples & exact tie fail-closed behavior
+    pi_sym = torch.tensor([[0.5, 0.5]], dtype=torch.float64)
+    lp_sym = torch.log(pi_sym)
+    r_lo = solve_rcd_v2_dual_batch(
+        log_pi=lp_sym, pi=pi_sym, g=torch.tensor([[0.0, 0.07118301194944712]], dtype=torch.float64),
+        a=torch.tensor([[0.4, 0.4]], dtype=torch.float64), c=torch.tensor([[0.6, 0.6]], dtype=torch.float64),
+        rbar=torch.zeros((1, 2), dtype=torch.float64), rexact=torch.zeros((1, 2), dtype=torch.float64), config=cfg,
+    )
+    r_hi = solve_rcd_v2_dual_batch(
+        log_pi=lp_sym, pi=pi_sym, g=torch.tensor([[0.0, 0.07118301194944718]], dtype=torch.float64),
+        a=torch.tensor([[0.4, 0.4]], dtype=torch.float64), c=torch.tensor([[0.6, 0.6]], dtype=torch.float64),
+        rbar=torch.zeros((1, 2), dtype=torch.float64), rexact=torch.zeros((1, 2), dtype=torch.float64), config=cfg,
+    )
+    assert bool(r_lo["certified"][0].item()) and (not bool(r_lo["activated"][0].item())) and r_lo["skip_reasons"][0] == "v_free_below_gamma"
+    assert bool(r_hi["certified"][0].item()) and bool(r_hi["activated"][0].item()) and r_hi["skip_reasons"][0] == "activated_free"
+
+    # Exact tie in Decimal returns side == 0
+    val_d, _, side_eq = _eval_free_v_decimal(
+        torch.log(torch.tensor([0.5, 0.5], dtype=torch.float64)),
+        torch.tensor([0.0, 1.0], dtype=torch.float64),
+        8.0,
+        0.005,
+    )
+    assert side_eq != 0
+    # Verify threshold equality guard directly when V_free equals gamma in Decimal
+    val_tie, _, side_tie = _eval_free_v_decimal(
+        torch.tensor([0.0, 0.0], dtype=torch.float64),
+        torch.tensor([0.0, 0.0], dtype=torch.float64),
+        8.0,
+        0.0,
+    )
+    assert val_tie == 0 and side_tie == 0
+
+    # 2. P1.1: wg_screen rows must still report true V_free and V_upper (> 0), not 0.0
+    g_scr = torch.tensor([[0.0, 0.04]], dtype=torch.float64)
+    r_scr = solve_rcd_v2_dual_batch(
+        log_pi=lp_sym, pi=pi_sym, g=g_scr,
+        a=torch.ones((1, 2), dtype=torch.float64), c=torch.ones((1, 2), dtype=torch.float64),
+        rbar=torch.zeros((1, 2), dtype=torch.float64), rexact=torch.zeros((1, 2), dtype=torch.float64), config=cfg,
+    )
+    exp_vf = math.log(math.cosh(0.16)) / 8.0
+    assert r_scr["skip_reasons"][0] == "wg_bound_below_gamma"
+    assert not bool(r_scr["activated"][0].item())
+    assert abs(float(r_scr["V_free"][0].item()) - exp_vf) < 1e-12
+    assert float(r_scr["V_upper"][0].item()) >= float(r_scr["V_free"][0].item()) - 1e-12
+
+    # 3. P1.10: Reference PGD returns separate best_feasible_q even when uncertified (where output q == pi)
+    lp_u = torch.log(torch.tensor([0.9, 0.1], dtype=torch.float64))
+    pgd_u = solve_rcd_v2_dual_pgd_reference(
+        log_pi=lp_u, g=torch.tensor([0.0, 1.0], dtype=torch.float64),
+        a=torch.ones(2, dtype=torch.float64), c=torch.ones(2, dtype=torch.float64),
+        rbar=torch.zeros(2, dtype=torch.float64), rexact=torch.zeros(2, dtype=torch.float64),
+        config=RCDv2Config(dual_gap_tol=1e-20, max_dual_iters=1, pgd_fallback_iters=1),
+        max_iters=2,
+    )
+    assert pgd_u["uncertified"] is True
+    assert torch.allclose(pgd_u["q"], torch.exp(lp_u), atol=1e-14)
+    assert not torch.allclose(pgd_u["best_feasible_q"], torch.exp(lp_u), atol=1e-3)
+
+    # 4. P2.1: k_eff >= n_m has pos1_prob == 0.0 when mask_pos[:, 0] == 0
+    rt = build_binary_role_table(vocab_size=8, stop_token_ids=(7,), mask_token_id=6, device="cpu")
+    pr_triv = torch.zeros((1, 2, 8), dtype=torch.float64)
+    pr_triv[0, 0, 0] = 1.0
+    pr_triv[0, 1, 0:4] = 0.25
+    res_triv = select_rcd_v2_positions_batch(
+        max_prob=pr_triv.max(dim=-1).values, sample_probs=pr_triv,
+        gen_tokens=torch.full((1, 2), 6, dtype=torch.long), gen_mask=torch.ones((1, 2), dtype=torch.bool),
+        role_table=rt, k_per_row=2, step_idx=0, total_steps=32, config=cfg,
+    )
+    assert float(res_triv["metrics"]["pos0_prob"][0].item()) == 1.0
+    assert float(res_triv["metrics"]["pos1_prob"][0].item()) == 0.0
+
+    # 5. P1.11 + P2.8: Vectorized k_eff=3 suffix sampling + compact step trace export
+    pr_k3 = torch.zeros((2, 5, 8), dtype=torch.float64)
+    pr_k3[:, 0, 0] = 1.0
+    pr_k3[:, 1, 0:4] = 0.25
+    pr_k3[:, 2, 0:2] = 0.5
+    pr_k3[:, 3, 0] = 1.0
+    pr_k3[:, 4, 7] = 1.0
+    sel_k3 = select_rcd_v2_positions_batch(
+        max_prob=pr_k3.max(dim=-1).values, sample_probs=pr_k3,
+        gen_tokens=torch.full((2, 5), 6, dtype=torch.long), gen_mask=torch.ones((2, 5), dtype=torch.bool),
+        role_table=rt, k_per_row=3, step_idx=0, total_steps=32, config=cfg,
+        generator=torch.Generator().manual_seed(11),
+    )
+    assert all(len(ix) == 3 for ix in sel_k3["selected_idx"])
+    tr = RCDv2TelemetryTracker(total_steps=32, role_table=rt, config=cfg)
+    tr.set_context(prompt_id="test_p", seed=101, draw_offset=0)
+    tr.record_batch(
+        step_idx=0,
+        rcd_v2_out=sel_k3,
+        x0=torch.zeros((2, 5), dtype=torch.long),
+        gen_tokens=torch.full((2, 5), 6, dtype=torch.long),
+        gen_mask=torch.ones((2, 5), dtype=torch.bool),
+    )
+    tr_npz = tr.export_step_trace_npz_dict()
+    assert tr_npz["duals"].shape == (2, 5)
+    assert tr_npz["slacks"].shape == (2, 5)
+    assert tr_npz["activated"].tolist() == [True, True]
