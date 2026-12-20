@@ -1,0 +1,15 @@
+{
+  "phase":"targets",
+  "seeds":[404,505],
+  "goal":"Mean EH > EGI and Recall > TLC10 with A3 (Recall > Det, lower 95% dAcc >= -3pp). Compare 2x2 timing and strength, then vary confidence of the other writes.",
+  "arms":{
+    "T2rise":{"start":2,"second_stage":4,"tail":0.085},
+    "T2high":{"start":2,"eta":0.14},
+    "TriseHigh":{"start":0,"second_stage":4,"tail":0.14},
+    "T2cool":{"start":2,"eta":0.14,"tau":0.09},
+    "TriseCool":{"start":0,"second_stage":4,"tail":0.14,"tau":0.09},
+    "T2anchor":{"start":2,"eta":0.14,"anchor":8.0},
+    "TriseAnchor":{"start":0,"second_stage":4,"tail":0.14,"anchor":8.0},
+    "T2lateCool":{"start":2,"eta":0.14,"tau":0.075,"cool_from":8}
+  }
+}

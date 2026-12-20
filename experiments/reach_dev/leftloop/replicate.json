@@ -1,0 +1,12 @@
+{
+  "phase":"replicate",
+  "seeds":[404,505],
+  "arms":{
+    "LFearly":{"start":0},
+    "LFstart1":{"start":1},
+    "LFstart2":{"start":2},
+    "LFready":{"start":0,"eta":0.05,"fallback":0.2},
+    "LFsettle":{"start":0,"eta":0.085,"second_stage":4,"tail":0.05},
+    "LFrise":{"start":0,"eta":0.05,"second_stage":4,"tail":0.085}
+  }
+}

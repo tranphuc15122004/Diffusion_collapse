@@ -1,0 +1,350 @@
+{
+  "phase": "targets10",
+  "seeds": [
+    404
+  ],
+  "partners": [
+    "rcd05",
+    "v2"
+  ],
+  "also_compare": [
+    "S24wait",
+    "S24lock",
+    "H90",
+    "H70"
+  ],
+  "base": {
+    "pair": true,
+    "budget": 0.9,
+    "cap": 0.35
+  },
+  "goal": "Test whether truncating time and confidence gap together protects accuracy. Separate quadratic penalty from cap, constrain proxy to absolute position zero, and test short lexical lists under gap restriction.",
+  "families": {
+    "early_gap": {
+      "Early3P10L50": {
+        "price": 0.1,
+        "lam": 0.5,
+        "gap_max": 0.8,
+        "end": 3
+      },
+      "Early4P10L50": {
+        "price": 0.1,
+        "lam": 0.5,
+        "gap_max": 0.8,
+        "end": 4
+      },
+      "Early6P10L50": {
+        "price": 0.1,
+        "lam": 0.5,
+        "gap_max": 0.8,
+        "end": 6
+      },
+      "Early3P10L75": {
+        "price": 0.1,
+        "lam": 0.75,
+        "gap_max": 0.8,
+        "end": 3
+      },
+      "Early4P10L75": {
+        "price": 0.1,
+        "lam": 0.75,
+        "gap_max": 0.8,
+        "end": 4
+      },
+      "Early6P10L75": {
+        "price": 0.1,
+        "lam": 0.75,
+        "gap_max": 0.8,
+        "end": 6
+      },
+      "Early3P10L100": {
+        "price": 0.1,
+        "lam": 1,
+        "gap_max": 0.8,
+        "end": 3
+      },
+      "Early4P10L100": {
+        "price": 0.1,
+        "lam": 1,
+        "gap_max": 0.8,
+        "end": 4
+      },
+      "Early6P10L100": {
+        "price": 0.1,
+        "lam": 1,
+        "gap_max": 0.8,
+        "end": 6
+      },
+      "Early3P10L150": {
+        "price": 0.1,
+        "lam": 1.5,
+        "gap_max": 0.8,
+        "end": 3
+      },
+      "Early4P10L150": {
+        "price": 0.1,
+        "lam": 1.5,
+        "gap_max": 0.8,
+        "end": 4
+      },
+      "Early6P10L150": {
+        "price": 0.1,
+        "lam": 1.5,
+        "gap_max": 0.8,
+        "end": 6
+      },
+      "Early3P25L50": {
+        "price": 0.25,
+        "lam": 0.5,
+        "gap_max": 0.8,
+        "end": 3
+      },
+      "Early4P25L50": {
+        "price": 0.25,
+        "lam": 0.5,
+        "gap_max": 0.8,
+        "end": 4
+      },
+      "Early6P25L50": {
+        "price": 0.25,
+        "lam": 0.5,
+        "gap_max": 0.8,
+        "end": 6
+      },
+      "Early3P25L75": {
+        "price": 0.25,
+        "lam": 0.75,
+        "gap_max": 0.8,
+        "end": 3
+      },
+      "Early4P25L75": {
+        "price": 0.25,
+        "lam": 0.75,
+        "gap_max": 0.8,
+        "end": 4
+      },
+      "Early6P25L75": {
+        "price": 0.25,
+        "lam": 0.75,
+        "gap_max": 0.8,
+        "end": 6
+      },
+      "Early3P25L100": {
+        "price": 0.25,
+        "lam": 1,
+        "gap_max": 0.8,
+        "end": 3
+      },
+      "Early4P25L100": {
+        "price": 0.25,
+        "lam": 1,
+        "gap_max": 0.8,
+        "end": 4
+      },
+      "Early6P25L100": {
+        "price": 0.25,
+        "lam": 1,
+        "gap_max": 0.8,
+        "end": 6
+      },
+      "Early3P25L150": {
+        "price": 0.25,
+        "lam": 1.5,
+        "gap_max": 0.8,
+        "end": 3
+      },
+      "Early4P25L150": {
+        "price": 0.25,
+        "lam": 1.5,
+        "gap_max": 0.8,
+        "end": 4
+      },
+      "Early6P25L150": {
+        "price": 0.25,
+        "lam": 1.5,
+        "gap_max": 0.8,
+        "end": 6
+      }
+    },
+    "regularized": {
+      "RegP10L50": {
+        "price": 0.1,
+        "lam": 0.5,
+        "gap_max": 0.8
+      },
+      "RegP10L75": {
+        "price": 0.1,
+        "lam": 0.75,
+        "gap_max": 0.8
+      },
+      "RegP10L150": {
+        "price": 0.1,
+        "lam": 1.5,
+        "gap_max": 0.8
+      },
+      "RegP25L50": {
+        "price": 0.25,
+        "lam": 0.5,
+        "gap_max": 0.8
+      },
+      "RegP25L75": {
+        "price": 0.25,
+        "lam": 0.75,
+        "gap_max": 0.8
+      },
+      "RegP25L150": {
+        "price": 0.25,
+        "lam": 1.5,
+        "gap_max": 0.8
+      }
+    },
+    "shortlist": {
+      "Short2P10L50": {
+        "price": 0.1,
+        "lam": 0.5,
+        "gap_max": 0.8,
+        "max_alt": 2
+      },
+      "Short4P10L50": {
+        "price": 0.1,
+        "lam": 0.5,
+        "gap_max": 0.8,
+        "max_alt": 4
+      },
+      "Short2P10L75": {
+        "price": 0.1,
+        "lam": 0.75,
+        "gap_max": 0.8,
+        "max_alt": 2
+      },
+      "Short4P10L75": {
+        "price": 0.1,
+        "lam": 0.75,
+        "gap_max": 0.8,
+        "max_alt": 4
+      },
+      "Short2P10L100": {
+        "price": 0.1,
+        "lam": 1,
+        "gap_max": 0.8,
+        "max_alt": 2
+      },
+      "Short4P10L100": {
+        "price": 0.1,
+        "lam": 1,
+        "gap_max": 0.8,
+        "max_alt": 4
+      },
+      "Short2P10L150": {
+        "price": 0.1,
+        "lam": 1.5,
+        "gap_max": 0.8,
+        "max_alt": 2
+      },
+      "Short4P10L150": {
+        "price": 0.1,
+        "lam": 1.5,
+        "gap_max": 0.8,
+        "max_alt": 4
+      },
+      "Short2P25L50": {
+        "price": 0.25,
+        "lam": 0.5,
+        "gap_max": 0.8,
+        "max_alt": 2
+      },
+      "Short4P25L50": {
+        "price": 0.25,
+        "lam": 0.5,
+        "gap_max": 0.8,
+        "max_alt": 4
+      },
+      "Short2P25L75": {
+        "price": 0.25,
+        "lam": 0.75,
+        "gap_max": 0.8,
+        "max_alt": 2
+      },
+      "Short4P25L75": {
+        "price": 0.25,
+        "lam": 0.75,
+        "gap_max": 0.8,
+        "max_alt": 4
+      },
+      "Short2P25L100": {
+        "price": 0.25,
+        "lam": 1,
+        "gap_max": 0.8,
+        "max_alt": 2
+      },
+      "Short4P25L100": {
+        "price": 0.25,
+        "lam": 1,
+        "gap_max": 0.8,
+        "max_alt": 4
+      },
+      "Short2P25L150": {
+        "price": 0.25,
+        "lam": 1.5,
+        "gap_max": 0.8,
+        "max_alt": 2
+      },
+      "Short4P25L150": {
+        "price": 0.25,
+        "lam": 1.5,
+        "gap_max": 0.8,
+        "max_alt": 4
+      }
+    },
+    "prefix": {
+      "PrefixP10L50": {
+        "price": 0.1,
+        "lam": 0.5,
+        "gap_max": 0.8,
+        "prefix": true
+      },
+      "PrefixP10L75": {
+        "price": 0.1,
+        "lam": 0.75,
+        "gap_max": 0.8,
+        "prefix": true
+      },
+      "PrefixP10L100": {
+        "price": 0.1,
+        "lam": 1,
+        "gap_max": 0.8,
+        "prefix": true
+      },
+      "PrefixP10L150": {
+        "price": 0.1,
+        "lam": 1.5,
+        "gap_max": 0.8,
+        "prefix": true
+      },
+      "PrefixP25L50": {
+        "price": 0.25,
+        "lam": 0.5,
+        "gap_max": 0.8,
+        "prefix": true
+      },
+      "PrefixP25L75": {
+        "price": 0.25,
+        "lam": 0.75,
+        "gap_max": 0.8,
+        "prefix": true
+      },
+      "PrefixP25L100": {
+        "price": 0.25,
+        "lam": 1,
+        "gap_max": 0.8,
+        "prefix": true
+      },
+      "PrefixP25L150": {
+        "price": 0.25,
+        "lam": 1.5,
+        "gap_max": 0.8,
+        "prefix": true
+      }
+    }
+  }
+}

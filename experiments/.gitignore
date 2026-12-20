@@ -1,0 +1,10 @@
+# Raw per-question outputs stay local; code, plans and reports are tracked.
+colab_runs/
+strat_cells/
+__pycache__/
+*.tgz
+*.log
+*.out
+*.csv
+reach_dev/lf_research/*.json
+reach_dev/synthetic.json

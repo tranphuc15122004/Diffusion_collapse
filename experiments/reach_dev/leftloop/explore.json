@@ -1,0 +1,14 @@
+{
+  "phase": "explore",
+  "seeds": [101,202],
+  "arms": {
+    "LFearly": {"start":0},
+    "LFweak": {"eta":0.03},
+    "LFstrong": {"eta":0.085},
+    "LFpulse": {"eta":0.11,"end":12},
+    "LFwarm": {"before":0.05},
+    "LFtwo": {"second":0.65},
+    "LFcomp": {"eta":0.10,"gain":"uncertain"},
+    "LFbranch": {"eta":0.085,"second":1.0,"adaptive_second":true}
+  }
+}

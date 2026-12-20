@@ -1,0 +1,10 @@
+{
+  "phase": "baselines",
+  "seeds": [606, 707, 404, 505],
+  "arms": {"egi": null, "tlc10": null, "pl15": null, "m3": null},
+  "primary": "LFstart1",
+  "secondary": ["LFstart2", "LFrise"],
+  "references": ["det", "pl15", "egi", "tlc10"],
+  "supplementary": ["m3", "risk", "leftFloor", "rcd05"],
+  "rule": "Compare each candidate directly against each reference. Report all six seeds, two fresh seeds, and four post-screen seeds separately. Det is available from earlier matched runs. M3 is an internal reference only."
+}

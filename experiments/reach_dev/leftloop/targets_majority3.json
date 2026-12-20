@@ -1,0 +1,9 @@
+{
+ "phase":"targets_majority3",
+ "goal":"Confirm DeferredLeft-M with its locked 404 thresholds. All 240 direct 404 generations must reproduce their cached paths before proceeding.",
+ "seeds":[505,606],
+ "aggregate":{"screen404":[404],"new505":[505],"new606":[606],"three":[404,505,606]},
+ "partners":["rcd05","v2"],
+ "replay_from":{"DeferredLeft-M":"targets_majority404"},
+ "arms":{"DeferredLeft-M":{"majority":true,"budget":0.9,"fused":["cheap","drift","dominant","early","wait","late"],"early":0.5,"residual":0.5,"threshold":0.5,"deadline":7}}
+}

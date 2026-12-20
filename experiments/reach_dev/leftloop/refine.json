@@ -1,0 +1,14 @@
+{
+  "phase":"refine",
+  "seeds":[101,202],
+  "arms":{
+    "LFstart1":{"start":1},
+    "LFstart2":{"start":2},
+    "LF065":{"start":0,"eta":0.065},
+    "LF085":{"start":0,"eta":0.085},
+    "LFrise":{"start":0,"eta":0.05,"second_stage":4,"tail":0.085},
+    "LFsettle":{"start":0,"eta":0.085,"second_stage":4,"tail":0.05},
+    "LFshort":{"start":0,"eta":0.05,"end":12},
+    "LFready":{"start":0,"eta":0.05,"fallback":0.2}
+  }
+}

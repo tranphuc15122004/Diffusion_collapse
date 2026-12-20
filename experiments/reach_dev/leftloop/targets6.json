@@ -1,0 +1,14 @@
+{
+ "phase":"targets6","seeds":[404],"partners":["rcd05","v2"],"also_compare":["P24four","F24","AriseFront","F14protect"],
+ "goal":"A3 plus each of dEH(EGI)>0 and dRecall(TLC10)>0. One stochastic pair replacement maximum. Strict TPP comparator at all other steps. Bounded departure over history. Position-only intervention with unchanged token sampling law.",
+ "arms":{
+   "Hflat":{"pair":true,"budget":0.70,"flat":true},
+   "H70":{"pair":true,"budget":0.70},
+   "H35":{"pair":true,"budget":0.35},
+   "H90":{"pair":true,"budget":0.90,"cap":0.35},
+   "Hwait":{"pair":true,"budget":0.70,"start":1},
+   "Hcurrent":{"pair":true,"budget":0.70,"persistent":false},
+   "Hcheap":{"pair":true,"budget":0.70,"price":0.08,"rho":0.25},
+   "Hsafe":{"pair":true,"budget":0.70,"price":0.45,"rho":1.5}
+ }
+}

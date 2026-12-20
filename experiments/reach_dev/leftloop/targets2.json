@@ -1,0 +1,16 @@
+{
+  "phase":"targets2",
+  "seeds":[404],
+  "goal":"Gate on A3, dEH vs EGI positive, dRecall vs TLC10 positive. Only passers may add 505 and 606.",
+  "also_compare":["TriseAnchor"],
+  "arms":{
+    "A2mid":{"start":2,"eta":0.085,"anchor":8.0},
+    "AriseMid":{"start":0,"second_stage":4,"tail":0.085,"anchor":8.0},
+    "AriseFront":{"start":0,"eta":0.14,"second_stage":4,"tail":0.085,"anchor":8.0},
+    "AriseSettle":{"start":0,"second_stage":4,"tail":0.14,"anchor":8.0,"settle":8},
+    "A2settle":{"start":2,"eta":0.14,"anchor":8.0,"settle":4},
+    "A2split":{"start":2,"eta":0.14,"settle":2},
+    "AriseSplit":{"start":0,"second_stage":4,"tail":0.14,"settle":1},
+    "AriseLex":{"start":0,"second_stage":4,"tail":0.14,"anchor":8.0,"settle":4,"lex_gain":5.0,"lex_steps":2}
+  }
+}

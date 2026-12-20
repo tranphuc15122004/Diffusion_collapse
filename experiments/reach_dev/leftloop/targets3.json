@@ -1,0 +1,14 @@
+{
+  "phase":"targets3","seeds":[404],"also_compare":["AriseFront","AriseLex"],
+  "goal":"One seed. Require A3, dEH vs EGI > 0 and dRecall vs TLC10 > 0 before 505 and 606. Concentrate early intervention on diffuse lexical opportunities.",
+  "arms":{
+    "F24":{"start":0,"eta":0.24,"second_stage":4,"tail":0.085,"anchor":8.0},
+    "F24unc":{"start":0,"eta":0.24,"second_stage":4,"tail":0.085,"anchor":8.0,"gain":"uncertain"},
+    "F35unc":{"start":0,"eta":0.35,"second_stage":4,"tail":0.085,"anchor":8.0,"gain":"uncertain"},
+    "F24protect":{"start":0,"eta":0.24,"second_stage":4,"tail":0.085,"anchor":8.0,"protect":0.35},
+    "F14protect":{"start":0,"eta":0.14,"second_stage":4,"tail":0.085,"anchor":8.0,"protect":0.35},
+    "F24prefix":{"start":0,"eta":0.24,"second_stage":4,"tail":0.085,"anchor":8.0,"protect":0.35,"abs0":true,"settle":4},
+    "F24lex":{"start":0,"eta":0.24,"second_stage":4,"tail":0.085,"anchor":8.0,"protect":0.35,"lex_steps":1,"lex_gain":7.0},
+    "F24delay":{"start":2,"eta":0.24,"second_stage":6,"tail":0.085,"anchor":8.0,"protect":0.35}
+  }
+}

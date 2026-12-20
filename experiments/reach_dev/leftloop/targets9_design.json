@@ -1,0 +1,267 @@
+{
+  "phase": "targets9",
+  "seeds": [
+    404
+  ],
+  "partners": [
+    "rcd05",
+    "v2"
+  ],
+  "also_compare": [
+    "S24wait",
+    "S24lock",
+    "H90",
+    "H70"
+  ],
+  "base": {
+    "pair": true,
+    "budget": 0.9,
+    "cap": 0.35
+  },
+  "goal": "Cross the late-risk cutoff, leading-alternative truncation, gap cutoff and drift fee with cap and price. Exclude previously tested exact specs. Keep all three gates fixed.",
+  "families": {
+    "gap": {
+      "G80C30P10": {
+        "gap_max": 0.8,
+        "cap": 0.3,
+        "price": 0.1
+      },
+      "G80C30P25": {
+        "gap_max": 0.8,
+        "cap": 0.3,
+        "price": 0.25
+      },
+      "G80C30P40": {
+        "gap_max": 0.8,
+        "cap": 0.3,
+        "price": 0.4
+      },
+      "G80C35P10": {
+        "gap_max": 0.8,
+        "cap": 0.35,
+        "price": 0.1
+      },
+      "G80C35P40": {
+        "gap_max": 0.8,
+        "cap": 0.35,
+        "price": 0.4
+      },
+      "G80C40P10": {
+        "gap_max": 0.8,
+        "cap": 0.4,
+        "price": 0.1
+      },
+      "G80C40P25": {
+        "gap_max": 0.8,
+        "cap": 0.4,
+        "price": 0.25
+      },
+      "G80C40P40": {
+        "gap_max": 0.8,
+        "cap": 0.4,
+        "price": 0.4
+      },
+      "G80C45P10": {
+        "gap_max": 0.8,
+        "cap": 0.45,
+        "price": 0.1
+      },
+      "G80C45P25": {
+        "gap_max": 0.8,
+        "cap": 0.45,
+        "price": 0.25
+      },
+      "G80C45P40": {
+        "gap_max": 0.8,
+        "cap": 0.45,
+        "price": 0.4
+      }
+    },
+    "dominant": {
+      "Alt1C30P10": {
+        "max_alt": 1,
+        "cap": 0.3,
+        "price": 0.1
+      },
+      "Alt1C30P25": {
+        "max_alt": 1,
+        "cap": 0.3,
+        "price": 0.25
+      },
+      "Alt1C30P40": {
+        "max_alt": 1,
+        "cap": 0.3,
+        "price": 0.4
+      },
+      "Alt1C35P10": {
+        "max_alt": 1,
+        "cap": 0.35,
+        "price": 0.1
+      },
+      "Alt1C35P40": {
+        "max_alt": 1,
+        "cap": 0.35,
+        "price": 0.4
+      },
+      "Alt1C40P10": {
+        "max_alt": 1,
+        "cap": 0.4,
+        "price": 0.1
+      },
+      "Alt1C40P25": {
+        "max_alt": 1,
+        "cap": 0.4,
+        "price": 0.25
+      },
+      "Alt1C40P40": {
+        "max_alt": 1,
+        "cap": 0.4,
+        "price": 0.4
+      },
+      "Alt1C45P10": {
+        "max_alt": 1,
+        "cap": 0.45,
+        "price": 0.1
+      },
+      "Alt1C45P25": {
+        "max_alt": 1,
+        "cap": 0.45,
+        "price": 0.25
+      },
+      "Alt1C45P40": {
+        "max_alt": 1,
+        "cap": 0.45,
+        "price": 0.4
+      }
+    },
+    "early": {
+      "End4C30P10": {
+        "end": 4,
+        "cap": 0.3,
+        "price": 0.1
+      },
+      "End4C30P25": {
+        "end": 4,
+        "cap": 0.3,
+        "price": 0.25
+      },
+      "End4C30P40": {
+        "end": 4,
+        "cap": 0.3,
+        "price": 0.4
+      },
+      "End4C35P10": {
+        "end": 4,
+        "cap": 0.35,
+        "price": 0.1
+      },
+      "End4C35P40": {
+        "end": 4,
+        "cap": 0.35,
+        "price": 0.4
+      },
+      "End4C40P10": {
+        "end": 4,
+        "cap": 0.4,
+        "price": 0.1
+      },
+      "End4C40P25": {
+        "end": 4,
+        "cap": 0.4,
+        "price": 0.25
+      },
+      "End4C40P40": {
+        "end": 4,
+        "cap": 0.4,
+        "price": 0.4
+      },
+      "End4C45P10": {
+        "end": 4,
+        "cap": 0.45,
+        "price": 0.1
+      },
+      "End4C45P25": {
+        "end": 4,
+        "cap": 0.45,
+        "price": 0.25
+      },
+      "End4C45P40": {
+        "end": 4,
+        "cap": 0.45,
+        "price": 0.4
+      }
+    },
+    "drift": {
+      "FeeC30P10": {
+        "gap_max": 0.8,
+        "tv_fee": 0.25,
+        "cap": 0.3,
+        "price": 0.1
+      },
+      "FeeC30P25": {
+        "gap_max": 0.8,
+        "tv_fee": 0.25,
+        "cap": 0.3,
+        "price": 0.25
+      },
+      "FeeC30P40": {
+        "gap_max": 0.8,
+        "tv_fee": 0.25,
+        "cap": 0.3,
+        "price": 0.4
+      },
+      "FeeC35P10": {
+        "gap_max": 0.8,
+        "tv_fee": 0.25,
+        "cap": 0.35,
+        "price": 0.1
+      },
+      "FeeC35P40": {
+        "gap_max": 0.8,
+        "tv_fee": 0.25,
+        "cap": 0.35,
+        "price": 0.4
+      },
+      "FeeC40P10": {
+        "gap_max": 0.8,
+        "tv_fee": 0.25,
+        "cap": 0.4,
+        "price": 0.1
+      },
+      "FeeC40P25": {
+        "gap_max": 0.8,
+        "tv_fee": 0.25,
+        "cap": 0.4,
+        "price": 0.25
+      },
+      "FeeC40P40": {
+        "gap_max": 0.8,
+        "tv_fee": 0.25,
+        "cap": 0.4,
+        "price": 0.4
+      },
+      "FeeC45P10": {
+        "gap_max": 0.8,
+        "tv_fee": 0.25,
+        "cap": 0.45,
+        "price": 0.1
+      },
+      "FeeC45P25": {
+        "gap_max": 0.8,
+        "tv_fee": 0.25,
+        "cap": 0.45,
+        "price": 0.25
+      },
+      "FeeC45P40": {
+        "gap_max": 0.8,
+        "tv_fee": 0.25,
+        "cap": 0.45,
+        "price": 0.4
+      },
+      "FeeC35P25": {
+        "gap_max": 0.8,
+        "tv_fee": 0.25
+      }
+    }
+  }
+}

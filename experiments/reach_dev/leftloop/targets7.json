@@ -1,0 +1,14 @@
+{
+ "phase":"targets7","seeds":[404],"partners":["rcd05","v2"],"also_compare":["H90","H70","S24wait","S24both"],
+ "goal":"Factor hazard cap vs episode budget, include the flat high-budget control, separate persistence and the K in the proxy. Every method generates 8 draws. A3, dEH EGI >0, dRec TLC10>0 required.",
+ "arms":{
+  "B90flat":{"pair":true,"budget":0.90,"cap":0.35,"flat":true},
+  "B70cap35":{"pair":true,"budget":0.70,"cap":0.35},
+  "B90cap24":{"pair":true,"budget":0.90,"cap":0.24},
+  "B90now":{"pair":true,"budget":0.90,"cap":0.35,"persistent":false},
+  "B90wait":{"pair":true,"budget":0.90,"cap":0.35,"start":1},
+  "B90k2":{"pair":true,"budget":0.90,"cap":0.35,"marks":2},
+  "B90k16":{"pair":true,"budget":0.90,"cap":0.35,"marks":16},
+  "B90cap45":{"pair":true,"budget":0.90,"cap":0.45}
+ }
+}

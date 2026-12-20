@@ -1,0 +1,15 @@
+{
+ "phase":"targets5","seeds":[404],"partners":["rcd05","v2"],
+ "also_compare":["P24four","F24","AriseFront","F14protect"],
+ "goal":"Screen on 404 with unchanged A3, EGI and TLC10 gates. Report paired RCD-05 and v2 as supplementary. Track the distribution at the same absolute mask across steps.",
+ "arms":{
+   "S24soft":{"start":0,"eta":0.24,"second_stage":4,"tail":0.085,"anchor":8,"tv":"soft"},
+   "S24hard":{"start":0,"eta":0.24,"second_stage":4,"tail":0.085,"anchor":8,"tv":"hard","tolerance":0.25},
+   "S24lock":{"start":0,"eta":0.24,"second_stage":4,"tail":0.085,"anchor":8,"tv":"lock","tolerance":0.25},
+   "S24wait":{"start":1,"eta":0.24,"second_stage":4,"tail":0.085,"anchor":8,"tv":"lock","tolerance":0.25},
+   "S24both":{"start":1,"eta":0.24,"second_stage":4,"tail":0.085,"anchor":8,"tv":"lock","tolerance":0.35,"max_conf":0.75},
+   "S2soft":{"start":2,"eta":0.32,"second_stage":6,"tail":0.085,"anchor":8,"tv":"soft"},
+   "S24later":{"start":0,"eta":0.24,"second_stage":4,"tail":0.085,"anchor":8,"tv":"lock","tv_from":4,"tolerance":0.2},
+   "S24reverse":{"start":1,"eta":0.24,"second_stage":4,"tail":0.085,"anchor":8,"tv":"reverse","tolerance":0.25}
+ }
+}

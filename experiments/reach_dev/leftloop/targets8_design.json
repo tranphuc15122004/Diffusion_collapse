@@ -1,0 +1,28 @@
+{
+  "phase":"targets8",
+  "seeds":[404],
+  "partners":["rcd05","v2"],
+  "also_compare":["S24wait","S24lock","H90","H70"],
+  "base":{"pair":true,"budget":0.9,"cap":0.35},
+  "goal":"Four pre-specified families around H90. Reuse the same fixed noise bank by date and seed. No per-prompt tuning. Promote only strict A3 plus positive EH vs EGI and Recall vs TLC10.",
+  "families":{
+    "time":{
+       "TimeEnd2":{"end":2},"TimeEnd4":{"end":4},"TimeEnd6":{"end":6},
+       "Time12":{"start":1,"end":3},"Time14":{"start":1,"end":5},
+       "Time23":{"start":2,"end":4},"Time2":{"start":2},"Time3":{"start":3}
+    },
+    "alt":{
+       "Alt1":{"max_alt":1},"Alt2":{"max_alt":2},"Alt4":{"max_alt":4},"Alt8":{"max_alt":8},
+       "Alt16":{"max_alt":16},"AltMin20":{"mass_min":0.20},"AltMin30":{"mass_min":0.30},"AltMin40":{"mass_min":0.40}
+    },
+    "history":{
+       "Drift10":{"tv_max":0.10},"Drift25":{"tv_max":0.25},"Drift40":{"tv_max":0.40},
+       "DriftFee25":{"tv_fee":0.25},"DriftFee1":{"tv_fee":1.0},
+       "DriftWait10":{"start":1,"tv_max":0.10},"DriftWait25":{"start":1,"tv_max":0.25},"DriftWait40":{"start":1,"tv_max":0.40}
+    },
+    "cost":{
+       "Cost10":{"price":0.1},"Cost20":{"price":0.2},"Cost35":{"price":0.35},"Cost45":{"price":0.45},
+       "Cost60":{"price":0.6},"Gap50":{"gap_max":0.50},"Gap65":{"gap_max":0.65},"Gap80":{"gap_max":0.80}
+    }
+  }
+}

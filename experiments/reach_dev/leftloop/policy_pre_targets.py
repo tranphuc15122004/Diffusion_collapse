@@ -1,0 +1,57 @@
+"""Pure position selection. No use of answers or other trajectories."""
+from unittest.mock import patch
+import torch
+from src import rcd_sampler
+from .. import rollout as base
+from ..round2_policy import sample as old_sample
+
+def policy(kw,t,h):
+    a=kw['a_rows']
+    pos=kw['mask_pos']
+    m=kw['m_rows'].double().clamp(0,1)
+    if t<h.get('start',4):return a,h.get('before',0.)
+    if t>=h.get('end',32):return a,h.get('after',0.)
+    eta=h.get('eta',.05)
+    weights=torch.zeros_like(a)
+    weights[:,0]=1.
+    if a.shape[1]>1:
+        weights[:,1]=h.get('second',0.)
+        if h.get('adaptive_second'):
+            weights[:,1]*=(1.-m[:,1])*(1.-kw['e_rows'][:,0].clamp(0,1))
+    if h.get('decay') is not None:
+        weights[:]=h['decay']**torch.arange(a.shape[1],device=a.device,dtype=a.dtype)
+    gain=h.get('gain','flat')
+    if gain=='uncertain':weights*=1.-.8*m[:,:1]
+    elif gain=='confident':weights*=.2+.8*m[:,:1]
+    elif gain=='peak':weights*=.15+3.4*m[:,:1]*(1.-m[:,:1])
+    elif gain!='flat':raise ValueError(gain)
+    if 'fade' in h:
+        weights*=max(0.,1.-(t-h.get('start',4))/h['fade'])
+    if 'second_stage' in h and t>=h['second_stage']:
+        eta=h['tail']
+    if h.get('abs0'):
+        weights*=(pos[:,:1]==0)
+    if h.get('fallback') is not None:
+        weights=torch.where(m[:,:1]<h['fallback'],torch.ones_like(weights),weights)
+    return a*weights,eta
+
+def sample(model,tok,proto,table,item,seed,name,h):
+    args=(model,tok,proto,table,item,seed,name)
+    if h is None:return old_sample(*args)
+    base.ARMS[name]=dict(base.ARMS['rcd05'])
+    original=rcd_sampler._solve_uniform_k_batch
+    trace=[]
+    def solve(**kw):
+        t=len(trace)
+        a,eta=policy(kw,t,h)
+        out=original(**dict(kw,a_rows=a,eta=eta,floor_mode='squared' if eta else 'none'))
+        assert out['converged'].all() and out['floor_viol'].max()<=1e-6
+        trace.append([int(out['binding'].sum()),float(out['kl_vs_plam'].mean()),
+            float(out['tv_vs_plam'].mean()),float(out['exp_rbar'].mean()),
+            float(out['floor_viol'].max()),float(out['pos0_prob'].mean())])
+        return out
+    with patch.object(rcd_sampler,'_solve_uniform_k_batch',solve):
+        row=base.rollout(*args)
+    assert len(trace)==32
+    row['lf_trace']=trace
+    return row

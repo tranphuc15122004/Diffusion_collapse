@@ -1,0 +1,16 @@
+{
+  "phase":"fresh",
+  "seeds":[606,707],
+  "primary":"LFstart1",
+  "secondary":["LFstart2","LFrise"],
+  "rule":"Pair separately against rcd05. All three means must be positive on the two fresh seeds. Check each seed, leave-two-out and paired 95% prompt intervals separately.",
+  "arms":{
+    "rcd05":null,
+    "leftFloor":null,
+    "risk":null,
+    "det":null,
+    "LFstart1":{"start":1},
+    "LFstart2":{"start":2},
+    "LFrise":{"start":0,"eta":0.05,"second_stage":4,"tail":0.085}
+  }
+}

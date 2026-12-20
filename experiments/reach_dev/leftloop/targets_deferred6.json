@@ -1,0 +1,65 @@
+{
+  "phase": "targets_deferred6",
+  "goal": "Only after passing the combined three-seed gate. Include v2 707. Average seeds within each prompt.",
+  "seeds": [
+    101,
+    202,
+    707
+  ],
+  "partners": [
+    "rcd05",
+    "v2"
+  ],
+  "v2_extra": [
+    707
+  ],
+  "aggregate": {
+    "three": [
+      404,
+      505,
+      606
+    ],
+    "all": [
+      101,
+      202,
+      404,
+      505,
+      606,
+      707
+    ],
+    "excluding404": [
+      101,
+      202,
+      505,
+      606,
+      707
+    ],
+    "new101": [
+      101
+    ],
+    "new202": [
+      202
+    ],
+    "new707": [
+      707
+    ]
+  },
+  "arms": {
+    "DeferredLeft-M": {
+      "majority": true,
+      "budget": 0.9,
+      "fused": [
+        "cheap",
+        "drift",
+        "dominant",
+        "early",
+        "wait",
+        "late"
+      ],
+      "early": 0.5,
+      "residual": 0.5,
+      "threshold": 0.5,
+      "deadline": 7
+    }
+  }
+}

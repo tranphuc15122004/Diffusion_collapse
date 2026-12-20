@@ -1,0 +1,220 @@
+{
+  "phase": "targets11",
+  "seeds": [
+    404
+  ],
+  "partners": [
+    "rcd05",
+    "v2"
+  ],
+  "also_compare": [
+    "S24wait",
+    "S24lock",
+    "H90",
+    "H70"
+  ],
+  "base": {
+    "pair": true,
+    "budget": 0.9,
+    "cap": 0.35
+  },
+  "goal": "Last bounded screen of the one-swap family. Reject overly confident left positions in addition to a gap cutoff, compare with minimum persistent alternative mass at the same thresholds. Stop tuning this family on 404 after this screen.",
+  "families": {
+    "band": {
+      "BandT3P10V35": {
+        "price": 0.1,
+        "end": 3,
+        "gap_max": 0.8,
+        "m_max": 0.35
+      },
+      "BandT3P10V50": {
+        "price": 0.1,
+        "end": 3,
+        "gap_max": 0.8,
+        "m_max": 0.5
+      },
+      "BandT3P10V65": {
+        "price": 0.1,
+        "end": 3,
+        "gap_max": 0.8,
+        "m_max": 0.65
+      },
+      "BandT3P10V80": {
+        "price": 0.1,
+        "end": 3,
+        "gap_max": 0.8,
+        "m_max": 0.8
+      },
+      "BandT3P25V35": {
+        "price": 0.25,
+        "end": 3,
+        "gap_max": 0.8,
+        "m_max": 0.35
+      },
+      "BandT3P25V50": {
+        "price": 0.25,
+        "end": 3,
+        "gap_max": 0.8,
+        "m_max": 0.5
+      },
+      "BandT3P25V65": {
+        "price": 0.25,
+        "end": 3,
+        "gap_max": 0.8,
+        "m_max": 0.65
+      },
+      "BandT3P25V80": {
+        "price": 0.25,
+        "end": 3,
+        "gap_max": 0.8,
+        "m_max": 0.8
+      },
+      "BandT8P10V35": {
+        "price": 0.1,
+        "end": 8,
+        "gap_max": 0.8,
+        "m_max": 0.35
+      },
+      "BandT8P10V50": {
+        "price": 0.1,
+        "end": 8,
+        "gap_max": 0.8,
+        "m_max": 0.5
+      },
+      "BandT8P10V65": {
+        "price": 0.1,
+        "end": 8,
+        "gap_max": 0.8,
+        "m_max": 0.65
+      },
+      "BandT8P10V80": {
+        "price": 0.1,
+        "end": 8,
+        "gap_max": 0.8,
+        "m_max": 0.8
+      },
+      "BandT8P25V35": {
+        "price": 0.25,
+        "end": 8,
+        "gap_max": 0.8,
+        "m_max": 0.35
+      },
+      "BandT8P25V50": {
+        "price": 0.25,
+        "end": 8,
+        "gap_max": 0.8,
+        "m_max": 0.5
+      },
+      "BandT8P25V65": {
+        "price": 0.25,
+        "end": 8,
+        "gap_max": 0.8,
+        "m_max": 0.65
+      },
+      "BandT8P25V80": {
+        "price": 0.25,
+        "end": 8,
+        "gap_max": 0.8,
+        "m_max": 0.8
+      }
+    },
+    "tail": {
+      "MassT3P10V35": {
+        "price": 0.1,
+        "end": 3,
+        "gap_max": 0.8,
+        "mass_min": 0.35
+      },
+      "MassT3P10V50": {
+        "price": 0.1,
+        "end": 3,
+        "gap_max": 0.8,
+        "mass_min": 0.5
+      },
+      "MassT3P10V65": {
+        "price": 0.1,
+        "end": 3,
+        "gap_max": 0.8,
+        "mass_min": 0.65
+      },
+      "MassT3P10V80": {
+        "price": 0.1,
+        "end": 3,
+        "gap_max": 0.8,
+        "mass_min": 0.8
+      },
+      "MassT3P25V35": {
+        "price": 0.25,
+        "end": 3,
+        "gap_max": 0.8,
+        "mass_min": 0.35
+      },
+      "MassT3P25V50": {
+        "price": 0.25,
+        "end": 3,
+        "gap_max": 0.8,
+        "mass_min": 0.5
+      },
+      "MassT3P25V65": {
+        "price": 0.25,
+        "end": 3,
+        "gap_max": 0.8,
+        "mass_min": 0.65
+      },
+      "MassT3P25V80": {
+        "price": 0.25,
+        "end": 3,
+        "gap_max": 0.8,
+        "mass_min": 0.8
+      },
+      "MassT8P10V35": {
+        "price": 0.1,
+        "end": 8,
+        "gap_max": 0.8,
+        "mass_min": 0.35
+      },
+      "MassT8P10V50": {
+        "price": 0.1,
+        "end": 8,
+        "gap_max": 0.8,
+        "mass_min": 0.5
+      },
+      "MassT8P10V65": {
+        "price": 0.1,
+        "end": 8,
+        "gap_max": 0.8,
+        "mass_min": 0.65
+      },
+      "MassT8P10V80": {
+        "price": 0.1,
+        "end": 8,
+        "gap_max": 0.8,
+        "mass_min": 0.8
+      },
+      "MassT8P25V35": {
+        "price": 0.25,
+        "end": 8,
+        "gap_max": 0.8,
+        "mass_min": 0.35
+      },
+      "MassT8P25V50": {
+        "price": 0.25,
+        "end": 8,
+        "gap_max": 0.8,
+        "mass_min": 0.5
+      },
+      "MassT8P25V65": {
+        "price": 0.25,
+        "end": 8,
+        "gap_max": 0.8,
+        "mass_min": 0.65
+      },
+      "MassT8P25V80": {
+        "price": 0.25,
+        "end": 8,
+        "gap_max": 0.8,
+        "mass_min": 0.8
+      }
+    }
+  }
+}

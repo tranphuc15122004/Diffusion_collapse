@@ -1,0 +1,14 @@
+{
+  "phase":"targets4","seeds":[404],"also_compare":["F24","F14protect","AriseFront"],
+  "goal":"Require A3, dEH vs EGI > 0, dRec vs TLC10 > 0 before adding seeds. Separate lexical intervention from confidence protection in time.",
+  "arms":{
+    "P24two":{"start":0,"eta":0.24,"second_stage":4,"tail":0.085,"anchor":8.0,"protect":0.35,"guard_after":2},
+    "P24four":{"start":0,"eta":0.24,"second_stage":4,"tail":0.085,"anchor":8.0,"protect":0.35,"guard_after":4},
+    "P24done":{"start":0,"eta":0.24,"second_stage":4,"tail":0.085,"anchor":8.0,"protect":0.35,"guard_after_prefix":true},
+    "P24loose":{"start":0,"eta":0.24,"second_stage":4,"tail":0.085,"anchor":8.0,"protect":0.70},
+    "P24fade":{"start":0,"eta":0.24,"second_stage":4,"tail":0.085,"anchor":8.0,"protect":0.35,"no_pair_lock":true},
+    "P18":{"start":0,"eta":0.18,"second_stage":4,"tail":0.085,"anchor":8.0},
+    "P18four":{"start":0,"eta":0.18,"second_stage":4,"tail":0.085,"anchor":8.0,"protect":0.35,"guard_after":4},
+    "P24gap":{"start":0,"eta":0.24,"second_stage":4,"tail":0.085,"anchor":8.0,"protect":0.35,"guard_until":2}
+  }
+}

@@ -1,0 +1,200 @@
+{
+  "phase": "targets12",
+  "engine": "record",
+  "seeds": [
+    404
+  ],
+  "partners": [
+    "rcd05",
+    "v2"
+  ],
+  "also_compare": [
+    "S24wait",
+    "H90",
+    "MassT3P10V50",
+    "BandT3P10V65"
+  ],
+  "base": {
+    "pair": true,
+    "record": true,
+    "budget": 0.9
+  },
+  "goal": "Record process for cumulative activation, evaluated with identical cached trajectories. Current mass, adjacent overlap and a four-step lower bound. Repeated score control for each multi-step window at copies=2. No per-prompt selection. Pass all three gates on 404 before 505+606.",
+  "families": {
+    "record": {
+      "RecT3W1K1": {
+        "start": 3,
+        "window": 1,
+        "copies": 1
+      },
+      "RecT3W1K2": {
+        "start": 3,
+        "window": 1,
+        "copies": 2
+      },
+      "RecT3W1K4": {
+        "start": 3,
+        "window": 1,
+        "copies": 4
+      },
+      "RecT3W2K1": {
+        "start": 3,
+        "window": 2,
+        "copies": 1
+      },
+      "RecT3W2K2": {
+        "start": 3,
+        "window": 2,
+        "copies": 2
+      },
+      "RecT3W2K4": {
+        "start": 3,
+        "window": 2,
+        "copies": 4
+      },
+      "RecT3W4K1": {
+        "start": 3,
+        "window": 4,
+        "copies": 1
+      },
+      "RecT3W4K2": {
+        "start": 3,
+        "window": 4,
+        "copies": 2
+      },
+      "RecT3W4K4": {
+        "start": 3,
+        "window": 4,
+        "copies": 4
+      },
+      "RecT6W1K1": {
+        "start": 6,
+        "window": 1,
+        "copies": 1
+      },
+      "RecT6W1K2": {
+        "start": 6,
+        "window": 1,
+        "copies": 2
+      },
+      "RecT6W1K4": {
+        "start": 6,
+        "window": 1,
+        "copies": 4
+      },
+      "RecT6W2K1": {
+        "start": 6,
+        "window": 2,
+        "copies": 1
+      },
+      "RecT6W2K2": {
+        "start": 6,
+        "window": 2,
+        "copies": 2
+      },
+      "RecT6W2K4": {
+        "start": 6,
+        "window": 2,
+        "copies": 4
+      },
+      "RecT6W4K1": {
+        "start": 6,
+        "window": 4,
+        "copies": 1
+      },
+      "RecT6W4K2": {
+        "start": 6,
+        "window": 4,
+        "copies": 2
+      },
+      "RecT6W4K4": {
+        "start": 6,
+        "window": 4,
+        "copies": 4
+      },
+      "RecT7W1K1": {
+        "start": 7,
+        "window": 1,
+        "copies": 1
+      },
+      "RecT7W1K2": {
+        "start": 7,
+        "window": 1,
+        "copies": 2
+      },
+      "RecT7W1K4": {
+        "start": 7,
+        "window": 1,
+        "copies": 4
+      },
+      "RecT7W2K1": {
+        "start": 7,
+        "window": 2,
+        "copies": 1
+      },
+      "RecT7W2K2": {
+        "start": 7,
+        "window": 2,
+        "copies": 2
+      },
+      "RecT7W2K4": {
+        "start": 7,
+        "window": 2,
+        "copies": 4
+      },
+      "RecT7W4K1": {
+        "start": 7,
+        "window": 4,
+        "copies": 1
+      },
+      "RecT7W4K2": {
+        "start": 7,
+        "window": 4,
+        "copies": 2
+      },
+      "RecT7W4K4": {
+        "start": 7,
+        "window": 4,
+        "copies": 4
+      }
+    },
+    "control": {
+      "RepeatT3W1K2": {
+        "start": 3,
+        "window": 1,
+        "copies": 2,
+        "repeated": true
+      },
+      "RepeatT3W2K2": {
+        "start": 3,
+        "window": 2,
+        "copies": 2,
+        "repeated": true
+      },
+      "RepeatT3W4K2": {
+        "start": 3,
+        "window": 4,
+        "copies": 2,
+        "repeated": true
+      },
+      "RepeatT6W1K2": {
+        "start": 6,
+        "window": 1,
+        "copies": 2,
+        "repeated": true
+      },
+      "RepeatT6W2K2": {
+        "start": 6,
+        "window": 2,
+        "copies": 2,
+        "repeated": true
+      },
+      "RepeatT6W4K2": {
+        "start": 6,
+        "window": 4,
+        "copies": 2,
+        "repeated": true
+      }
+    }
+  }
+}

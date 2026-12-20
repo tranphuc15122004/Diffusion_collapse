@@ -1,0 +1,10 @@
+{
+  "phase":"targets_fused3",
+  "goal":"Validate the frozen single position rule against all 240 DEV 404 draws. Report 505 and 606 separately, together and pooled with 404.",
+  "seeds":[505,606],
+  "aggregate":{"screen404":[404],"new505":[505],"new606":[606],"three":[404,505,606]},
+  "partners":["rcd05","v2"],
+  "add_v2_606":true,
+  "replay_from":{"DeferredLeft":"targets_fuse404"},
+  "arms":{"DeferredLeft":{"fused":["cheap","drift","dominant","early","wait","late"],"budget":0.9}}
+}
