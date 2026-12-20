@@ -1,0 +1,8 @@
+split,arm,draws,fired,rescue,loss,switch
+current,GuardFloor,720,622,30,41,175
+three,GuardFloor,720,624,35,29,185
+all,GuardFloor,1440,1246,65,70,360
+excluding404,GuardFloor,1200,1036,53,62,293
+new101,GuardFloor,240,206,14,13,53
+new202,GuardFloor,240,206,9,11,66
+new707,GuardFloor,240,210,7,17,56

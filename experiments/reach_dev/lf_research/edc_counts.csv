@@ -1,0 +1,6 @@
+split,total,A3,recall,eh,triple,gate,passed
+screen404,21,21,21,21,21,21,Stable4|StablePair|Pair75|Distinct4|Hist4|Hist6|Hist8|Distinct90|ExactRaw8|ExactStable8|Overlap4|Flat4|Flat6|TailPair|Later6|Tail4|Light4|BinOverlap50|BinStable50|BinStable30|BinFull30
+new505,21,3,0,0,0,0,
+new606,21,1,5,0,21,0,
+current,21,0,0,0,4,0,
+three,21,5,10,0,21,0,

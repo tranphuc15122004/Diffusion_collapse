@@ -1,0 +1,109 @@
+{
+  "verdict": "supported",
+  "families": {
+    "dream": {
+      "n_questions": 30,
+      "arms": {
+        "entropy_default": {
+          "trunc_rate": 0.7791666666666667,
+          "active_len": 16.158333333333335
+        },
+        "entropy_t1": {
+          "trunc_rate": 0.075,
+          "active_len": 69.77083333333333
+        },
+        "entropy_stopexact": {
+          "trunc_rate": 0.075,
+          "active_len": 78.12083333333334
+        },
+        "lcr_stopexact": {
+          "trunc_rate": 0.35833333333333334,
+          "active_len": 45.291666666666664
+        },
+        "ltr_default": {
+          "trunc_rate": 0.14583333333333334,
+          "active_len": 75.55
+        },
+        "ltr_stopexact": {
+          "trunc_rate": 0.14583333333333334,
+          "active_len": 77.24166666666666
+        }
+      },
+      "P1": {
+        "trunc_drop": 0.7041666666666667,
+        "ci": [
+          0.5625,
+          0.8291666666666667
+        ],
+        "p_value": 0.0,
+        "pass": true
+      },
+      "P2": {
+        "gap_default": 59.391666666666666,
+        "gap_stopexact": 0.8791666666666771,
+        "pass": true
+      },
+      "P3": {
+        "lcr_excess_trunc": 0.2833333333333333,
+        "ci": [
+          0.15,
+          0.42083333333333334
+        ],
+        "p_value": 0.0003,
+        "pass": true
+      }
+    },
+    "llada": {
+      "n_questions": 30,
+      "arms": {
+        "entropy_default": {
+          "trunc_rate": 0.7,
+          "active_len": 30.033333333333335
+        },
+        "entropy_t1": {
+          "trunc_rate": 0.2,
+          "active_len": 73.5
+        },
+        "entropy_stopexact": {
+          "trunc_rate": 0.19583333333333333,
+          "active_len": 72.4125
+        },
+        "lcr_stopexact": {
+          "trunc_rate": 0.3458333333333333,
+          "active_len": 57.4125
+        },
+        "ltr_default": {
+          "trunc_rate": 0.15833333333333333,
+          "active_len": 88.13333333333334
+        },
+        "ltr_stopexact": {
+          "trunc_rate": 0.15833333333333333,
+          "active_len": 90.13333333333334
+        }
+      },
+      "P1": {
+        "trunc_drop": 0.5041666666666667,
+        "ci": [
+          0.35833333333333334,
+          0.6416666666666667
+        ],
+        "p_value": 0.0,
+        "pass": true
+      },
+      "P2": {
+        "gap_default": 58.10000000000001,
+        "gap_stopexact": 17.720833333333346,
+        "pass": true
+      },
+      "P3": {
+        "lcr_excess_trunc": 0.15,
+        "ci": [
+          0.05416666666666667,
+          0.25833333333333336
+        ],
+        "p_value": 0.0083,
+        "pass": false
+      }
+    }
+  }
+}

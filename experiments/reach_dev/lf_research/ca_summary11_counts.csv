@@ -1,0 +1,6 @@
+split,n,A3,recall,eh,triple,gate,passed
+screen404,22,22,22,22,22,22,ProbFlat|ProbSoft|PersistMild|PersistFull|PersistTail|PastFloor|ConsensusFlat|ConsensusLate|ConsensusSoft|GuardFloor|GuardAgree|ExactAgree|ExactWide|ExactPersist|ShapeOnly|MassOnly|CondMM|CondLate|CondFlat|CondAgree|CondGuard|CondLight
+new505,22,7,0,0,0,0,
+new606,22,1,13,0,21,0,
+current,22,1,2,0,7,0,
+three,22,9,17,2,22,1,GuardFloor

@@ -5,6 +5,11 @@ __pycache__/
 *.tgz
 *.log
 *.out
-*.csv
+# Per-question tables stay local; arm-level tables are tracked.
+*_prompts.csv
+action_diag.csv
+admission.csv
+ca_matcher_changes.csv
+ca_six_actions.csv
 reach_dev/lf_research/*.json
 reach_dev/synthetic.json

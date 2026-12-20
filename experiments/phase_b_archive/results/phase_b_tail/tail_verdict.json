@@ -1,0 +1,11 @@
+{
+  "verdict": "FAIL",
+  "per_model": {
+    "dream": "fail",
+    "llada": "fail"
+  },
+  "history_futile": {
+    "dream": true,
+    "llada": true
+  }
+}
