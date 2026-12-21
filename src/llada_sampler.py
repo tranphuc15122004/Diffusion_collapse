@@ -29,6 +29,12 @@ from src.rcd_v2_sampler import (
     RCDv2TelemetryTracker,
     select_rcd_v2_positions_batch,
 )
+from src.pcd_sampler import (
+    PCDConfig,
+    PCDHistoryBuffer,
+    PCDTelemetryTracker,
+    select_pcd_positions_batch,
+)
 from src.ws5_samplers import (
     TAPSEmbeddingPerturber,
     apply_eoser_confidence_scaling,
@@ -459,6 +465,8 @@ def generate_llada_batch(
     rcd_role_table: RoleLookupTable | None = None,
     rcd_v2_enable: bool = False,
     rcd_v2_config: RCDv2Config | None = None,
+    pcd_enable: bool = False,
+    pcd_config: PCDConfig | None = None,
     exclude_mask_logit: bool = False,
 ) -> dict[str, Any]:
     """Run LLaDA discrete diffusion sampling with online white-box trajectory logging.
@@ -467,8 +475,8 @@ def generate_llada_batch(
     'topk_margin', 'tpp', 'strict_tpp', 'egi', 'explicit_ltr') and semi-autoregressive block decoding
     ('semi_ar_b32') at strict iso-NFE (`total forwards == steps`, or dynamic steps under ASS).
     """
-    if sum(bool(x) for x in (rcd_enable, rcd_v2_enable, rac_enable)) > 1:
-        raise ValueError("rcd_enable, rcd_v2_enable, and rac_enable are mutually exclusive")
+    if sum(bool(x) for x in (rcd_enable, rcd_v2_enable, rac_enable, pcd_enable)) > 1:
+        raise ValueError("rcd_enable, rcd_v2_enable, rac_enable, and pcd_enable are mutually exclusive")
     torch.manual_seed(seed)
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(seed)
@@ -484,6 +492,7 @@ def generate_llada_batch(
         if (
             rcd_enable
             or rcd_v2_enable
+            or pcd_enable
             or rac_enable
             or alg == "tlc"
             or (
@@ -524,7 +533,7 @@ def generate_llada_batch(
     acceptance_tracker = CandidateAcceptanceTracker(stop_ids_tuple, total_steps=eff_steps) if log_candidate_acceptance else None
     stage2_telemetry = (
         Stage2StepTelemetryAccumulator(total_steps=eff_steps)
-        if (not rcd_enable and not rcd_v2_enable and (rac_enable or alg == "tlc" or float(hazard_eta_max) > 0.0 or log_candidate_acceptance))
+        if (not rcd_enable and not rcd_v2_enable and not pcd_enable and (rac_enable or alg == "tlc" or float(hazard_eta_max) > 0.0 or log_candidate_acceptance))
         else None
     )
     rcd_telemetry: RCDTelemetryTracker | None = None
@@ -532,6 +541,9 @@ def generate_llada_batch(
     rcd_v2_cfg = rcd_v2_config if rcd_v2_config is not None else RCDv2Config()
     # Trajectory-level max-once flag persists across blocks (05 §6.3).
     rcd_v2_used = torch.zeros((bsz,), dtype=torch.bool, device=x.device)
+    pcd_telemetry: PCDTelemetryTracker | None = None
+    pcd_cfg = pcd_config if pcd_config is not None else PCDConfig()
+    pcd_history = PCDHistoryBuffer(bsz, max_len=pcd_cfg.history_len, dtype=pcd_cfg.history_dtype) if pcd_enable else None
     active_role_table: RoleLookupTable | None = rcd_role_table
     stop_tensor_dev = x.new_tensor(stop_ids_tuple) if stop_ids_tuple else x.new_empty((0,), dtype=torch.long)
     sas_fallback_steps = 0
@@ -577,7 +589,7 @@ def generate_llada_batch(
                 outputs = model(x, attention_mask=use_attn_mask, use_cache=False)
                 # LLaDA predicts logits aligned directly with position j (NO 1-token shift)
                 gen_logits = outputs.logits[:, prompt_len:, :].float()
-                if (rcd_enable or rcd_v2_enable or exclude_mask_logit) and 0 <= int(mask_token_id) < gen_logits.shape[-1]:
+                if (rcd_enable or rcd_v2_enable or pcd_enable or exclude_mask_logit) and 0 <= int(mask_token_id) < gen_logits.shape[-1]:
                     gen_logits[:, :, int(mask_token_id)] = -torch.inf
                 if global_step <= eos_suppress_steps and stop_ids_tuple:
                     vocab_n = gen_logits.shape[-1]
@@ -808,6 +820,72 @@ def generate_llada_batch(
                         gen_mask=block_mask,
                         block_index=b_idx if blk_len < max_new_tokens else None,
                     )
+                elif pcd_enable:
+                    if active_role_table is None:
+                        active_role_table = build_role_lookup_table(
+                            tokenizer,
+                            gen_logits.shape[-1],
+                            stop_ids_tuple,
+                            mask_token_id=mask_token_id,
+                            device=x.device,
+                        )
+                    if pcd_telemetry is None:
+                        pcd_telemetry = PCDTelemetryTracker(eff_steps, active_role_table, config=pcd_cfg)
+                    k_batch = [
+                        min(int(num_transfer[r, local_step].item()), int(block_mask[r].sum().item()))
+                        for r in range(bsz)
+                    ]
+                    b_over_vec = None
+                    if blk_len < max_new_tokens:
+                        b_over_list = []
+                        for r in range(bsz):
+                            b_glob = compute_boundary_pos(
+                                x[r, prompt_len:b_end],
+                                x[r, prompt_len:b_end] == mask_token_id,
+                                stop_ids_tuple,
+                            )
+                            b_over_list.append(max(0, min(blk_len, b_glob - loc_s)))
+                        b_over_vec = b_over_list
+                    pcd_out = select_pcd_positions_batch(
+                        max_prob=conf_block,
+                        sample_probs=sample_probs_gen[:, loc_s:loc_e],
+                        gen_tokens=cur_block_tokens,
+                        gen_mask=block_mask,
+                        role_table=active_role_table,
+                        k_per_row=k_batch,
+                        step_idx=global_step - 1,
+                        total_steps=eff_steps,
+                        history_buffer=pcd_history,
+                        block_index=b_idx if blk_len < max_new_tokens else 0,
+                        exposure_scope="block_prefix_canvas" if blk_len < max_new_tokens else "full_canvas",
+                        config=pcd_cfg,
+                        boundary_pos_override=b_over_vec,
+                        generator=position_rng,
+                        shuffle_seed_base=int(seed),
+                    )
+                    transfer_block = pcd_out["selected_mask"]
+                    if acceptance_tracker is not None:
+                        for r in range(bsz):
+                            k_tok = k_batch[r]
+                            if k_tok <= 0:
+                                continue
+                            det_idx = torch.topk(conf_block_masked[r], k=k_tok).indices
+                            acceptance_tracker.update(
+                                step_idx=global_step - 1,
+                                mask_row=block_mask[r],
+                                sample_probs_chosen_row=block_chosen_sample[r],
+                                x0_row=block_x0_eff[r],
+                                selected_idx=pcd_out["selected_idx"][r],
+                                det_idx=det_idx,
+                            )
+                    pcd_telemetry.record_batch(
+                        step_idx=global_step - 1,
+                        pcd_out=pcd_out,
+                        x0=block_x0_eff,
+                        gen_tokens=cur_block_tokens,
+                        gen_mask=block_mask,
+                        block_index=b_idx if blk_len < max_new_tokens else None,
+                    )
                 else:
                     for r in range(bsz):
                         n_masked_r = int(block_mask[r].sum().item())
@@ -1004,7 +1082,7 @@ def generate_llada_batch(
                 del outputs, gen_logits, cand_stats, x0_gen, chosen_raw_gen, chosen_sample_gen, chosen_rank_gen, max_prob_gen, margin_gen, neg_ent_gen, tok_ent_gen, raw_probs_gen, sample_probs_gen
 
     gen_ids = x[:, prompt_len:].detach().cpu()
-    if rcd_enable or rcd_v2_enable or exclude_mask_logit:
+    if rcd_enable or rcd_v2_enable or pcd_enable or exclude_mask_logit:
         texts = [
             decode_ids_clipped_at_stop(tokenizer, row.tolist(), stop_ids_tuple, skip_special_tokens=True)
             for row in gen_ids
@@ -1041,6 +1119,9 @@ def generate_llada_batch(
     elif rcd_v2_telemetry is not None:
         out_dict["stage2_telemetry"] = rcd_v2_telemetry.summary()
         out_dict["rcd_v2_step_trace"] = rcd_v2_telemetry.export_step_trace_npz_dict()
+    elif pcd_telemetry is not None:
+        out_dict["stage2_telemetry"] = pcd_telemetry.summary()
+        out_dict["pcd_step_trace"] = pcd_telemetry.export_step_trace_npz_dict()
     if sas_commit:
         out_dict["sas_stats"] = {
             "sas_fallback_steps": int(sas_fallback_steps),

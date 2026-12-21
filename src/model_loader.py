@@ -39,6 +39,12 @@ from src.rcd_v2_sampler import (
     RCDv2TelemetryTracker,
     select_rcd_v2_positions_batch,
 )
+from src.pcd_sampler import (
+    PCDConfig,
+    PCDHistoryBuffer,
+    PCDTelemetryTracker,
+    select_pcd_positions_batch,
+)
 from src.trajectory_logger import DreamTrajectoryLogger
 from src.ws5_samplers import (
     TAPSEmbeddingPerturber,
@@ -266,11 +272,13 @@ def generate_dream_batch(
     rcd_role_table: RoleLookupTable | None = None,
     rcd_v2_enable: bool = False,
     rcd_v2_config: RCDv2Config | None = None,
+    pcd_enable: bool = False,
+    pcd_config: PCDConfig | None = None,
     exclude_mask_logit: bool = False,
 ) -> dict[str, Any]:
     """Run Dream diffusion_generate on a left-padded batch with online trajectory logging."""
-    if sum(bool(x) for x in (rcd_enable, rcd_v2_enable, rac_enable)) > 1:
-        raise ValueError("rcd_enable, rcd_v2_enable, and rac_enable are mutually exclusive")
+    if sum(bool(x) for x in (rcd_enable, rcd_v2_enable, rac_enable, pcd_enable)) > 1:
+        raise ValueError("rcd_enable, rcd_v2_enable, rac_enable, and pcd_enable are mutually exclusive")
     torch.manual_seed(seed)
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(seed)
@@ -295,6 +303,7 @@ def generate_dream_batch(
         alg in ("explicit_ltr", "tpp", "strict_tpp", "egi", "tlc")
         or rcd_enable
         or rcd_v2_enable
+        or pcd_enable
         or exclude_mask_logit
         or rac_enable
         or float(hazard_eta_max) > 0.0
@@ -367,12 +376,15 @@ def generate_dream_batch(
             rcd_role_table=rcd_role_table,
             rcd_v2_enable=rcd_v2_enable,
             rcd_v2_config=rcd_v2_config,
+            pcd_enable=pcd_enable,
+            pcd_config=pcd_config,
             exclude_mask_logit=exclude_mask_logit,
             position_rng=(
                 torch.Generator(device=input_ids.device).manual_seed(seed ^ 0x6A09E667)
                 if (
                     rcd_enable
                     or rcd_v2_enable
+                    or pcd_enable
                     or rac_enable
                     or alg == "tlc"
                     or (
@@ -473,11 +485,13 @@ def _generate_dream_custom_batch(
     rcd_role_table: RoleLookupTable | None = None,
     rcd_v2_enable: bool = False,
     rcd_v2_config: RCDv2Config | None = None,
+    pcd_enable: bool = False,
+    pcd_config: PCDConfig | None = None,
     exclude_mask_logit: bool = False,
 ) -> dict[str, Any]:
-    """Unified custom Dream reverse-diffusion loop for TPP, Strict TPP, TLC, RAC, EGI, EOSER, ASS, and TAPS."""
-    if sum(bool(x) for x in (rcd_enable, rcd_v2_enable, rac_enable)) > 1:
-        raise ValueError("rcd_enable, rcd_v2_enable, and rac_enable are mutually exclusive")
+    """Unified custom Dream reverse-diffusion loop for TPP, Strict TPP, TLC, RAC, RCD, PCD, EGI, EOSER, ASS, and TAPS."""
+    if sum(bool(x) for x in (rcd_enable, rcd_v2_enable, rac_enable, pcd_enable)) > 1:
+        raise ValueError("rcd_enable, rcd_v2_enable, rac_enable, and pcd_enable are mutually exclusive")
     prompt_len = input_ids.shape[1]
     mask_token_id = model.config.mask_token_id
     x = F.pad(input_ids, (0, max_new_tokens), value=mask_token_id)
@@ -502,13 +516,16 @@ def _generate_dream_custom_batch(
     acceptance_tracker = CandidateAcceptanceTracker(stop_token_ids, total_steps=steps) if log_candidate_acceptance else None
     stage2_telemetry = (
         Stage2StepTelemetryAccumulator(total_steps=steps)
-        if (not rcd_enable and not rcd_v2_enable and (rac_enable or alg == "tlc" or float(hazard_eta_max) > 0.0 or log_candidate_acceptance))
+        if (not rcd_enable and not rcd_v2_enable and not pcd_enable and (rac_enable or alg == "tlc" or float(hazard_eta_max) > 0.0 or log_candidate_acceptance))
         else None
     )
     rcd_telemetry: RCDTelemetryTracker | None = None
     rcd_v2_telemetry: RCDv2TelemetryTracker | None = None
     rcd_v2_cfg = rcd_v2_config if rcd_v2_config is not None else RCDv2Config()
     rcd_v2_used = torch.zeros((bsz,), dtype=torch.bool, device=x.device)
+    pcd_telemetry: PCDTelemetryTracker | None = None
+    pcd_cfg = pcd_config if pcd_config is not None else PCDConfig()
+    pcd_history = PCDHistoryBuffer(bsz, max_len=pcd_cfg.history_len, dtype=pcd_cfg.history_dtype) if pcd_enable else None
     active_role_table: RoleLookupTable | None = rcd_role_table
     stop_tensor_dev = x.new_tensor(stop_token_ids) if stop_token_ids else x.new_empty((0,), dtype=torch.long)
     sas_fallback_steps = 0
@@ -546,7 +563,7 @@ def _generate_dream_custom_batch(
                 n_transfer = int(num_mask_token * (1.0 - s / t)) if i < steps - 1 else int(num_mask_token)
 
             gen_logits = logits[:, prompt_len:, :].float()
-            if (rcd_enable or rcd_v2_enable or exclude_mask_logit) and mask_token_id is not None and 0 <= int(mask_token_id) < gen_logits.shape[-1]:
+            if (rcd_enable or rcd_v2_enable or pcd_enable or exclude_mask_logit) and mask_token_id is not None and 0 <= int(mask_token_id) < gen_logits.shape[-1]:
                 gen_logits[:, :, int(mask_token_id)] = -torch.inf
             if forbid_stop_at_pos0:
                 gen_logits = apply_pos0_stop_veto(gen_logits, gen_mask, stop_token_ids)
@@ -710,6 +727,56 @@ def _generate_dream_custom_batch(
                 rcd_v2_telemetry.record_batch(
                     step_idx=i,
                     rcd_v2_out=rcd_v2_out,
+                    x0=x0_eff,
+                    gen_tokens=x[:, prompt_len:],
+                    gen_mask=gen_mask,
+                )
+            elif pcd_enable:
+                if active_role_table is None:
+                    active_role_table = build_role_lookup_table(
+                        tokenizer,
+                        gen_logits.shape[-1],
+                        stop_token_ids,
+                        mask_token_id=mask_token_id,
+                        device=x.device,
+                    )
+                if pcd_telemetry is None:
+                    pcd_telemetry = PCDTelemetryTracker(steps, active_role_table, config=pcd_cfg)
+                k_batch = [min(int(n_transfer), int(gen_mask[r].sum().item())) for r in range(bsz)]
+                pcd_out = select_pcd_positions_batch(
+                    max_prob=pos_scores,
+                    sample_probs=cand_stats["sample_probs"],
+                    gen_tokens=x[:, prompt_len:],
+                    gen_mask=gen_mask,
+                    role_table=active_role_table,
+                    k_per_row=k_batch,
+                    step_idx=i,
+                    total_steps=steps,
+                    history_buffer=pcd_history,
+                    block_index=0,
+                    exposure_scope="full_canvas",
+                    config=pcd_cfg,
+                    generator=position_rng,
+                    shuffle_seed_base=int(noise_seed),
+                )
+                transfer = pcd_out["selected_mask"]
+                if acceptance_tracker is not None:
+                    for r in range(bsz):
+                        k_tok = k_batch[r]
+                        if k_tok <= 0:
+                            continue
+                        det_idx = torch.topk(masked_scores[r], k=k_tok).indices
+                        acceptance_tracker.update(
+                            step_idx=i,
+                            mask_row=gen_mask[r],
+                            sample_probs_chosen_row=chosen_sample_probs[r],
+                            x0_row=x0_eff[r],
+                            selected_idx=pcd_out["selected_idx"][r],
+                            det_idx=det_idx,
+                        )
+                pcd_telemetry.record_batch(
+                    step_idx=i,
+                    pcd_out=pcd_out,
                     x0=x0_eff,
                     gen_tokens=x[:, prompt_len:],
                     gen_mask=gen_mask,
@@ -898,7 +965,7 @@ def _generate_dream_custom_batch(
             x = logger.tokens_hook(i, x, logits)
 
     gen_ids = x[:, prompt_len:].detach().cpu()
-    if rcd_enable or rcd_v2_enable or exclude_mask_logit:
+    if rcd_enable or rcd_v2_enable or pcd_enable or exclude_mask_logit:
         texts = [
             decode_ids_clipped_at_stop(tokenizer, row.tolist(), stop_token_ids, skip_special_tokens=True)
             for row in gen_ids
@@ -931,6 +998,9 @@ def _generate_dream_custom_batch(
     elif rcd_v2_telemetry is not None:
         out_dict["stage2_telemetry"] = rcd_v2_telemetry.summary()
         out_dict["rcd_v2_step_trace"] = rcd_v2_telemetry.export_step_trace_npz_dict()
+    elif pcd_telemetry is not None:
+        out_dict["stage2_telemetry"] = pcd_telemetry.summary()
+        out_dict["pcd_step_trace"] = pcd_telemetry.export_step_trace_npz_dict()
     if sas_commit:
         out_dict["sas_stats"] = {
             "sas_fallback_steps": int(sas_fallback_steps),

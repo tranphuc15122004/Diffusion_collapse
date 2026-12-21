@@ -30,6 +30,12 @@ from src.rcd_v2_sampler import (
     RCDv2TelemetryTracker,
     select_rcd_v2_positions_batch,
 )
+from src.pcd_sampler import (
+    PCDConfig,
+    PCDHistoryBuffer,
+    PCDTelemetryTracker,
+    select_pcd_positions_batch,
+)
 from src.ws5_samplers import (
     compute_sas_commit_eligibility,
     select_decoupled_positions,
@@ -87,10 +93,12 @@ def generate_block_order_batch(
     rcd_role_table: RoleLookupTable | None = None,
     rcd_v2_enable: bool = False,
     rcd_v2_config: RCDv2Config | None = None,
+    pcd_enable: bool = False,
+    pcd_config: PCDConfig | None = None,
 ) -> dict[str, Any]:
     """Decode aligned blocks with the same number of forwards in both arms."""
-    if sum(bool(x) for x in (rcd_enable, rcd_v2_enable, rac_enable)) > 1:
-        raise ValueError("rcd_enable, rcd_v2_enable, and rac_enable are mutually exclusive")
+    if sum(bool(x) for x in (rcd_enable, rcd_v2_enable, rac_enable, pcd_enable)) > 1:
+        raise ValueError("rcd_enable, rcd_v2_enable, rac_enable, and pcd_enable are mutually exclusive")
     if arch not in BLOCK_ARCHS or block_length <= 0 or max_new_tokens % block_length:
         raise ValueError("Block order decoding requires supported architecture and whole output blocks")
     if alg not in ("maskgit_plus", "strict_tpp", "tpp", "tlc", "egi"):
@@ -127,7 +135,7 @@ def generate_block_order_batch(
     acceptance_tracker = CandidateAcceptanceTracker(stop_token_ids, total_steps=steps) if log_candidate_acceptance else None
     stage2_telemetry = (
         Stage2StepTelemetryAccumulator(total_steps=steps)
-        if (not rcd_enable and not rcd_v2_enable and (rac_enable or alg == "tlc" or float(hazard_eta_max) > 0.0 or log_candidate_acceptance))
+        if (not rcd_enable and not rcd_v2_enable and not pcd_enable and (rac_enable or alg == "tlc" or float(hazard_eta_max) > 0.0 or log_candidate_acceptance))
         else None
     )
     rcd_telemetry: RCDTelemetryTracker | None = None
@@ -135,6 +143,9 @@ def generate_block_order_batch(
     rcd_v2_cfg = rcd_v2_config if rcd_v2_config is not None else RCDv2Config()
     # Trajectory-level max-once flag persists across blocks (05 §6.3).
     rcd_v2_used = torch.zeros((bsz,), dtype=torch.bool, device=x.device)
+    pcd_telemetry: PCDTelemetryTracker | None = None
+    pcd_cfg = pcd_config if pcd_config is not None else PCDConfig()
+    pcd_history = PCDHistoryBuffer(bsz, max_len=pcd_cfg.history_len, dtype=pcd_cfg.history_dtype) if pcd_enable else None
     active_role_table: RoleLookupTable | None = rcd_role_table
     per_step, extra = divmod(block_length, steps_per_block)
     nfe = 0
@@ -277,6 +288,61 @@ def generate_block_order_batch(
                 rcd_v2_telemetry.record_batch(
                     step_idx=nfe - 1,
                     rcd_v2_out=rcd_v2_out,
+                    x0=tokens,
+                    gen_tokens=block,
+                    gen_mask=masked,
+                    block_index=offset // block_length,
+                )
+            elif pcd_enable and not use_egi_init:
+                if active_role_table is None:
+                    active_role_table = build_role_lookup_table(
+                        tokenizer,
+                        logits.shape[-1],
+                        stop_token_ids,
+                        mask_token_id=mask_token_id,
+                        device=x.device,
+                    )
+                if pcd_telemetry is None:
+                    pcd_telemetry = PCDTelemetryTracker(steps, active_role_table, config=pcd_cfg)
+                b_local_list = []
+                for i in range(bsz):
+                    b_global = compute_boundary_pos(
+                        x[i, prompt_len:end],
+                        x[i, prompt_len:end] == mask_token_id,
+                        stop_token_ids,
+                    )
+                    b_local_list.append(max(0, min(block_length, b_global - offset)))
+                pcd_out = select_pcd_positions_batch(
+                    max_prob=scores,
+                    sample_probs=sample_probs_full,
+                    gen_tokens=block,
+                    gen_mask=masked,
+                    role_table=active_role_table,
+                    k_per_row=k,
+                    step_idx=nfe - 1,
+                    total_steps=steps,
+                    history_buffer=pcd_history,
+                    block_index=offset // block_length,
+                    exposure_scope="block_local",
+                    config=pcd_cfg,
+                    boundary_pos_override=b_local_list,
+                    generator=position_rng,
+                    shuffle_seed_base=int(seed),
+                )
+                selected = torch.stack(pcd_out["selected_idx"])
+                if acceptance_tracker is not None:
+                    for i in range(bsz):
+                        acceptance_tracker.update(
+                            step_idx=nfe - 1,
+                            mask_row=masked[i],
+                            sample_probs_chosen_row=chosen_sample[i],
+                            x0_row=tokens[i],
+                            selected_idx=selected[i],
+                            det_idx=det_selected[i],
+                        )
+                pcd_telemetry.record_batch(
+                    step_idx=nfe - 1,
+                    pcd_out=pcd_out,
                     x0=tokens,
                     gen_tokens=block,
                     gen_mask=masked,
@@ -506,6 +572,9 @@ def generate_block_order_batch(
     elif rcd_v2_telemetry is not None:
         out_dict["stage2_telemetry"] = rcd_v2_telemetry.summary()
         out_dict["rcd_v2_step_trace"] = rcd_v2_telemetry.export_step_trace_npz_dict()
+    elif pcd_telemetry is not None:
+        out_dict["stage2_telemetry"] = pcd_telemetry.summary()
+        out_dict["pcd_step_trace"] = pcd_telemetry.export_step_trace_npz_dict()
     if sas_commit:
         out_dict["sas_stats"] = {
             "sas_fallback_steps": int(sas_fallback_steps),

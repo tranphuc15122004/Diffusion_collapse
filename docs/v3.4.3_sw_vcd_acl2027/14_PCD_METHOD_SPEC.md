@@ -483,7 +483,7 @@ Nếu $\mathbb E_{U_0}D\le\mathbb E_P D$, lấy $\alpha=0$. Nếu không, có m�
 
 ### 10.1. Cấu hình tham chiếu để có thể tái lập
 
-Dùng Dream-v0-Instruct-7B và LLaDA-8B-Instruct, BF16, cùng prompt, tokenizer, ID dừng, quy tắc dịch logits và evaluator của [giao thức](03_EXPERIMENTAL_PROTOCOL.md). Nhiệt độ rank và lấy mẫu đều 0,6. Rank trước nucleus, lấy mẫu top-$p=0.95$ sau khi loại MASK. $K=8$ lượt độc lập mỗi câu. CoverageQA và bộ ngắn dùng $N=64,T=32$. InfChat dùng $N=128,T=64$. Lịch chuẩn ghi $k=2$ mỗi bước.
+Dùng Dream-v0-Instruct-7B và LLaDA-8B-Instruct, BF16, cùng prompt, tokenizer, ID dừng, quy tắc dịch logits và evaluator của [giao thức](03_EXPERIMENTAL_PROTOCOL.md). Nhiệt độ rank và lấy mẫu đều 0,6. Rank trước nucleus, lấy mẫu top-$p=0.95$ sau khi loại MASK. $K=8$ lượt độc lập mỗi câu. CoverageQA và bộ ngắn dùng $N=64,T=32$. InfChat dùng $N=128,T=64$. Lịch ghi token mỗi bước giữ đồng nhất hoàn toàn với các baseline F3 (`LLaDA`: $k=2$ đều ở mọi bước; `Dream`: lịch phân bổ theo lưới thời gian tuyến tính `torch.linspace(1.0, 1e-3, steps + 1)` và quy tắc ngân sách tỷ lệ `k_t = floor(M_t * (1 - t_{i+1}/t_i))`, cho ngân sách `1, 2, ..., 2, 3` tổng bằng $N$, cùng dùng `compute_v2_step_budget`).
 
 **Lựa chọn đề xuất cho DEV.** Các giá trị sau xác định một ứng viên để phản biện, dùng chung mọi mô hình và tác vụ. Chưa có kết quả chọn tham số PCD.
 

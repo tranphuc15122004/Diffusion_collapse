@@ -41,6 +41,13 @@ from src.block_order_sampler import BLOCK_ARCHS, generate_block_order_batch
 from src.llada_sampler import generate_llada_batch
 from src.rcd_sampler import RoleLookupTable, build_role_lookup_table
 from src.rcd_v2_sampler import RCD_V2_VERSION, RCDv2Config
+from src.pcd_sampler import (
+    PCD_VERSION,
+    PCDConfig,
+    VALID_HISTORY_DTYPES,
+    VALID_SIGNAL_MODES,
+    VALID_SOLVER_MODES,
+)
 from src.metrics.knowledge import match_popqa
 from src.metrics.trajectory import (
     compute_eblr,
@@ -144,6 +151,9 @@ def compute_file_sha256(path: Path) -> str | None:
     return h.hexdigest()
 
 
+_CKPT_FILE_SHA256_CACHE: dict[tuple[str, int, int], str] = {}
+
+
 def compute_checkpoint_fingerprint(model_arg: str, revision: str | None = None) -> str:
     p = Path(model_arg)
     if p.exists() and p.is_dir():
@@ -152,14 +162,130 @@ def compute_checkpoint_fingerprint(model_arg: str, revision: str | None = None) 
             fp = p / fname
             if fp.exists() and fp.is_file():
                 cfg_hashes[fname] = compute_file_sha256(fp)
-        files_meta = sorted(
-            [str(child.relative_to(p)), int(child.stat().st_size)]
-            for child in p.iterdir()
-            if child.is_file()
-        )
+        files_meta: list[list[Any]] = []
+        for child in sorted(p.iterdir(), key=lambda c: c.name):
+            if not child.is_file():
+                continue
+            st_c = child.stat()
+            cache_k = (
+                str(child.resolve()),
+                int(st_c.st_dev),
+                int(st_c.st_ino),
+                int(st_c.st_ctime_ns),
+                int(st_c.st_mtime_ns),
+                int(st_c.st_size),
+            )
+            digest = _CKPT_FILE_SHA256_CACHE.get(cache_k)
+            if digest is None:
+                h_full = hashlib.sha256()
+                with child.open("rb") as f:
+                    for chunk in iter(lambda: f.read(1048576), b""):
+                        h_full.update(chunk)
+                digest = h_full.hexdigest()
+                _CKPT_FILE_SHA256_CACHE[cache_k] = digest
+            files_meta.append([str(child.relative_to(p)), int(st_c.st_size), digest])
         payload = {"revision": revision, "cfg_hashes": cfg_hashes, "files": files_meta}
         return "local:" + compute_run_config_hash(payload)
     return f"hf:{model_arg}@{revision or 'default'}"
+
+
+def verify_manifest_integrity(
+    man_obj: dict[str, Any],
+    meta_obj: dict[str, Any] | None,
+    *,
+    expected_config_hash: str,
+    expected_config_payload: dict[str, Any] | None,
+    expected_execution_manifest: dict[str, Any] | None,
+    expected_ids: Sequence[str] | None = None,
+    strict_exact_ids: bool = False,
+) -> tuple[bool, str]:
+    """Verify full config_payload and execution_manifest equality + self-consistent hashes."""
+    cman_hash = man_obj.get("config_hash")
+    if not cman_hash or cman_hash != expected_config_hash:
+        return False, "config_hash_mismatch"
+    man_payload = man_obj.get("config_payload")
+    if not isinstance(man_payload, dict) or compute_run_config_hash(man_payload) != cman_hash:
+        return False, "config_payload_tampered_or_missing"
+    if expected_config_payload is not None and man_payload != expected_config_payload:
+        return False, "config_payload_mismatch"
+    if expected_ids is not None:
+        exp_ids_list = [str(x) for x in expected_ids]
+        prev_ids = man_obj.get("expected_ids")
+        if not isinstance(prev_ids, list) or not prev_ids:
+            return False, "manifest_expected_ids_missing"
+        if prev_ids != exp_ids_list and (strict_exact_ids or exp_ids_list[: len(prev_ids)] != prev_ids):
+            return False, "manifest_expected_ids_mismatch"
+    man_exec = man_obj.get("execution_manifest")
+    if not isinstance(man_exec, dict):
+        return False, "manifest_execution_manifest_missing"
+    man_exec_hash = man_exec.get("execution_hash")
+    man_exec_body = {k: v for k, v in man_exec.items() if k != "execution_hash"}
+    if not man_exec_hash or compute_run_config_hash(man_exec_body) != man_exec_hash:
+        return False, "manifest_execution_hash_self_mismatch"
+    if expected_execution_manifest is not None and man_exec != expected_execution_manifest:
+        return False, "execution_manifest_mismatch"
+    if meta_obj is not None:
+        if meta_obj.get("config_hash") != expected_config_hash:
+            return False, "meta_config_hash_mismatch"
+        meta_exec = meta_obj.get("execution_manifest")
+        if not isinstance(meta_exec, dict):
+            return False, "meta_execution_manifest_missing"
+        meta_exec_hash = meta_exec.get("execution_hash")
+        meta_exec_body = {k: v for k, v in meta_exec.items() if k != "execution_hash"}
+        if not meta_exec_hash or compute_run_config_hash(meta_exec_body) != meta_exec_hash:
+            return False, "meta_execution_hash_self_mismatch"
+        if expected_execution_manifest is not None and meta_exec != expected_execution_manifest:
+            return False, "meta_execution_manifest_mismatch"
+    return True, "ok"
+
+
+def verify_pcd_trace_npz(
+    trace_path: Path,
+    *,
+    expected_draws: int,
+    expected_steps: int = 1,
+    require_full_steps: bool = True,
+) -> tuple[bool, str]:
+    """Open *_pcd_trace.npz and verify valid npz schema, finite w/d, and exact (step, draw) coverage."""
+    if not trace_path.exists():
+        return False, "missing_trace"
+    try:
+        if trace_path.stat().st_size <= 0:
+            return False, "empty_trace_file"
+        with np.load(trace_path) as npz:
+            for req_k in ("step_idx", "draw_idx", "w", "d"):
+                if req_k not in npz.files:
+                    return False, f"missing_trace_key_{req_k}"
+            step_arr = npz["step_idx"]
+            draw_arr = npz["draw_idx"]
+            w_arr = npz["w"]
+            d_arr = npz["d"]
+            if (
+                step_arr.ndim != 1
+                or step_arr.size == 0
+                or draw_arr.shape != step_arr.shape
+                or w_arr.shape != step_arr.shape
+                or d_arr.shape != step_arr.shape
+            ):
+                return False, "invalid_trace_shape"
+            if not (np.all(np.isfinite(w_arr)) and np.all(np.isfinite(d_arr))):
+                return False, "nonfinite_trace_wd"
+            steps_list = [int(s) for s in step_arr.tolist()]
+            draws_list = [int(d) for d in draw_arr.tolist()]
+            if any(d < 0 or d >= int(expected_draws) for d in draws_list):
+                return False, "out_of_range_trace_draw"
+            if require_full_steps and any(s < 0 or s >= int(expected_steps) for s in steps_list):
+                return False, "out_of_range_trace_step"
+            pairs = set(zip(steps_list, draws_list))
+            if not set(range(int(expected_draws))).issubset(set(draws_list)):
+                return False, "incomplete_trace_draws"
+            if require_full_steps:
+                expected_pairs = {(s, d) for s in range(int(expected_steps)) for d in range(int(expected_draws))}
+                if len(pairs) != int(step_arr.size) or pairs != expected_pairs:
+                    return False, "incomplete_or_duplicate_trace_steps"
+    except Exception:
+        return False, "corrupt_trace_npz"
+    return True, "ok"
 
 
 def _merge_acceptance_summaries(summaries: list[dict[str, Any]]) -> dict[str, Any]:
@@ -428,6 +554,67 @@ def _merge_stage2_telemetry(summaries: list[dict[str, Any]]) -> dict[str, Any]:
                     "mean_opp_deficit": round(sum(float(s.get("by_block", {}).get(bk, {}).get("mean_opp_deficit", 0.0)) * float(s.get("by_block", {}).get(bk, {}).get("n_steps", 0)) for s in summaries) / dbn, 5) if bn else 0.0,
                 }
             out["by_block"] = by_block_out
+
+    if any(s.get("telemetry_type") == "pcd" for s in summaries):
+        out["telemetry_type"] = "pcd"
+        first_p = next((s for s in summaries if s.get("telemetry_type") == "pcd"), {})
+        out["pcd_version"] = first_p.get("pcd_version", PCD_VERSION)
+        out["pcd_config_hash"] = first_p.get("pcd_config_hash")
+        out["exposure_scope"] = first_p.get("exposure_scope", "full_canvas")
+        n_traj = sum(int(s.get("n_trajectories", 0)) for s in summaries)
+        n_rsteps = sum(int(s.get("row_step_count", 0)) for s in summaries)
+        out["n_trajectories"] = int(n_traj)
+        out["row_step_count"] = int(n_rsteps)
+        out["pcd_nonfinite_steps"] = int(sum(int(s.get("pcd_nonfinite_steps", 0)) for s in summaries))
+        out["near_rank_threshold_steps"] = int(sum(int(s.get("near_rank_threshold_steps", 0)) for s in summaries))
+        out["hist_mem_bytes_peak"] = max((int(s.get("hist_mem_bytes_peak", 0)) for s in summaries), default=0)
+        denom_t = float(max(1, n_traj))
+        denom_r = float(max(1, n_rsteps))
+        out["p_E_delay_trajectory"] = round(
+            sum(float(s.get("p_E_delay_trajectory", 0.0)) * int(s.get("n_trajectories", 0)) for s in summaries) / denom_t, 6
+        )
+        out["p_E_floor_trajectory"] = round(
+            sum(float(s.get("p_E_floor_trajectory", 0.0)) * int(s.get("n_trajectories", 0)) for s in summaries) / denom_t, 6
+        )
+        out["p_E_event_C_trajectory"] = round(
+            sum(float(s.get("p_E_event_C_trajectory", 0.0)) * int(s.get("n_trajectories", 0)) for s in summaries) / denom_t, 6
+        )
+        out["sum_d_per_trajectory"] = round(
+            sum(float(s.get("sum_d_per_trajectory", 0.0)) * int(s.get("n_trajectories", 0)) for s in summaries) / denom_t, 6
+        )
+        out["sum_kl_delay_per_trajectory"] = round(
+            sum(float(s.get("sum_kl_delay_per_trajectory", 0.0)) * int(s.get("n_trajectories", 0)) for s in summaries) / denom_t, 6
+        )
+        out["sum_kl_floor_per_trajectory"] = round(
+            sum(float(s.get("sum_kl_floor_per_trajectory", 0.0)) * int(s.get("n_trajectories", 0)) for s in summaries) / denom_t, 6
+        )
+        out["mean_d"] = round(
+            sum(float(s.get("mean_d", 0.0)) * int(s.get("row_step_count", 0)) for s in summaries) / denom_r, 6
+        )
+        out["mean_w"] = round(
+            sum(float(s.get("mean_w", 0.0)) * int(s.get("row_step_count", 0)) for s in summaries) / denom_r, 6
+        )
+        out["delay_active_step_rate"] = round(
+            sum(float(s.get("delay_active_step_rate", 0.0)) * int(s.get("row_step_count", 0)) for s in summaries) / denom_r, 6
+        )
+        out["floor_active_step_rate"] = round(
+            sum(float(s.get("floor_active_step_rate", 0.0)) * int(s.get("row_step_count", 0)) for s in summaries) / denom_r, 6
+        )
+        skip_counts: dict[str, int] = {}
+        for s in summaries:
+            for rk, rv in s.get("skip_reasons", {}).items():
+                skip_counts[rk] = int(skip_counts.get(rk, 0)) + int(rv)
+        out["skip_reasons"] = dict(sorted(skip_counts.items()))
+        ph_merged: dict[str, Any] = {}
+        for ph in ("early", "mid", "late"):
+            ph_rows = sum(int(s.get("phase_stats", {}).get(ph, {}).get("n_rows", 0)) for s in summaries)
+            ph_out: dict[str, Any] = {"n_rows": int(ph_rows)}
+            for ik in ("floor_active", "delay_eligible", "delay_active", "event_C_active"):
+                ph_out[ik] = int(sum(int(s.get("phase_stats", {}).get(ph, {}).get(ik, 0)) for s in summaries))
+            for sk in ("sum_w", "sum_d", "sum_kl_floor", "sum_kl_delay", "sum_kl_vs_p0", "sum_kl_vs_cp", "sum_exp_rbar_Q", "sum_exp_D_P0", "sum_exp_D_P", "sum_exp_D_Q"):
+                ph_out[sk] = round(sum(float(s.get("phase_stats", {}).get(ph, {}).get(sk, 0.0)) for s in summaries), 6)
+            ph_merged[ph] = ph_out
+        out["phase_stats"] = ph_merged
     return out
 
 
@@ -575,6 +762,25 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--rcd-v2-no-exposure-constraints", action="store_true", help="Omit r+/r0 constraints (for 2x2 no-exposure ablation)")
     parser.add_argument("--rcd-v2-disable-intervention", action="store_true", help="Disable intervention inside RCD v2 selector (coupled P control)")
     parser.add_argument("--rcd-v2-dual-gap-tol", type=float, default=1e-8, help="RCD v2 certified dual-gap tolerance")
+    parser.add_argument("--pcd-enable", action="store_true", help="Enable Precedence-Constrained Decoding (PCD v0.1)")
+    parser.add_argument("--pcd-tau", type=float, default=0.15, help="PCD Conditional-Poisson temperature tau")
+    parser.add_argument("--pcd-lam", type=float, default=18.0, help="PCD additive exposure aversion lambda")
+    parser.add_argument("--pcd-eta", type=float, default=0.05, help="PCD exploration floor eta")
+    parser.add_argument("--pcd-floor-start-step", type=int, default=2, help="First denoising step where PCD floor is active")
+    parser.add_argument("--pcd-beta", type=float, default=4.0, help="PCD inverse KL penalty beta on co-commitment C")
+    parser.add_argument("--pcd-delta", type=float, default=0.02, help="PCD exogenous A3 error tolerance delta")
+    parser.add_argument("--pcd-history-len", type=int, default=8, help="PCD history window length h")
+    parser.add_argument("--pcd-min-history", type=int, default=5, help="PCD minimum contiguous history rows n")
+    parser.add_argument("--pcd-min-dof", type=int, default=2, help="PCD minimum residual degrees of freedom n - rank(Z)")
+    parser.add_argument("--pcd-min-gamma-per-sqrt-n", type=float, default=0.01, help="PCD minimum gamma/sqrt(n)")
+    parser.add_argument("--pcd-risk-sign-tol", type=float, default=1e-12, help="PCD conservative risk sign guard tolerance")
+    parser.add_argument("--pcd-no-risk-constraint", action="store_true", help="Disable D risk constraint in PCD delay step")
+    parser.add_argument("--pcd-no-residual-compat", action="store_true", help="Disable §5.4 residual compatibility checks")
+    parser.add_argument("--pcd-signal-mode", choices=list(VALID_SIGNAL_MODES), default="history_contrast")
+    parser.add_argument("--pcd-solver-mode", choices=list(VALID_SOLVER_MODES), default="conditional_qz")
+    parser.add_argument("--pcd-const-signal-value", type=float, default=0.25)
+    parser.add_argument("--pcd-disable-intervention", action="store_true", help="Disable PCD floor & delay (exact P_0)")
+    parser.add_argument("--pcd-history-dtype", choices=list(VALID_HISTORY_DTYPES), default="float64")
     parser.add_argument("--exclude-mask-logit", action="store_true", help="Explicitly mask MASK token logit to -inf at sampling support")
     parser.add_argument("--alg-temp", type=float, default=None, help="Override position-selection Gumbel temperature")
     parser.add_argument(
@@ -620,8 +826,8 @@ def main() -> None:
     args = parser.parse_args()
     if args.alg in ("strict_tpp", "tlc") and (args.preserve_stop_commitments or float(args.eoser_min_gamma) < 1.0):
         parser.error("--alg strict_tpp/tlc forbids candidate-dependent --preserve-stop-commitments and --eoser-min-gamma < 1.0")
-    if sum(bool(x) for x in (args.rcd_enable, args.rcd_v2_enable, args.rac_enable)) > 1:
-        raise ValueError("--rcd-enable, --rcd-v2-enable, and --rac-enable cannot be used together")
+    if sum(bool(x) for x in (args.rcd_enable, args.rcd_v2_enable, args.rac_enable, args.pcd_enable)) > 1:
+        raise ValueError("--rcd-enable, --rcd-v2-enable, --rac-enable, and --pcd-enable cannot be used together")
     if args.rcd_enable:
         if args.arch == "ar":
             parser.error("--rcd-enable requires a diffusion architecture")
@@ -655,6 +861,37 @@ def main() -> None:
             )
         except ValueError as exc:
             parser.error(f"Invalid --rcd-v2-* configuration: {exc}")
+    pcd_cfg: PCDConfig | None = None
+    if args.pcd_enable:
+        if args.arch == "ar":
+            parser.error("--pcd-enable requires a diffusion architecture")
+        if args.alg != "strict_tpp":
+            parser.error("--pcd-enable requires --alg strict_tpp (identity-blind selection)")
+        if args.preserve_stop_commitments or float(args.eoser_min_gamma) < 1.0 or args.sas_commit or args.sn_coe_mode != "none":
+            parser.error("--pcd-enable cannot be combined with EOSER, --preserve-stop-commitments, SAS, or SN-COE")
+        try:
+            pcd_cfg = PCDConfig(
+                tau=float(args.pcd_tau),
+                lam=float(args.pcd_lam),
+                eta=float(args.pcd_eta),
+                floor_start_step=int(args.pcd_floor_start_step),
+                beta=float(args.pcd_beta),
+                delta=float(args.pcd_delta),
+                history_len=int(args.pcd_history_len),
+                min_history=int(args.pcd_min_history),
+                min_dof=int(args.pcd_min_dof),
+                min_gamma_per_sqrt_n=float(args.pcd_min_gamma_per_sqrt_n),
+                risk_sign_tol=float(args.pcd_risk_sign_tol),
+                enforce_risk_constraint=not bool(args.pcd_no_risk_constraint),
+                check_residual_compat=not bool(args.pcd_no_residual_compat),
+                signal_mode=str(args.pcd_signal_mode),
+                solver_mode=str(args.pcd_solver_mode),
+                const_signal_value=float(args.pcd_const_signal_value),
+                intervention_enable=not bool(args.pcd_disable_intervention),
+                history_dtype=str(args.pcd_history_dtype),
+            )
+        except ValueError as exc:
+            parser.error(f"Invalid --pcd-* configuration: {exc}")
     if args.rcd_enable and (args.preserve_stop_commitments or float(args.eoser_min_gamma) < 1.0 or args.sas_commit or args.sn_coe_mode != "none"):
         parser.error("--rcd-enable cannot be combined with EOSER, --preserve-stop-commitments, SAS, or SN-COE")
     if args.rac_enable and (args.preserve_stop_commitments or float(args.eoser_min_gamma) < 1.0 or args.sas_commit or args.sn_coe_mode != "none"):
@@ -675,6 +912,7 @@ def main() -> None:
             or args.rac_enable
             or args.rcd_enable
             or args.rcd_v2_enable
+            or args.pcd_enable
             or args.sas_commit
             or args.sn_coe_mode != "none"
         )
@@ -703,6 +941,16 @@ def main() -> None:
         if bad_ds:
             raise PermissionError(
                 f"RCD v2 DEV 0.1 forbids datasets={bad_ds}; only coverageqa/infinity_chat100/short_suite are allowed."
+            )
+    if args.pcd_enable:
+        if args.split not in ("pilot", "short_suite", "smoke10"):
+            raise PermissionError(
+                f"PCD DEV strictly forbids split={args.split!r}; only pilot/short_suite/smoke10 are allowed."
+            )
+        bad_ds = [d for d in datasets if d not in ("coverageqa", "infinity_chat100", "short_suite")]
+        if bad_ds:
+            raise PermissionError(
+                f"PCD DEV forbids datasets={bad_ds}; only coverageqa/infinity_chat100/short_suite are allowed."
             )
     all_items = select_items(datasets, args.split)
     target_items = all_items[: int(args.max_items)] if args.max_items is not None else all_items
@@ -801,6 +1049,13 @@ def main() -> None:
             "rcd_v2_config_hash": rcd_v2_cfg.config_hash(),
             "rcd_v2_config": rcd_v2_cfg.to_dict(),
         })
+    if is_diff and args.pcd_enable and pcd_cfg is not None:
+        config_payload.update({
+            "pcd_enable": True,
+            "pcd_version": PCD_VERSION,
+            "pcd_config_hash": pcd_cfg.config_hash(),
+            "pcd_config": pcd_cfg.to_dict(),
+        })
     if is_diff and args.exclude_mask_logit:
         config_payload["exclude_mask_logit"] = True
     if is_diff and args.alg in OFFICIAL_BASELINE_ALGS:
@@ -827,28 +1082,42 @@ def main() -> None:
 
     existing_meta: dict[str, Any] = {}
     config_manifest_path = out_dir / "config_manifest.json"
+    expected_ids_cur = [str(it["id"]) for it in target_items]
     if config_manifest_path.exists():
         cman = json.loads(config_manifest_path.read_text(encoding="utf-8"))
-        cman_hash = cman.get("config_hash")
-        if cman_hash and cman_hash != config_hash:
+        existing_meta_chk = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else None
+        ok_man, reason_man = verify_manifest_integrity(
+            cman,
+            existing_meta_chk,
+            expected_config_hash=config_hash,
+            expected_config_payload=config_payload,
+            expected_execution_manifest=execution_manifest,
+            expected_ids=expected_ids_cur,
+            strict_exact_ids=bool(args.pcd_enable),
+        )
+        if not ok_man:
             raise ValueError(
-                f"Resume config_manifest mismatch in {out_dir}: existing {cman_hash} != current {config_hash}. "
+                f"Resume config_manifest/execution_manifest mismatch or empty manifest in {out_dir} ({reason_man}). "
                 "Use a clean --out-dir instead of mixing configurations."
-            )
-        prev_exec_hash = (cman.get("execution_manifest") or {}).get("execution_hash")
-        if prev_exec_hash and prev_exec_hash != execution_manifest["execution_hash"]:
-            raise ValueError(
-                f"Resume execution_manifest mismatch in {out_dir}: existing {prev_exec_hash} != current {execution_manifest['execution_hash']}. "
-                "Use a clean --out-dir instead of mixing batch size or checkpoint configurations."
             )
     if meta_path.exists():
         existing_meta = json.loads(meta_path.read_text(encoding="utf-8"))
         prev_hash = existing_meta.get("config_hash")
-        if prev_hash and prev_hash != config_hash:
+        if not prev_hash or prev_hash != config_hash:
             raise ValueError(
                 f"Resume config mismatch in {out_dir}: existing config_hash={prev_hash} != current {config_hash}. "
                 "Use a clean --out-dir instead of mixing configurations."
             )
+        meta_exec = existing_meta.get("execution_manifest")
+        if meta_exec != execution_manifest:
+            raise ValueError(
+                f"Resume execution mismatch in {out_dir}: run_meta execution_manifest != current."
+            )
+
+    if pred_path.exists() and load_completed_ids(pred_path) and not (config_manifest_path.exists() if args.pcd_enable else (config_manifest_path.exists() or meta_path.exists())):
+        raise ValueError(
+            f"Refusing to attach config_manifest.json / run_meta.json to orphan or unverified predictions.jsonl in {out_dir}."
+        )
 
     manifest_tmp = config_manifest_path.with_suffix(".json.tmp")
     manifest_tmp.write_text(
@@ -908,6 +1177,32 @@ def main() -> None:
             acc_tmp.replace(out_dir / "acceptance_summary.json")
 
         merged_s2: dict[str, Any] | None = None
+        if is_diff and args.pcd_enable:
+            exp_pcd_hash = pcd_cfg.config_hash() if pcd_cfg is not None else None
+            done_ids_set = load_completed_ids(pred_path)
+            if len(all_item_s2) != len(done_ids_set):
+                raise ValueError(
+                    f"PCD stage2 telemetry item count mismatch in {out_dir}: {len(all_item_s2)} != {len(done_ids_set)}"
+                )
+            for idx_s2, s2_ent in enumerate(all_item_s2):
+                if (
+                    s2_ent.get("telemetry_type") != "pcd"
+                    or s2_ent.get("pcd_version") != PCD_VERSION
+                    or s2_ent.get("pcd_config_hash") != exp_pcd_hash
+                    or int(s2_ent.get("n_trajectories", 0)) != int(args.k)
+                    or int(s2_ent.get("row_step_count", 0)) <= 0
+                ):
+                    raise ValueError(f"Invalid or stale PCD item stage2_telemetry at idx={idx_s2} in {out_dir}: {s2_ent}")
+            for did in sorted(done_ids_set):
+                tr_p = item_metrics_dir / f"{did}_pcd_trace.npz"
+                tr_ok, tr_reason = verify_pcd_trace_npz(
+                    tr_p,
+                    expected_draws=int(args.k),
+                    expected_steps=(int(args.steps) if int(args.steps) > 0 else 1),
+                    require_full_steps=(int(args.steps) > 0),
+                )
+                if not tr_ok:
+                    raise ValueError(f"Invalid or missing PCD per-item step trace {tr_p}: {tr_reason}")
         if is_diff and all_item_s2:
             merged_s2 = _merge_stage2_telemetry(all_item_s2)
             s2_tmp = (out_dir / "stage2_telemetry.json").with_suffix(".json.tmp")
@@ -950,6 +1245,8 @@ def main() -> None:
             "rcd_enable": bool(args.rcd_enable) if is_diff else None,
             "rcd_v2_enable": bool(args.rcd_v2_enable) if is_diff else None,
             "rcd_v2_config": rcd_v2_cfg.to_dict() if (is_diff and args.rcd_v2_enable and rcd_v2_cfg is not None) else None,
+            "pcd_enable": bool(args.pcd_enable) if is_diff else None,
+            "pcd_config": pcd_cfg.to_dict() if (is_diff and args.pcd_enable and pcd_cfg is not None) else None,
             "rcd_config": (
                 {
                     "tau": float(args.rcd_tau),
@@ -1022,7 +1319,7 @@ def main() -> None:
 
     if not pending:
         need_acc = bool(args.log_candidate_acceptance and is_diff and not (out_dir / "acceptance_summary.json").exists())
-        need_s2 = bool(is_diff and (args.rcd_enable or args.rcd_v2_enable or args.rac_enable or args.alg == "tlc") and not (out_dir / "stage2_telemetry.json").exists())
+        need_s2 = bool(is_diff and (args.rcd_enable or args.rcd_v2_enable or args.pcd_enable or args.rac_enable or args.alg == "tlc") and not (out_dir / "stage2_telemetry.json").exists())
         if not meta_path.exists() or need_acc or need_s2:
             _finalize_summaries(
                 load_sec_val=0.0,
@@ -1043,6 +1340,32 @@ def main() -> None:
             raise FileNotFoundError(
                 f"--start-chunk={args.start_chunk} requires valid --merge-prefix-dir with predictions.jsonl"
             )
+        pref_man_path = prefix_dir / "config_manifest.json"
+        if not pref_man_path.exists():
+            raise FileNotFoundError(f"--merge-prefix-dir {prefix_dir} lacks config_manifest.json for provenance verification.")
+        pref_man = json.loads(pref_man_path.read_text(encoding="utf-8"))
+        pref_meta_path = prefix_dir / "run_meta.json"
+        pref_meta = json.loads(pref_meta_path.read_text(encoding="utf-8")) if pref_meta_path.exists() else None
+        pref_payload = dict(pref_man.get("config_payload") or {})
+        cur_payload_nok = {k: v for k, v in config_payload.items() if k != "k"}
+        pref_payload_nok = {k: v for k, v in pref_payload.items() if k != "k"}
+        if pref_payload_nok != cur_payload_nok:
+            raise ValueError(
+                f"Prefix config_payload mismatch between {prefix_dir} and {out_dir}; refusing cross-arm merge."
+            )
+        exp_pref_payload = dict(config_payload, k=int(pref_payload.get("k", 0)))
+        exp_pref_hash = compute_run_config_hash(exp_pref_payload)
+        ok_pref, reason_pref = verify_manifest_integrity(
+            pref_man,
+            pref_meta,
+            expected_config_hash=exp_pref_hash,
+            expected_config_payload=exp_pref_payload,
+            expected_execution_manifest=execution_manifest,
+            expected_ids=expected_ids_cur,
+            strict_exact_ids=bool(args.pcd_enable),
+        )
+        if not ok_pref:
+            raise ValueError(f"Prefix manifest integrity check failed in {prefix_dir} ({reason_pref}).")
         with open(prefix_dir / "predictions.jsonl", "r", encoding="utf-8") as pf:
             for line in pf:
                 line = line.strip()
@@ -1068,7 +1391,7 @@ def main() -> None:
         or 126336
     )
     rcd_role_table: RoleLookupTable | None = None
-    if is_diff and (args.rcd_enable or args.rcd_v2_enable):
+    if is_diff and (args.rcd_enable or args.rcd_v2_enable or args.pcd_enable):
         vocab_n = int(getattr(getattr(model, "config", None), "vocab_size", 0) or len(tok))
         rcd_role_table = build_role_lookup_table(
             tok,
@@ -1113,6 +1436,7 @@ def main() -> None:
             item_acc_summaries: list[dict[str, Any]] = []
             item_s2_summaries: list[dict[str, Any]] = []
             item_v2_traces: list[dict[str, np.ndarray]] = []
+            item_pcd_traces: list[dict[str, np.ndarray]] = []
             item_sas_fb_steps = 0
             item_sas_tot_steps = 0
             item_sas_fb_slots = 0
@@ -1133,7 +1457,37 @@ def main() -> None:
                 clean_texts.extend(pref_preds)
                 raw_texts.extend(pref_preds)
                 lem_records.extend(list(p_rec.get("lem_records", [])))
+                item_nfe_chunks.extend(int(v) for v in (p_rec.get("nfe_chunks") or []))
                 if is_diff and prefix_dir is not None:
+                    p_metric_p = prefix_dir / "item_metrics" / f"{item['id']}.json"
+                    if args.pcd_enable:
+                        if not p_metric_p.exists():
+                            raise FileNotFoundError(f"Missing PCD prefix item_metrics for {item['id']} in {prefix_dir}")
+                        pm = json.loads(p_metric_p.read_text(encoding="utf-8"))
+                        ps2 = pm.get("stage2_telemetry") or {}
+                        exp_ph = pcd_cfg.config_hash() if pcd_cfg is not None else None
+                        if ps2.get("telemetry_type") != "pcd" or ps2.get("pcd_config_hash") != exp_ph:
+                            raise ValueError(f"Prefix item {item['id']} telemetry mismatch in {prefix_dir}: {ps2}")
+                        item_s2_summaries.append(ps2)
+                        if "acceptance" in pm:
+                            item_acc_summaries.append(pm["acceptance"])
+                        p_pcd_tr = prefix_dir / "item_metrics" / f"{item['id']}_pcd_trace.npz"
+                        tr_ok, tr_reason = verify_pcd_trace_npz(
+                            p_pcd_tr,
+                            expected_draws=len(pref_preds),
+                            expected_steps=int(cur_steps),
+                            require_full_steps=True,
+                        )
+                        if not tr_ok:
+                            raise ValueError(f"Missing or corrupt PCD prefix trace {p_pcd_tr}: {tr_reason}")
+                        with np.load(p_pcd_tr) as p_tr:
+                            item_pcd_traces.append({k_tr: p_tr[k_tr] for k_tr in p_tr.files})
+                    elif p_metric_p.exists():
+                        pm = json.loads(p_metric_p.read_text(encoding="utf-8"))
+                        if "stage2_telemetry" in pm:
+                            item_s2_summaries.append(pm["stage2_telemetry"])
+                        if "acceptance" in pm:
+                            item_acc_summaries.append(pm["acceptance"])
                     p_npz_path = prefix_dir / "trajectories" / f"{item['id']}.npz"
                     if p_npz_path.exists():
                         with np.load(p_npz_path) as p_npz:
@@ -1188,6 +1542,8 @@ def main() -> None:
                         rcd_role_table=rcd_role_table,
                         rcd_v2_enable=args.rcd_v2_enable,
                         rcd_v2_config=rcd_v2_cfg,
+                        pcd_enable=args.pcd_enable,
+                        pcd_config=pcd_cfg,
                     )
                 elif is_diff and args.alg in OFFICIAL_BASELINE_ALGS:
                     out = generate_official_baseline_batch(
@@ -1307,6 +1663,8 @@ def main() -> None:
                             rcd_role_table=rcd_role_table,
                             rcd_v2_enable=args.rcd_v2_enable,
                             rcd_v2_config=rcd_v2_cfg,
+                            pcd_enable=args.pcd_enable,
+                            pcd_config=pcd_cfg,
                             exclude_mask_logit=args.exclude_mask_logit,
                         )
                 elif args.arch == "llada":
@@ -1366,6 +1724,8 @@ def main() -> None:
                         rcd_role_table=rcd_role_table,
                         rcd_v2_enable=args.rcd_v2_enable,
                         rcd_v2_config=rcd_v2_cfg,
+                        pcd_enable=args.pcd_enable,
+                        pcd_config=pcd_cfg,
                         exclude_mask_logit=args.exclude_mask_logit,
                     )
                 else:
@@ -1412,6 +1772,11 @@ def main() -> None:
                         if "draw_idx" in tr_chunk and tr_chunk["draw_idx"].size > 0:
                             tr_chunk["draw_idx"] = tr_chunk["draw_idx"] + np.int16(len(clean_texts))
                             item_v2_traces.append(tr_chunk)
+                    if "pcd_step_trace" in out:
+                        tr_chunk = dict(out["pcd_step_trace"])
+                        if "draw_idx" in tr_chunk and tr_chunk["draw_idx"].size > 0:
+                            tr_chunk["draw_idx"] = tr_chunk["draw_idx"] + np.int16(len(clean_texts))
+                            item_pcd_traces.append(tr_chunk)
                     if "sas_stats" in out:
                         ss = out["sas_stats"]
                         item_sas_fb_steps += int(ss.get("sas_fallback_steps", 0))
@@ -1528,6 +1893,23 @@ def main() -> None:
                             continue
                         merged_trace[ak] = np.concatenate([tc[ak] for tc in item_v2_traces], axis=0)
                     np.savez_compressed(item_metrics_dir / f"{item['id']}_v2_trace.npz", **merged_trace)
+                if item_pcd_traces:
+                    merged_trace = {}
+                    array_keys = [k for k in item_pcd_traces[0].keys() if k != "skip_reason_vocab"]
+                    if "skip_reason_vocab" in item_pcd_traces[0]:
+                        merged_vocab = sorted({str(x) for tc in item_pcd_traces for x in tc.get("skip_reason_vocab", [])})
+                        vmap = {name: i for i, name in enumerate(merged_vocab)}
+                        merged_trace["skip_reason_vocab"] = np.asarray(merged_vocab)
+                        remapped = []
+                        for tc in item_pcd_traces:
+                            lv = [str(x) for x in tc["skip_reason_vocab"]]
+                            remapped.append(np.asarray([vmap[lv[int(idx_v)]] for idx_v in tc["skip_reason_id"]], dtype=np.int16))
+                        merged_trace["skip_reason_id"] = np.concatenate(remapped, axis=0)
+                    for ak in array_keys:
+                        if ak == "skip_reason_id":
+                            continue
+                        merged_trace[ak] = np.concatenate([tc[ak] for tc in item_pcd_traces], axis=0)
+                    np.savez_compressed(item_metrics_dir / f"{item['id']}_pcd_trace.npz", **merged_trace)
 
             rec_out: dict[str, Any] = {
                 "id": item["id"],
