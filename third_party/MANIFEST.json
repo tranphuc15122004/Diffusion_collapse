@@ -1,0 +1,91 @@
+{
+  "schema_version": "1.0",
+  "repos": {
+    "2-temps-dLLM": {
+      "name": "2-temps-dLLM",
+      "paper": "A Tale of Two Temperatures: Simple, Efficient, and Diverse Sampling from Diffusion Language Models (Olausson et al., COLM 2026)",
+      "arxiv_id": "2604.09921",
+      "repo_url": "https://github.com/metodj/2-temps-dLLM.git",
+      "commit_sha": "23e6d8831c7e81fa98365ebfc4fe123a43280230",
+      "entrypoint": "common/generation/generation.py",
+      "entrypoint_sha256": "db23c48fa6cd23b58fea7fa1a86c5d9d30c11a377ee924b13780a9f9d120e150",
+      "methods": [
+        "TLC",
+        "TCT"
+      ],
+      "supported_arches": [
+        "llada",
+        "dream"
+      ],
+      "notes": "Native LLaDA and Dream support in generate_unified (handles Dream 1-token right shift internally). Uses sampled-token confidence (LCR) and semi-AR block_length."
+    },
+    "Suppress-Release-Decoding": {
+      "name": "Suppress-Release-Decoding",
+      "paper": "Lost in the Canvas: Suppress-Release Decoding Against Length-Induced Degeneration in Diffusion Language Models (Fan et al., AAAI 2027)",
+      "arxiv_id": "2612.16437",
+      "repo_url": "https://github.com/Yumo199/Suppress-Release-Decoding.git",
+      "commit_sha": "0398e72f9142d31572f3fd4c09437786a93ab32c",
+      "entrypoint": "srd/decoding.py",
+      "entrypoint_sha256": "2457972682bad65f44b3a3706d20623f71ca2793b48dba31e33ec78d00d4be12",
+      "methods": [
+        "SRD"
+      ],
+      "supported_arches": [
+        "llada",
+        "dream"
+      ],
+      "notes": "Greedy/deterministic confidence-rescaling decoder with native shift=True support for Dream. Runs batch size 1 per call."
+    },
+    "DAEDAL": {
+      "name": "DAEDAL",
+      "paper": "Beyond Fixed: Training-Free Variable-Length Denoising for Diffusion Large Language Models (Li et al., ICLR 2026)",
+      "arxiv_id": "2508.00819",
+      "repo_url": "https://github.com/Li-Jinsong/DAEDAL.git",
+      "commit_sha": "303c9e98c24f829de2d6754d6c9f5d1e7dbc3909",
+      "entrypoint": "models/LLaDA_DAEDAL.py",
+      "entrypoint_sha256": "1003fb423f09b899d664282055a0000a74b4cff8bdd5ff51112419d80f8b2a8f",
+      "methods": [
+        "DAEDAL"
+      ],
+      "supported_arches": [
+        "llada",
+        "dream"
+      ],
+      "notes": "Upstream LLaDA-native two-stage dynamic-length denoising. Dream uses ForwardCounterProxy(shift_logits=True, dream_attention=True)."
+    },
+    "TAPS": {
+      "name": "TAPS",
+      "paper": "Denoising Time Matters: Diverse Generation in Diffusion Language Models (Wu et al., 2026)",
+      "arxiv_id": "2601.22629",
+      "repo_url": "https://github.com/Johnny221B/TAPS.git",
+      "commit_sha": "75df6df25e9a2552cb4ce86ca8b1147773e125f3",
+      "entrypoint": "src/llada_generate.py",
+      "entrypoint_sha256": "2b87c74897a5844ff1b69da6444e9853341548e26c41f065a7d13fd63c849885",
+      "methods": [
+        "TAPS"
+      ],
+      "supported_arches": [
+        "llada",
+        "dream"
+      ],
+      "notes": "Time-Annealed Perturbation Sampling (cosine-annealed Gaussian embedding noise with CADS rescale). Adapter disables add_writer_instruction and ban_chat_special_tokens by default for QA/Short compliance."
+    },
+    "EOSER-ASS-RL": {
+      "name": "EOSER-ASS-RL",
+      "paper": "Taming Masked Diffusion Language Models via Consistency Trajectory Reinforcement Learning with Fewer Decoding Steps (Yang et al., 2025)",
+      "arxiv_id": "2509.23924",
+      "repo_url": "https://github.com/yjyddq/EOSER-ASS-RL.git",
+      "commit_sha": "75eccbcc2f7c339e8c0be97175d66895ae589c54",
+      "entrypoint": "eval/generate.py",
+      "entrypoint_sha256": "9b14afcab4c78ba21c8252f1548b145fad29132a1675814c53931630381fb05c",
+      "methods": [
+        "EOSER"
+      ],
+      "supported_arches": [
+        "llada",
+        "dream"
+      ],
+      "notes": "Linear early EOS confidence suppression schedule (eoser_generate). Adapter guards dist.get_rank() for single-process execution."
+    }
+  }
+}

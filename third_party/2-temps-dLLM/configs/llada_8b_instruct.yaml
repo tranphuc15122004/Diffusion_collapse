@@ -1,0 +1,20 @@
+# Evaluation config for LLaDA-8B-Instruct.
+# Only a few fields are read by eval.py (model_path, block_length,
+# max_completion_length); the rest are harmless GRPOConfig defaults.
+
+# Optional: set a HuggingFace cache dir (otherwise the default ~/.cache/huggingface is used).
+# hf_cache_dir: /path/to/hf_cache
+
+# Model (loaded as bfloat16 by eval.py)
+model_path: GSAI-ML/LLaDA-8B-Instruct
+
+# Generation / evaluation
+dataset: gsm8k
+seed: 42
+max_completion_length: 256   # generation length
+max_prompt_length: 200
+block_length: 32
+
+# Unused training flag from the underlying GRPOConfig; kept false so the config
+# parses on CPU too. The model is still loaded in bfloat16 by eval.py.
+bf16: false

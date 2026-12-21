@@ -1,0 +1,298 @@
+# Full YAML configuration for official upstream comparison baselines on B200.
+#
+# Phase C Policy:
+#   - External official baselines (`category: official_baseline`) and neutral references
+#     (`category: reference`) have `phase_c_allowed: true` and may be evaluated directly on
+#     sealed Phase C splits (`test_unseen` + `short_test`).
+#   - Proposed methods (`category: proposed`: m3_rac318, rcd05, rcd_v2) have
+#     `phase_c_allowed: false` and remain strictly restricted to DEV/VAL unless
+#     `--allow-proposed-on-phase-c` is explicitly passed.
+
+schema_version: "1.0"
+
+defaults:
+  models_dir: "/workspace/storage-shared/nlp/users/phuctd8/models"
+  k: 8
+  temperature: 0.6
+  top_p: 0.95
+  rank_temperature: 0.6
+  batch_size_qa: 8
+  batch_size_open: 8
+  prompt_mode: "chat_template"
+  open_prompt_mode: "chat_template"
+  precision: "bf16"
+
+models:
+  dream:
+    hf_id: "Dream-org/Dream-v0-Instruct-7B"
+    revision: "05334cb9faaf763692dcf9d8737c642be2b2a6ae"
+    local_subdir: "Dream-v0-Instruct-7B"
+    arch: "dream"
+  llada:
+    hf_id: "GSAI-ML/LLaDA-8B-Instruct"
+    revision: "08b83a6feb34df1a6011b80c3c00c7563e963b07"
+    local_subdir: "LLaDA-8B-Instruct"
+    arch: "llada"
+
+splits:
+  dev:
+    default_seeds: [101, 202]
+    datasets:
+      - name: "coverageqa"
+        short_name: "covqa"
+        split: "pilot"
+        max_new_tokens: 64
+        steps: 32
+        expected_items: 30
+      - name: "infinity_chat100"
+        short_name: "infchat"
+        split: "pilot"
+        max_new_tokens: 128
+        steps: 64
+        expected_items: 30
+      - name: "short_suite"
+        short_name: "short24"
+        split: "short_suite"
+        max_new_tokens: 64
+        steps: 32
+        expected_items: 24
+
+  val:
+    default_seeds: [404, 505]
+    datasets:
+      - name: "coverageqa"
+        short_name: "covqa"
+        split: "val_unseen"
+        max_new_tokens: 64
+        steps: 32
+        expected_items: 20
+      - name: "infinity_chat100"
+        short_name: "infchat"
+        split: "val_unseen"
+        max_new_tokens: 128
+        steps: 64
+        expected_items: 20
+      - name: "short_suite"
+        short_name: "short24"
+        split: "short_suite"
+        max_new_tokens: 64
+        steps: 32
+        expected_items: 24
+
+  phase_c:
+    default_seeds: [404, 505]
+    datasets:
+      - name: "coverageqa"
+        short_name: "covqa"
+        split: "test_unseen"
+        max_new_tokens: 64
+        steps: 32
+        expected_items: 95
+      - name: "infinity_chat100"
+        short_name: "infchat"
+        split: "test_unseen"
+        max_new_tokens: 128
+        steps: 64
+        expected_items: 50
+      - name: "short_suite"
+        short_name: "short30"
+        split: "short_test"
+        max_new_tokens: 64
+        steps: 32
+        expected_items: 30
+
+arms:
+  # --- Official Upstream Baselines (allowed on Phase C out of the box) ---
+  official_tlc:
+    category: "official_baseline"
+    phase_c_allowed: true
+    description: "2-temps-dLLM official TLC default (T_pos=1.0, block_length=32)"
+    flags: ["--alg", "official_tlc", "--tlc-tpos", "1.0", "--block-length", "32"]
+
+  official_tlc_tpos05:
+    category: "official_baseline"
+    phase_c_allowed: true
+    description: "2-temps-dLLM official TLC sharper order (T_pos=0.5, block_length=32)"
+    flags: ["--alg", "official_tlc", "--tlc-tpos", "0.5", "--block-length", "32"]
+
+  official_tlc_tpos15:
+    category: "official_baseline"
+    phase_c_allowed: true
+    description: "2-temps-dLLM official TLC more diverse order (T_pos=1.5, block_length=32)"
+    flags: ["--alg", "official_tlc", "--tlc-tpos", "1.5", "--block-length", "32"]
+
+  official_tlc_global:
+    category: "official_baseline"
+    phase_c_allowed: true
+    description: "2-temps-dLLM official TLC global full-canvas (block_length clamped to max_new_tokens)"
+    flags: ["--alg", "official_tlc", "--tlc-tpos", "1.0", "--block-length", "1024"]
+
+  official_tct:
+    category: "official_baseline"
+    phase_c_allowed: true
+    description: "2-temps-dLLM official TCT default (thres=0.9, T_pos=0.1, block_length=32)"
+    flags: ["--alg", "official_tct", "--official-thres", "0.9", "--tlc-tpos", "0.1", "--block-length", "32"]
+
+  official_tct_th08:
+    category: "official_baseline"
+    phase_c_allowed: true
+    description: "2-temps-dLLM official TCT lower threshold (thres=0.8, T_pos=0.1, block_length=32)"
+    flags: ["--alg", "official_tct", "--official-thres", "0.8", "--tlc-tpos", "0.1", "--block-length", "32"]
+
+  official_srd:
+    category: "official_baseline"
+    phase_c_allowed: true
+    description: "Suppress-Release-Decoding (AAAI 2027) official greedy default"
+    flags: ["--alg", "official_srd"]
+
+  official_daedal:
+    category: "official_baseline"
+    phase_c_allowed: true
+    description: "DAEDAL (ICLR 2026) official two-stage dynamic-length decoding"
+    flags: ["--alg", "official_daedal", "--block-length", "32"]
+
+  official_taps:
+    category: "official_baseline"
+    phase_c_allowed: true
+    description: "TAPS (arXiv:2601.22629) cosine-annealed embedding noise (sigma=0.35, psi=1.0)"
+    flags: ["--alg", "official_taps", "--taps-sigma", "0.35", "--taps-psi", "1.0", "--taps-start", "0.0", "--taps-until", "1.0", "--block-length", "32"]
+
+  official_taps_s020:
+    category: "official_baseline"
+    phase_c_allowed: true
+    description: "TAPS gentler embedding noise (sigma=0.20, psi=1.0)"
+    flags: ["--alg", "official_taps", "--taps-sigma", "0.20", "--taps-psi", "1.0", "--taps-start", "0.0", "--taps-until", "1.0", "--block-length", "32"]
+
+  official_eoser:
+    category: "official_baseline"
+    phase_c_allowed: true
+    description: "EOSER-ASS-RL official linear EOS suppression (gamma_min=0.4, block_length=32)"
+    flags: ["--alg", "official_eoser", "--eoser-min-gamma", "0.4", "--block-length", "32"]
+
+  official_eoser_g06:
+    category: "official_baseline"
+    phase_c_allowed: true
+    description: "EOSER-ASS-RL milder EOS suppression (gamma_min=0.6, block_length=32)"
+    flags: ["--alg", "official_eoser", "--eoser-min-gamma", "0.6", "--block-length", "32"]
+
+  egi_paper:
+    category: "official_baseline"
+    phase_c_allowed: true
+    description: "Paper-faithful EGI Algorithm 1 (arXiv:2609.34509: k=1 max-entropy step 1, T_init=0.9)"
+    flags: ["--alg", "egi_paper", "--egi-init-temp", "0.9", "--egi-entropy-temp", "1.0", "--exclude-mask-logit"]
+
+  egi_paper_t06:
+    category: "official_baseline"
+    phase_c_allowed: true
+    description: "Paper-faithful EGI matched-temperature ablation (k=1, T_init=0.6)"
+    flags: ["--alg", "egi_paper", "--egi-init-temp", "0.6", "--egi-entropy-temp", "1.0", "--exclude-mask-logit"]
+
+  # --- Neutral Reference Arms (allowed on Phase C out of the box) ---
+  b0_det:
+    category: "reference"
+    phase_c_allowed: true
+    description: "Deterministic Strict TPP reference (alg_temp=0.0)"
+    flags: ["--alg", "strict_tpp", "--alg-temp", "0.0", "--exclude-mask-logit"]
+
+  b1_pl15:
+    category: "reference"
+    phase_c_allowed: true
+    description: "Stochastic Strict TPP Plackett-Luce prior reference (PL15, no risk penalty)"
+    flags: ["--alg", "strict_tpp", "--rac-enable", "--rac-prior", "pl15", "--rac-alpha", "0.0", "--rac-gamma", "0.0", "--rac-eta-h", "0.0", "--rac-risk-mode", "all", "--rac-u-mode", "visible", "--rac-interaction-mode", "joint", "--rac-kl-cap", "0.0", "--exclude-mask-logit"]
+
+  # --- Proposed Methods (STRICTLY DEV/VAL only until --allow-proposed-on-phase-c) ---
+  m3_rac318:
+    category: "proposed"
+    phase_c_allowed: false
+    description: "Proposed Stage II-E frozen M3 RAC(3,18) incumbent (DEV/VAL only by default)"
+    flags: ["--alg", "strict_tpp", "--rac-enable", "--rac-prior", "pl15", "--rac-alpha", "3.0", "--rac-gamma", "18.0", "--rac-eta-h", "0.0", "--rac-risk-mode", "all", "--rac-u-mode", "visible", "--rac-interaction-mode", "joint", "--rac-kl-cap", "0.0", "--exclude-mask-logit"]
+
+  rcd05:
+    category: "proposed"
+    phase_c_allowed: false
+    description: "Proposed Stage II-F RCD-05 (DEV/VAL only by default)"
+    flags: ["--alg", "strict_tpp", "--rcd-enable", "--rcd-tau", "0.15", "--rcd-lam", "18.0", "--rcd-eta", "0.05", "--rcd-floor-mode", "squared", "--exclude-mask-logit"]
+
+  rcd_v2:
+    category: "proposed"
+    phase_c_allowed: false
+    description: "Proposed RCD v2 DEV 0.1 candidate (DEV/VAL only by default)"
+    flags: ["--alg", "strict_tpp", "--rcd-v2-enable", "--rcd-v2-tau", "0.15", "--rcd-v2-lam", "18.0", "--rcd-v2-beta", "8.0", "--rcd-v2-kappa", "0.75", "--rcd-v2-eps-a", "0.05", "--rcd-v2-eps-c", "0.15", "--rcd-v2-eps-r", "0.01", "--rcd-v2-gamma", "0.005", "--rcd-v2-score-mode", "g", "--rcd-v2-window-mode", "early_quarter", "--exclude-mask-logit"]
+
+presets:
+  baselines_phase_c:
+    description: "Default Phase C run: all 7 core official baselines + deterministic reference b0_det"
+    splits: ["phase_c"]
+    models: ["dream", "llada"]
+    arms: ["official_tlc", "official_tct", "official_srd", "official_daedal", "official_taps", "official_eoser", "egi_paper", "b0_det"]
+    seeds: [404, 505]
+
+  baselines_phase_c_sweep:
+    description: "Full Phase C hyperparameter sweep across all official baselines + neutral references"
+    splits: ["phase_c"]
+    models: ["dream", "llada"]
+    arms:
+      - "official_tlc"
+      - "official_tlc_tpos05"
+      - "official_tlc_tpos15"
+      - "official_tlc_global"
+      - "official_tct"
+      - "official_tct_th08"
+      - "official_srd"
+      - "official_daedal"
+      - "official_taps"
+      - "official_taps_s020"
+      - "official_eoser"
+      - "official_eoser_g06"
+      - "egi_paper"
+      - "egi_paper_t06"
+      - "b0_det"
+      - "b1_pl15"
+    seeds: [404, 505]
+
+  baselines_phase_c_fast:
+    description: "Fast core Phase C baseline subset (TLC, SRD, DAEDAL, EGI, Det)"
+    splits: ["phase_c"]
+    models: ["dream", "llada"]
+    arms: ["official_tlc", "official_srd", "official_daedal", "egi_paper", "b0_det"]
+    seeds: [404, 505]
+
+  baselines_dev:
+    description: "All 7 core official baselines on DEV (30+30+24, seeds 101/202)"
+    splits: ["dev"]
+    models: ["dream", "llada"]
+    arms: ["official_tlc", "official_tct", "official_srd", "official_daedal", "official_taps", "official_eoser", "egi_paper"]
+    seeds: [101, 202]
+
+  baselines_val:
+    description: "All 7 core official baselines on VAL unseen (20+20+24, seeds 404/505)"
+    splits: ["val"]
+    models: ["dream", "llada"]
+    arms: ["official_tlc", "official_tct", "official_srd", "official_daedal", "official_taps", "official_eoser", "egi_paper"]
+    seeds: [404, 505]
+
+  baselines_all_splits:
+    description: "One-shot run of all 7 core official baselines across dev, val, and phase_c (isolated per-split subdirs)"
+    splits: ["dev", "val", "phase_c"]
+    models: ["dream", "llada"]
+    arms: ["official_tlc", "official_tct", "official_srd", "official_daedal", "official_taps", "official_eoser", "egi_paper"]
+    seeds: null
+
+  dev_full_comparison:
+    description: "Full DEV comparison including all 7 official baselines, references, and proposed methods (m3, rcd05, rcd_v2)"
+    splits: ["dev"]
+    models: ["dream", "llada"]
+    arms:
+      - "official_tlc"
+      - "official_tct"
+      - "official_srd"
+      - "official_daedal"
+      - "official_taps"
+      - "official_eoser"
+      - "egi_paper"
+      - "b0_det"
+      - "b1_pl15"
+      - "m3_rac318"
+      - "rcd05"
+      - "rcd_v2"
+    seeds: [101, 202]

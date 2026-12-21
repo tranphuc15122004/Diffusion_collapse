@@ -1,0 +1,57 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Environment
+.env
+.venv/
+venv/
+env/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Caches
+.ruff_cache/
+.mypy_cache/
+.pytest_cache/
+
+# Eval outputs / SLURM logs (ignore the bulk data, keep the plotting helpers)
+eval_results/*
+eval_results_*/
+!eval_results/plots.ipynb
+!eval_results/plotting_style.py
+!eval_results/plots_utils.py
+results/
+temp_checkpoints/
+wandb/
+*.out
+*.err
+
+# Large font files
+paper/arxiv/store/*.ttf
+
+# LaTeX aux files
+*.aux
+*.log
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+*.bbl
+*.blg
+*.out
+
+# Lock files (optional - uncomment if you don't want to track)
+# uv.lock

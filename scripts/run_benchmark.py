@@ -32,6 +32,11 @@ from src.data_utils import (
     strip_generation_text,
 )
 from src.daedal_sampler import generate_daedal_batch
+from src.official_baselines import (
+    OFFICIAL_BASELINE_ALGS,
+    generate_official_baseline_batch,
+    get_official_baseline_provenance,
+)
 from src.block_order_sampler import BLOCK_ARCHS, generate_block_order_batch
 from src.llada_sampler import generate_llada_batch
 from src.rcd_sampler import RoleLookupTable, build_role_lookup_table
@@ -591,6 +596,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--taps-until", type=float, default=0.70, help="TAPS window end fraction")
     parser.add_argument("--use-ass-schedule", action="store_true", help="Use Ascending Step-Size (ASS) power-of-2 schedule")
     parser.add_argument("--forbid-stop-at-pos0", action="store_true", help="Mask stop tokens at generation pos 0 while masked (E3 causal veto)")
+    parser.add_argument("--official-thres", type=float, default=0.9, help="Confidence threshold for official_tct (2-temps-dLLM)")
+    parser.add_argument("--egi-init-temp", type=float, default=0.9, help="Step-1 sampling temperature for paper-faithful egi_paper")
+    parser.add_argument("--egi-entropy-temp", type=float, default=1.0, help="Step-1 entropy temperature for paper-faithful egi_paper")
+    parser.add_argument("--taps-ban-special", action="store_true", help="Enable upstream TAPS ban_chat_special_tokens (off by default for QA/Short compliance)")
     parser.add_argument("--seed", type=int, default=None, help="Override base RNG seed from protocol yaml")
     parser.add_argument("--start-chunk", type=int, default=0, help="Skip generating chunks < start_chunk (reused from --merge-prefix-dir)")
     parser.add_argument("--merge-prefix-dir", default=None, help="Existing run directory supplying chunks [0..start_chunk-1] for K-scaling")
@@ -794,6 +803,16 @@ def main() -> None:
         })
     if is_diff and args.exclude_mask_logit:
         config_payload["exclude_mask_logit"] = True
+    if is_diff and args.alg in OFFICIAL_BASELINE_ALGS:
+        config_payload.update({
+            "official_baseline_alg": str(args.alg),
+            "official_thres": float(args.official_thres),
+            "egi_init_temp": float(args.egi_init_temp),
+            "egi_entropy_temp": float(args.egi_entropy_temp),
+            "taps_ban_special": bool(args.taps_ban_special),
+            "tlc_tpos": float(args.tlc_tpos),
+            "official_baseline_provenance": get_official_baseline_provenance(args.alg),
+        })
     config_hash = compute_run_config_hash(config_payload)
     proto_path_obj = Path(args.protocol) if args.protocol else (ROOT / "configs" / "protocol_v3.json")
     execution_manifest: dict[str, Any] = {
@@ -995,6 +1014,8 @@ def main() -> None:
             "run_sec": round(total_wall_val + float(existing_meta.get("run_sec", 0.0)), 2),
             "peak_vram_gb": round(max(peak_vram_val, float(existing_meta.get("peak_vram_gb", 0.0))), 3),
         }
+        if is_diff and args.alg in OFFICIAL_BASELINE_ALGS:
+            meta_obj["official_baseline_provenance"] = get_official_baseline_provenance(args.alg)
         meta_tmp = meta_path.with_suffix(".json.tmp")
         meta_tmp.write_text(json.dumps(meta_obj, indent=2), encoding="utf-8")
         meta_tmp.replace(meta_path)
@@ -1088,6 +1109,7 @@ def main() -> None:
             item_d1_chunks: list[int] = []
             item_d2_chunks: list[int] = []
             item_final_lens: list[int] = []
+            item_official_metas: list[dict[str, Any]] = []
             item_acc_summaries: list[dict[str, Any]] = []
             item_s2_summaries: list[dict[str, Any]] = []
             item_v2_traces: list[dict[str, np.ndarray]] = []
@@ -1167,6 +1189,36 @@ def main() -> None:
                         rcd_v2_enable=args.rcd_v2_enable,
                         rcd_v2_config=rcd_v2_cfg,
                     )
+                elif is_diff and args.alg in OFFICIAL_BASELINE_ALGS:
+                    out = generate_official_baseline_batch(
+                        model=model,
+                        tokenizer=tok,
+                        prompts=prompts_batch,
+                        alg=args.alg,
+                        arch=args.arch,
+                        max_new_tokens=max_new,
+                        steps=cur_steps,
+                        temperature=temp,
+                        top_p=top_p,
+                        rank_temperature=args.rank_temperature,
+                        block_length=args.block_length,
+                        tlc_tpos=args.tlc_tpos,
+                        official_thres=args.official_thres,
+                        taps_sigma=args.taps_sigma,
+                        taps_psi=args.taps_psi,
+                        taps_start=args.taps_start,
+                        taps_until=args.taps_until,
+                        taps_ban_special=args.taps_ban_special,
+                        eoser_min_gamma=args.eoser_min_gamma,
+                        egi_init_temp=args.egi_init_temp,
+                        egi_entropy_temp=args.egi_entropy_temp,
+                        exclude_mask_logit=args.exclude_mask_logit,
+                        mask_token_id=mask_tok_id,
+                        stop_token_ids=stop_ids,
+                        seed=seed,
+                    )
+                    if "official_baseline_meta" in out:
+                        item_official_metas.append(dict(out["official_baseline_meta"]))
                 elif is_diff and args.alg == "daedal":
                     out = generate_daedal_batch(
                         model=model,
@@ -1494,6 +1546,8 @@ def main() -> None:
                     rec_out["daedal_stage2_nfe_chunks"] = item_d2_chunks
                 if item_final_lens:
                     rec_out["final_gen_lengths"] = item_final_lens
+                if item_official_metas:
+                    rec_out["official_baseline_meta"] = item_official_metas
             fout.write(json.dumps(rec_out, ensure_ascii=False) + "\n")
             fout.flush()
             processed_now += 1
