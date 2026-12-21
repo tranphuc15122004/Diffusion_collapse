@@ -13,3 +13,5 @@ ca_matcher_changes.csv
 ca_six_actions.csv
 reach_dev/lf_research/*.json
 reach_dev/synthetic.json
+reach_dev/headstrat/cells/
+reach_dev/headstrat/new2/

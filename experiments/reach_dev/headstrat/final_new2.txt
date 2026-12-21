@@ -1,0 +1,69 @@
+
+== val_unseen: 20 questions, seeds [1212, 1313], 40 blocks
+lf_strat  acc  58.75  recall   7.76  groups   1.32  heads   2.65  open0  17.25
+lf_iid    acc  60.31  recall   7.51  groups   1.25  heads   2.33  open0  17.25
+det       acc  66.88  recall   7.83  groups   1.12  heads   1.90  open0  31.70
+tlc10     acc  61.25  recall   8.45  groups   1.52  heads   2.73  open0  19.55
+egi       acc  41.88  recall   7.27  groups   1.27  heads   3.10  open0  11.31
+  lf_strat - lf_iid  acc     -1.562  [-6.562, +2.500]  up 3 down 4
+  lf_strat - lf_iid  recall  +0.251  [-1.101, +1.554]  up 7 down 4
+  lf_strat - lf_iid  groups  +0.075  [-0.175, +0.325]  up 7 down 4
+  lf_strat - lf_iid  eh      +0.050  [-0.163, +0.253]  up 5 down 3
+  lf_strat - lf_iid  heads   +0.325  [-0.025, +0.675]  up 9 down 4
+  lf_strat - det     acc     -8.125  [-17.812, -0.938]  up 3 down 8
+  lf_strat - det     recall  -0.070  [-2.506, +1.984]  up 8 down 4
+  lf_strat - det     eh      +0.200  [-0.050, +0.450]  up 6 down 2
+  lf_strat - tlc10   acc     -2.500  [-5.938, +0.625]  up 3 down 6
+  lf_strat - tlc10   recall  -0.692  [-1.830, +0.521]  up 2 down 7
+  lf_strat - tlc10   eh      -0.089  [-0.342, +0.156]  up 3 down 4
+  lf_strat - egi     acc    +16.875  [+6.250, +29.375]  up 11 down 1
+  lf_strat - egi     recall  +0.493  [-0.985, +1.851]  up 9 down 5
+  lf_strat - egi     eh      -0.175  [-0.381, +0.025]  up 1 down 7
+  lf_iid   - tlc10   recall  -0.943  [-2.242, +0.450]  up 2 down 8
+  lf_iid   - egi     eh      -0.175  [-0.373, -0.011]  up 1 down 6
+
+== dev_touched: 30 questions, seeds [1212, 1313], 60 blocks
+lf_strat  acc  66.04  recall   8.70  groups   1.72  heads   2.87  open0  16.99
+lf_iid    acc  65.62  recall   8.30  groups   1.57  heads   2.75  open0  16.99
+det       acc  70.00  recall   5.94  groups   1.25  heads   1.90  open0  31.73
+tlc10     acc  62.29  recall   7.54  groups   1.60  heads   3.15  open0  19.93
+egi       acc  53.12  recall   7.19  groups   1.65  heads   3.38  open0   7.96
+  lf_strat - lf_iid  acc     +0.417  [-2.083, +2.917]  up 6 down 5
+  lf_strat - lf_iid  recall  +0.403  [-0.338, +1.275]  up 6 down 3
+  lf_strat - lf_iid  groups  +0.150  [-0.017, +0.350]  up 6 down 3
+  lf_strat - lf_iid  eh      +0.146  [+0.004, +0.323]  up 8 down 2
+  lf_strat - lf_iid  heads   +0.117  [-0.117, +0.383]  up 9 down 10
+  lf_strat - det     acc     -3.958  [-10.000, +1.250]  up 4 down 10
+  lf_strat - det     recall  +2.764  [+1.242, +4.770]  up 15 down 2
+  lf_strat - det     eh      +0.371  [+0.171, +0.590]  up 14 down 2
+  lf_strat - tlc10   acc     +3.750  [-1.458, +8.958]  up 13 down 6
+  lf_strat - tlc10   recall  +1.165  [-0.296, +3.236]  up 8 down 4
+  lf_strat - tlc10   eh      +0.069  [-0.100, +0.247]  up 9 down 7
+  lf_strat - egi     acc    +12.917  [+3.542, +23.333]  up 13 down 6
+  lf_strat - egi     recall  +1.510  [-0.527, +4.074]  up 9 down 9
+  lf_strat - egi     eh      -0.178  [-0.431, +0.042]  up 5 down 13
+  lf_iid   - tlc10   recall  +0.762  [-0.638, +2.758]  up 7 down 6
+  lf_iid   - egi     eh      -0.253  [-0.514, -0.018]  up 4 down 13
+
+== all: 50 questions, seeds [1212, 1313], 100 blocks
+lf_strat  acc  63.12  recall   8.32  groups   1.56  heads   2.78  open0  17.10
+lf_iid    acc  63.50  recall   7.98  groups   1.44  heads   2.58  open0  17.10
+det       acc  68.75  recall   6.69  groups   1.20  heads   1.90  open0  31.72
+tlc10     acc  61.88  recall   7.90  groups   1.57  heads   2.98  open0  19.78
+egi       acc  48.62  recall   7.22  groups   1.50  heads   3.27  open0   9.30
+  lf_strat - lf_iid  acc     -0.375  [-2.875, +1.875]  up 9 down 9
+  lf_strat - lf_iid  recall  +0.342  [-0.345, +1.071]  up 13 down 7
+  lf_strat - lf_iid  groups  +0.120  [-0.030, +0.280]  up 13 down 7
+  lf_strat - lf_iid  eh      +0.107  [-0.013, +0.237]  up 13 down 5
+  lf_strat - lf_iid  heads   +0.200  [+0.000, +0.420]  up 18 down 14
+  lf_strat - det     acc     -5.625  [-10.625, -1.125]  up 7 down 18
+  lf_strat - det     recall  +1.630  [+0.184, +3.143]  up 23 down 6
+  lf_strat - det     eh      +0.302  [+0.148, +0.472]  up 20 down 4
+  lf_strat - tlc10   acc     +1.250  [-2.250, +4.625]  up 16 down 12
+  lf_strat - tlc10   recall  +0.422  [-0.645, +1.833]  up 10 down 11
+  lf_strat - tlc10   eh      +0.006  [-0.140, +0.149]  up 12 down 11
+  lf_strat - egi     acc    +14.500  [+7.250, +22.128]  up 24 down 7
+  lf_strat - egi     recall  +1.103  [-0.295, +2.757]  up 18 down 14
+  lf_strat - egi     eh      -0.177  [-0.341, -0.027]  up 6 down 20
+  lf_iid   - tlc10   recall  +0.080  [-0.946, +1.448]  up 9 down 14
+  lf_iid   - egi     eh      -0.222  [-0.396, -0.064]  up 5 down 19
