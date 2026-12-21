@@ -431,6 +431,20 @@ run_job() {
     return 1
 }
 
+run_calibration() {
+# 3. Production F0 Replay + per-model x task Q_ctrl recalibration
+phase="F0_REPLAY"
+write_state
+if run_job f0 f0 "$py" -u "$runner_py" --stage f0 --main-python "$py" --out-root "$dev" --split pilot --seeds 101 --k-draws 2 --skip-if-valid; then
+    f0_ok=1
+else
+    f0_ok=0
+fi
+write_state
+
+}
+
+if [[ "${RCD_V2_MAIN_ONLY:-0}" != 1 ]]; then
 # 1. Preflight + mathematical audit (fatal before any GPU allocation)
 phase="PREFLIGHT"
 write_state
@@ -454,22 +468,18 @@ if ! run_job smoke smoke "$py" -u "$runner_py" --stage smoke_check --main-python
     exit 1
 fi
 
-# 3. Production F0 Replay + per-model x task Q_ctrl recalibration
-phase="F0_REPLAY"
-write_state
-if run_job f0 f0 "$py" -u "$runner_py" --stage f0 --main-python "$py" --out-root "$dev" --split pilot --seeds 101 --k-draws 2 --skip-if-valid; then
-    f0_ok=1
-else
-    f0_ok=0
-fi
-write_state
-
+run_calibration
 # 4. Production F2 Coupled Continuation Forks (CoverageQA DEV seed 303, K=8; run per model for error isolation)
 phase="F2_FORKS"
 write_state
 for fam in dream llada; do
     run_job "f2_${fam}" f2 "$py" -u "$runner_py" --stage f2 --main-python "$py" --out-root "$dev" --split pilot --models "$fam" --seeds 303 --k-draws 8 --skip-if-valid || true
 done
+
+else
+    log_status "MAIN_ONLY starting rollouts without smoke, F2 or ablations"
+    RCD_V2_SKIP_ABLATIONS=1
+fi
 
 # 5. Production DEV Main Rollout (88 cells = 40 + 16 + 24 + 8)
 phase="ROLLOUT_MAIN"
@@ -478,6 +488,7 @@ run_job dev_core rollout "$py" -u "$runner_py" --stage dev_core --main-python "$
 run_job dev_short rollout "$py" -u "$runner_py" --stage dev_short --main-python "$py" --out-root "$dev" --workers 1 --retries 1 --batch-size-qa 8 --batch-size-open 8 || true
 run_job dev_controls_base rollout "$py" -u "$runner_py" --stage dev_controls_base --main-python "$py" --out-root "$dev" --workers 1 --retries 1 --batch-size-qa 8 --batch-size-open 8 || true
 
+if [[ "${RCD_V2_MAIN_ONLY:-0}" == 1 ]]; then run_calibration; fi
 if (( f0_ok == 1 )); then
     run_job dev_qctrl rollout "$py" -u "$runner_py" --stage dev_qctrl --main-python "$py" --out-root "$dev" --workers 1 --retries 1 --batch-size-qa 8 --batch-size-open 8 || true
 else
@@ -490,7 +501,10 @@ fi
 # 6. Primary A/B/C Report BEFORE Ablations
 phase="ANALYZE_MAIN"
 write_state
+if [[ "${RCD_V2_MAIN_ONLY:-0}" != 1 ]]; then
 run_job analyze_main analyze "$py" -u "$analyzer_py" --results-root "$dev" --allow-incomplete || true
+
+fi
 
 # 7. Priority Ablations (up to 48 cells), updating report after each group
 if [[ "${RCD_V2_SKIP_ABLATIONS:-0}" != "1" ]]; then

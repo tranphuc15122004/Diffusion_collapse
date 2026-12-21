@@ -793,6 +793,7 @@ def analyze_rcd_v2_dev(
     embedder_mode: str = "bge",
     skip_model_path_match: bool = False,
     archive_mode: bool = False,
+    l4_qctrl_s202: bool = False,
 ) -> dict[str, Any]:
     """Run complete fail-closed DEV analysis and return full structured JSON payload."""
     leakage = audit_rcd_v2_zero_leakage(root, results_root)
@@ -892,6 +893,15 @@ def analyze_rcd_v2_dev(
         protocol_path=protocol_path,
         models_dir=models_dir,
     )
+    if l4_qctrl_s202 and 202 in seeds:
+        l4_tasks = build_rcd_v2_tasks(
+            root=root, out_root=results_root, stage="dev_qctrl",
+            models=models, seeds=(202,), require_qctrl_calib=False,
+            protocol_path=protocol_path, models_dir=models_dir,
+            batch_size_qa=2, batch_size_open=2,
+        )
+        replacements = {t["label"]: t for t in l4_tasks}
+        main_tasks = [replacements.get(t["label"], t) for t in main_tasks]
     ablation_tasks = build_rcd_v2_tasks(
         root=root,
         out_root=results_root,
@@ -1352,6 +1362,8 @@ def analyze_rcd_v2_dev(
         ablation_summary[fam] = ab_rows
 
     diagnostic_reasons: list[str] = []
+    if l4_qctrl_s202:
+        diagnostic_reasons.append("mixed_hardware_qctrl_s202_l4_batch2")
     if tuple(models) != ("dream", "llada"):
         diagnostic_reasons.append(f"non_prod_models:{list(models)}")
     if tuple(seeds) != (101, 202):
@@ -1667,6 +1679,7 @@ def main() -> None:
     parser.add_argument("--protocol", type=Path, default=None)
     parser.add_argument("--embedder-mode", choices=("bge", "hash_mock"), default="bge")
     parser.add_argument("--skip-model-path-match", action="store_true")
+    parser.add_argument("--l4-qctrl-s202", action="store_true")
     parser.add_argument("--archive-mode", action="store_true", help="Verify F0 via f0_cache_manifest.json when .pt caches are excluded from compact bundle")
     parser.add_argument("--allow-incomplete", action="store_true", help="Exit 0 on intermediate snapshot if clean_zero_leakage and 0 uncertified steps")
     args = parser.parse_args()
@@ -1684,6 +1697,7 @@ def main() -> None:
         embedder_mode=args.embedder_mode,
         skip_model_path_match=args.skip_model_path_match,
         archive_mode=args.archive_mode,
+        l4_qctrl_s202=args.l4_qctrl_s202,
     )
 
     args.results_root.mkdir(parents=True, exist_ok=True)
