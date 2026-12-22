@@ -34,6 +34,8 @@ seeds="${SEEDS:-}"
 models_dir="${B200_MODELS_DIR:-/workspace/storage-shared/nlp/users/phuctd8/models}"
 ref_dir="${REF_DIR:-}"
 allow_proposed="${ALLOW_PROPOSED_ON_PHASE_C:-0}"
+batch_size_qa="${BATCH_SIZE_QA:-}"
+batch_size_open="${BATCH_SIZE_OPEN:-}"
 
 py="${PYTHON_EXE:-}"
 if [[ -z "$py" && -n "${VIRTUAL_ENV:-}" && -x "${VIRTUAL_ENV}/bin/python" ]]; then
@@ -76,6 +78,8 @@ build_args=(--config "$config" --preset "$preset" --models-dir "$models_dir" --g
 [[ -n "$arms" ]] && build_args+=(--arms "$arms")
 [[ -n "$datasets" ]] && build_args+=(--datasets "$datasets")
 [[ -n "$seeds" ]] && build_args+=(--seeds "$seeds")
+[[ -n "$batch_size_qa" ]] && build_args+=(--batch-size-qa "$batch_size_qa")
+[[ -n "$batch_size_open" ]] && build_args+=(--batch-size-open "$batch_size_open")
 [[ "$allow_proposed" == "1" ]] && build_args+=(--allow-proposed-on-phase-c)
 
 pid_file="$out_root/pid"

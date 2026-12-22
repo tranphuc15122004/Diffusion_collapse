@@ -1,0 +1,487 @@
+{
+  "split_mode": "dev",
+  "bge_enabled": true,
+  "results_dir": "results/official_baselines_b200/dev",
+  "ref_dir": null,
+  "models": {
+    "dream": {
+      "egi_paper": {
+        "source_commit": "paper",
+        "provenance": {
+          "alg": "egi_paper",
+          "source_type": "paper_faithful_no_official_repo",
+          "paper": "Low-Confidence Remasking Traps Flexibility: Realizing Arbitrary-Order Potential for Diverse Rollouts in Diffusion LLMs (Jeon et al., 2026)",
+          "arxiv_id": "2609.34509",
+          "repo_url": null,
+          "commit_sha": null,
+          "entrypoint": "src/official_baselines/egi_paper.py"
+        },
+        "inf_svp": 0.17038942741762314,
+        "inf_p_both": 0.7255952380952381,
+        "inf_cond_dissim": 0.23346171466012797,
+        "inf_dk_greedy": 3.933333333333333,
+        "inf_clean": 0.8354166666666667,
+        "inf_rep4": 0.010902368093741826,
+        "cov_recall": 0.09456816175426376,
+        "cov_acc": 0.4875,
+        "cov_groups": 2.0,
+        "short_compliance": 0.8307291666666666,
+        "mean_nfe": 42.666666666666664,
+        "peak_vram_gb": 18.578,
+        "mean_wall_sec": 353.54333333333335
+      },
+      "official_daedal": {
+        "source_commit": "303c9e98c24f",
+        "provenance": {
+          "name": "DAEDAL",
+          "paper": "Beyond Fixed: Training-Free Variable-Length Denoising for Diffusion Large Language Models (Li et al., ICLR 2026)",
+          "arxiv_id": "2508.00819",
+          "repo_url": "https://github.com/Li-Jinsong/DAEDAL.git",
+          "commit_sha": "303c9e98c24f829de2d6754d6c9f5d1e7dbc3909",
+          "entrypoint": "models/LLaDA_DAEDAL.py",
+          "entrypoint_sha256": "1003fb423f09b899d664282055a0000a74b4cff8bdd5ff51112419d80f8b2a8f",
+          "methods": [
+            "DAEDAL"
+          ],
+          "supported_arches": [
+            "llada",
+            "dream"
+          ],
+          "notes": "Upstream LLaDA-native two-stage dynamic-length denoising. Dream uses ForwardCounterProxy(shift_logits=True, dream_attention=True).",
+          "alg": "official_daedal",
+          "source_type": "vendored_official_repo"
+        },
+        "inf_svp": 0.08221250581998556,
+        "inf_p_both": 0.7797619047619049,
+        "inf_cond_dissim": 0.12420070291785844,
+        "inf_dk_greedy": 2.1166666666666667,
+        "inf_clean": 0.8520833333333333,
+        "inf_rep4": 0.011650335212622352,
+        "cov_recall": 0.05927866019958151,
+        "cov_acc": 0.6333333333333333,
+        "cov_groups": 1.1833333333333333,
+        "short_compliance": 0.9140625,
+        "mean_nfe": 35.935,
+        "peak_vram_gb": 20.127,
+        "mean_wall_sec": 379.83666666666664
+      },
+      "official_eoser": {
+        "source_commit": "75eccbcc2f7c",
+        "provenance": {
+          "name": "EOSER-ASS-RL",
+          "paper": "Taming Masked Diffusion Language Models via Consistency Trajectory Reinforcement Learning with Fewer Decoding Steps (Yang et al., 2025)",
+          "arxiv_id": "2509.23924",
+          "repo_url": "https://github.com/yjyddq/EOSER-ASS-RL.git",
+          "commit_sha": "75eccbcc2f7c339e8c0be97175d66895ae589c54",
+          "entrypoint": "eval/generate.py",
+          "entrypoint_sha256": "9b14afcab4c78ba21c8252f1548b145fad29132a1675814c53931630381fb05c",
+          "methods": [
+            "EOSER"
+          ],
+          "supported_arches": [
+            "llada",
+            "dream"
+          ],
+          "notes": "Linear early EOS confidence suppression schedule (eoser_generate). Adapter guards dist.get_rank() for single-process execution.",
+          "alg": "official_eoser",
+          "source_type": "vendored_official_repo"
+        },
+        "inf_svp": 0.10789945947582877,
+        "inf_p_both": 0.7208333333333333,
+        "inf_cond_dissim": 0.15260855403953585,
+        "inf_dk_greedy": 2.7,
+        "inf_clean": 0.81875,
+        "inf_rep4": 0.034908248376608476,
+        "cov_recall": 0.04313980963289446,
+        "cov_acc": 0.54375,
+        "cov_groups": 0.9333333333333333,
+        "short_compliance": 0.8515625,
+        "mean_nfe": 42.666666666666664,
+        "peak_vram_gb": 19.908,
+        "mean_wall_sec": 413.0766666666666
+      },
+      "official_srd": {
+        "source_commit": "0398e72f9142",
+        "provenance": {
+          "name": "Suppress-Release-Decoding",
+          "paper": "Lost in the Canvas: Suppress-Release Decoding Against Length-Induced Degeneration in Diffusion Language Models (Fan et al., AAAI 2027)",
+          "arxiv_id": "2612.16437",
+          "repo_url": "https://github.com/Yumo199/Suppress-Release-Decoding.git",
+          "commit_sha": "0398e72f9142d31572f3fd4c09437786a93ab32c",
+          "entrypoint": "srd/decoding.py",
+          "entrypoint_sha256": "2457972682bad65f44b3a3706d20623f71ca2793b48dba31e33ec78d00d4be12",
+          "methods": [
+            "SRD"
+          ],
+          "supported_arches": [
+            "llada",
+            "dream"
+          ],
+          "notes": "Greedy/deterministic confidence-rescaling decoder with native shift=True support for Dream. Runs batch size 1 per call.",
+          "alg": "official_srd",
+          "source_type": "vendored_official_repo"
+        },
+        "inf_svp": 5.960464477539063e-09,
+        "inf_p_both": 0.9333333333333333,
+        "inf_cond_dissim": 6.386211940220424e-09,
+        "inf_dk_greedy": 0.9333333333333333,
+        "inf_clean": 0.9333333333333333,
+        "inf_rep4": 0.020353249782364625,
+        "cov_recall": 0.039075609950848265,
+        "cov_acc": 0.6333333333333333,
+        "cov_groups": 0.6333333333333333,
+        "short_compliance": 0.7916666666666666,
+        "mean_nfe": 31.05999999999999,
+        "peak_vram_gb": 14.394,
+        "mean_wall_sec": 51.36166666666666
+      },
+      "official_taps": {
+        "source_commit": "75df6df25e9a",
+        "provenance": {
+          "name": "TAPS",
+          "paper": "Denoising Time Matters: Diverse Generation in Diffusion Language Models (Wu et al., 2026)",
+          "arxiv_id": "2601.22629",
+          "repo_url": "https://github.com/Johnny221B/TAPS.git",
+          "commit_sha": "75df6df25e9a2552cb4ce86ca8b1147773e125f3",
+          "entrypoint": "src/llada_generate.py",
+          "entrypoint_sha256": "2b87c74897a5844ff1b69da6444e9853341548e26c41f065a7d13fd63c849885",
+          "methods": [
+            "TAPS"
+          ],
+          "supported_arches": [
+            "llada",
+            "dream"
+          ],
+          "notes": "Time-Annealed Perturbation Sampling (cosine-annealed Gaussian embedding noise with CADS rescale). Adapter disables add_writer_instruction and ban_chat_special_tokens by default for QA/Short compliance.",
+          "alg": "official_taps",
+          "source_type": "vendored_official_repo"
+        },
+        "inf_svp": 0.0,
+        "inf_p_both": 0.0,
+        "inf_cond_dissim": null,
+        "inf_dk_greedy": 0.0,
+        "inf_clean": 0.0,
+        "inf_rep4": 0.0,
+        "cov_recall": 0.0,
+        "cov_acc": 0.0,
+        "cov_groups": 0.0,
+        "short_compliance": 0.0,
+        "mean_nfe": 42.666666666666664,
+        "peak_vram_gb": 19.029,
+        "mean_wall_sec": 352.68333333333334
+      },
+      "official_tct": {
+        "source_commit": "23e6d8831c7e",
+        "provenance": {
+          "name": "2-temps-dLLM",
+          "paper": "A Tale of Two Temperatures: Simple, Efficient, and Diverse Sampling from Diffusion Language Models (Olausson et al., COLM 2026)",
+          "arxiv_id": "2604.09921",
+          "repo_url": "https://github.com/metodj/2-temps-dLLM.git",
+          "commit_sha": "23e6d8831c7e81fa98365ebfc4fe123a43280230",
+          "entrypoint": "common/generation/generation.py",
+          "entrypoint_sha256": "db23c48fa6cd23b58fea7fa1a86c5d9d30c11a377ee924b13780a9f9d120e150",
+          "methods": [
+            "TLC",
+            "TCT"
+          ],
+          "supported_arches": [
+            "llada",
+            "dream"
+          ],
+          "notes": "Native LLaDA and Dream support in generate_unified (handles Dream 1-token right shift internally). Uses sampled-token confidence (LCR) and semi-AR block_length.",
+          "alg": "official_tct",
+          "source_type": "vendored_official_repo"
+        },
+        "inf_svp": 0.0838690455005105,
+        "inf_p_both": 0.7005952380952379,
+        "inf_cond_dissim": 0.13130326519302768,
+        "inf_dk_greedy": 2.1333333333333333,
+        "inf_clean": 0.7916666666666666,
+        "inf_rep4": 0.014362300015040571,
+        "cov_recall": 0.06682281568758937,
+        "cov_acc": 0.675,
+        "cov_groups": 1.3,
+        "short_compliance": 0.8932291666666666,
+        "mean_nfe": 38.086666666666666,
+        "peak_vram_gb": 18.404,
+        "mean_wall_sec": 336.97499999999997
+      },
+      "official_tlc": {
+        "source_commit": "23e6d8831c7e",
+        "provenance": {
+          "name": "2-temps-dLLM",
+          "paper": "A Tale of Two Temperatures: Simple, Efficient, and Diverse Sampling from Diffusion Language Models (Olausson et al., COLM 2026)",
+          "arxiv_id": "2604.09921",
+          "repo_url": "https://github.com/metodj/2-temps-dLLM.git",
+          "commit_sha": "23e6d8831c7e81fa98365ebfc4fe123a43280230",
+          "entrypoint": "common/generation/generation.py",
+          "entrypoint_sha256": "db23c48fa6cd23b58fea7fa1a86c5d9d30c11a377ee924b13780a9f9d120e150",
+          "methods": [
+            "TLC",
+            "TCT"
+          ],
+          "supported_arches": [
+            "llada",
+            "dream"
+          ],
+          "notes": "Native LLaDA and Dream support in generate_unified (handles Dream 1-token right shift internally). Uses sampled-token confidence (LCR) and semi-AR block_length.",
+          "alg": "official_tlc",
+          "source_type": "vendored_official_repo"
+        },
+        "inf_svp": 0.14957255806241718,
+        "inf_p_both": 0.7964285714285713,
+        "inf_cond_dissim": 0.19591325676689544,
+        "inf_dk_greedy": 3.6,
+        "inf_clean": 0.875,
+        "inf_rep4": 0.012741023630674963,
+        "cov_recall": 0.06728845676339248,
+        "cov_acc": 0.6125,
+        "cov_groups": 1.3666666666666667,
+        "short_compliance": 0.8802083333333334,
+        "mean_nfe": 42.666666666666664,
+        "peak_vram_gb": 18.404,
+        "mean_wall_sec": 341.52
+      }
+    },
+    "llada": {
+      "egi_paper": {
+        "source_commit": "paper",
+        "provenance": {
+          "alg": "egi_paper",
+          "source_type": "paper_faithful_no_official_repo",
+          "paper": "Low-Confidence Remasking Traps Flexibility: Realizing Arbitrary-Order Potential for Diverse Rollouts in Diffusion LLMs (Jeon et al., 2026)",
+          "arxiv_id": "2609.34509",
+          "repo_url": null,
+          "commit_sha": null,
+          "entrypoint": "src/official_baselines/egi_paper.py"
+        },
+        "inf_svp": 0.1646168699754136,
+        "inf_p_both": 0.8291666666666667,
+        "inf_cond_dissim": 0.21061315811399756,
+        "inf_dk_greedy": 3.4166666666666665,
+        "inf_clean": 0.8854166666666666,
+        "inf_rep4": 0.011985686452797985,
+        "cov_recall": 0.10137986692237419,
+        "cov_acc": 0.6,
+        "cov_groups": 2.033333333333333,
+        "short_compliance": 0.8697916666666666,
+        "mean_nfe": 42.666666666666664,
+        "peak_vram_gb": 18.167,
+        "mean_wall_sec": 383.8183333333333
+      },
+      "official_daedal": {
+        "source_commit": "303c9e98c24f",
+        "provenance": {
+          "name": "DAEDAL",
+          "paper": "Beyond Fixed: Training-Free Variable-Length Denoising for Diffusion Large Language Models (Li et al., ICLR 2026)",
+          "arxiv_id": "2508.00819",
+          "repo_url": "https://github.com/Li-Jinsong/DAEDAL.git",
+          "commit_sha": "303c9e98c24f829de2d6754d6c9f5d1e7dbc3909",
+          "entrypoint": "models/LLaDA_DAEDAL.py",
+          "entrypoint_sha256": "1003fb423f09b899d664282055a0000a74b4cff8bdd5ff51112419d80f8b2a8f",
+          "methods": [
+            "DAEDAL"
+          ],
+          "supported_arches": [
+            "llada",
+            "dream"
+          ],
+          "notes": "Upstream LLaDA-native two-stage dynamic-length denoising. Dream uses ForwardCounterProxy(shift_logits=True, dream_attention=True).",
+          "alg": "official_daedal",
+          "source_type": "vendored_official_repo"
+        },
+        "inf_svp": 0.08842977887640395,
+        "inf_p_both": 0.8029761904761904,
+        "inf_cond_dissim": 0.10753098956343753,
+        "inf_dk_greedy": 1.7833333333333334,
+        "inf_clean": 0.8458333333333333,
+        "inf_rep4": 0.016887466389522043,
+        "cov_recall": 0.04620394473127207,
+        "cov_acc": 0.6416666666666667,
+        "cov_groups": 1.1,
+        "short_compliance": 0.9739583333333334,
+        "mean_nfe": 37.184999999999995,
+        "peak_vram_gb": 19.874,
+        "mean_wall_sec": 417.8316666666667
+      },
+      "official_eoser": {
+        "source_commit": "75eccbcc2f7c",
+        "provenance": {
+          "name": "EOSER-ASS-RL",
+          "paper": "Taming Masked Diffusion Language Models via Consistency Trajectory Reinforcement Learning with Fewer Decoding Steps (Yang et al., 2025)",
+          "arxiv_id": "2509.23924",
+          "repo_url": "https://github.com/yjyddq/EOSER-ASS-RL.git",
+          "commit_sha": "75eccbcc2f7c339e8c0be97175d66895ae589c54",
+          "entrypoint": "eval/generate.py",
+          "entrypoint_sha256": "9b14afcab4c78ba21c8252f1548b145fad29132a1675814c53931630381fb05c",
+          "methods": [
+            "EOSER"
+          ],
+          "supported_arches": [
+            "llada",
+            "dream"
+          ],
+          "notes": "Linear early EOS confidence suppression schedule (eoser_generate). Adapter guards dist.get_rank() for single-process execution.",
+          "alg": "official_eoser",
+          "source_type": "vendored_official_repo"
+        },
+        "inf_svp": 0.09824489485583314,
+        "inf_p_both": 0.725595238095238,
+        "inf_cond_dissim": 0.1443864168665771,
+        "inf_dk_greedy": 2.3333333333333335,
+        "inf_clean": 0.8104166666666667,
+        "inf_rep4": 0.03346137803781492,
+        "cov_recall": 0.03386835732516377,
+        "cov_acc": 0.6604166666666667,
+        "cov_groups": 0.7833333333333333,
+        "short_compliance": 0.8854166666666666,
+        "mean_nfe": 42.666666666666664,
+        "peak_vram_gb": 19.55,
+        "mean_wall_sec": 439.4466666666667
+      },
+      "official_srd": {
+        "source_commit": "0398e72f9142",
+        "provenance": {
+          "name": "Suppress-Release-Decoding",
+          "paper": "Lost in the Canvas: Suppress-Release Decoding Against Length-Induced Degeneration in Diffusion Language Models (Fan et al., AAAI 2027)",
+          "arxiv_id": "2612.16437",
+          "repo_url": "https://github.com/Yumo199/Suppress-Release-Decoding.git",
+          "commit_sha": "0398e72f9142d31572f3fd4c09437786a93ab32c",
+          "entrypoint": "srd/decoding.py",
+          "entrypoint_sha256": "2457972682bad65f44b3a3706d20623f71ca2793b48dba31e33ec78d00d4be12",
+          "methods": [
+            "SRD"
+          ],
+          "supported_arches": [
+            "llada",
+            "dream"
+          ],
+          "notes": "Greedy/deterministic confidence-rescaling decoder with native shift=True support for Dream. Runs batch size 1 per call.",
+          "alg": "official_srd",
+          "source_type": "vendored_official_repo"
+        },
+        "inf_svp": 1.986821492513021e-09,
+        "inf_p_both": 0.9,
+        "inf_cond_dissim": 2.2075794361255786e-09,
+        "inf_dk_greedy": 0.9,
+        "inf_clean": 0.9,
+        "inf_rep4": 0.015083738870802577,
+        "cov_recall": 0.02772247147506828,
+        "cov_acc": 0.6333333333333333,
+        "cov_groups": 0.6333333333333333,
+        "short_compliance": 1.0,
+        "mean_nfe": 30.76333333333334,
+        "peak_vram_gb": 15.108,
+        "mean_wall_sec": 50.03666666666667
+      },
+      "official_taps": {
+        "source_commit": "75df6df25e9a",
+        "provenance": {
+          "name": "TAPS",
+          "paper": "Denoising Time Matters: Diverse Generation in Diffusion Language Models (Wu et al., 2026)",
+          "arxiv_id": "2601.22629",
+          "repo_url": "https://github.com/Johnny221B/TAPS.git",
+          "commit_sha": "75df6df25e9a2552cb4ce86ca8b1147773e125f3",
+          "entrypoint": "src/llada_generate.py",
+          "entrypoint_sha256": "2b87c74897a5844ff1b69da6444e9853341548e26c41f065a7d13fd63c849885",
+          "methods": [
+            "TAPS"
+          ],
+          "supported_arches": [
+            "llada",
+            "dream"
+          ],
+          "notes": "Time-Annealed Perturbation Sampling (cosine-annealed Gaussian embedding noise with CADS rescale). Adapter disables add_writer_instruction and ban_chat_special_tokens by default for QA/Short compliance.",
+          "alg": "official_taps",
+          "source_type": "vendored_official_repo"
+        },
+        "inf_svp": 0.020138483405822798,
+        "inf_p_both": 0.09464285714285715,
+        "inf_cond_dissim": 0.21520447684451938,
+        "inf_dk_greedy": 0.7333333333333333,
+        "inf_clean": 0.14583333333333334,
+        "inf_rep4": 0.002142981093371917,
+        "cov_recall": 0.055834961210937825,
+        "cov_acc": 0.36875,
+        "cov_groups": 1.4166666666666667,
+        "short_compliance": 0.4817708333333333,
+        "mean_nfe": 42.666666666666664,
+        "peak_vram_gb": 18.841,
+        "mean_wall_sec": 381.9733333333333
+      },
+      "official_tct": {
+        "source_commit": "23e6d8831c7e",
+        "provenance": {
+          "name": "2-temps-dLLM",
+          "paper": "A Tale of Two Temperatures: Simple, Efficient, and Diverse Sampling from Diffusion Language Models (Olausson et al., COLM 2026)",
+          "arxiv_id": "2604.09921",
+          "repo_url": "https://github.com/metodj/2-temps-dLLM.git",
+          "commit_sha": "23e6d8831c7e81fa98365ebfc4fe123a43280230",
+          "entrypoint": "common/generation/generation.py",
+          "entrypoint_sha256": "db23c48fa6cd23b58fea7fa1a86c5d9d30c11a377ee924b13780a9f9d120e150",
+          "methods": [
+            "TLC",
+            "TCT"
+          ],
+          "supported_arches": [
+            "llada",
+            "dream"
+          ],
+          "notes": "Native LLaDA and Dream support in generate_unified (handles Dream 1-token right shift internally). Uses sampled-token confidence (LCR) and semi-AR block_length.",
+          "alg": "official_tct",
+          "source_type": "vendored_official_repo"
+        },
+        "inf_svp": 0.09490144379503493,
+        "inf_p_both": 0.8041666666666667,
+        "inf_cond_dissim": 0.1117691126893516,
+        "inf_dk_greedy": 1.8166666666666667,
+        "inf_clean": 0.8520833333333333,
+        "inf_rep4": 0.01681407776654322,
+        "cov_recall": 0.04864552974056858,
+        "cov_acc": 0.64375,
+        "cov_groups": 1.1166666666666667,
+        "short_compliance": 0.9479166666666666,
+        "mean_nfe": 41.58166666666667,
+        "peak_vram_gb": 18.433,
+        "mean_wall_sec": 402.12999999999994
+      },
+      "official_tlc": {
+        "source_commit": "23e6d8831c7e",
+        "provenance": {
+          "name": "2-temps-dLLM",
+          "paper": "A Tale of Two Temperatures: Simple, Efficient, and Diverse Sampling from Diffusion Language Models (Olausson et al., COLM 2026)",
+          "arxiv_id": "2604.09921",
+          "repo_url": "https://github.com/metodj/2-temps-dLLM.git",
+          "commit_sha": "23e6d8831c7e81fa98365ebfc4fe123a43280230",
+          "entrypoint": "common/generation/generation.py",
+          "entrypoint_sha256": "db23c48fa6cd23b58fea7fa1a86c5d9d30c11a377ee924b13780a9f9d120e150",
+          "methods": [
+            "TLC",
+            "TCT"
+          ],
+          "supported_arches": [
+            "llada",
+            "dream"
+          ],
+          "notes": "Native LLaDA and Dream support in generate_unified (handles Dream 1-token right shift internally). Uses sampled-token confidence (LCR) and semi-AR block_length.",
+          "alg": "official_tlc",
+          "source_type": "vendored_official_repo"
+        },
+        "inf_svp": 0.150119062819119,
+        "inf_p_both": 0.8416666666666667,
+        "inf_cond_dissim": 0.17876669180033536,
+        "inf_dk_greedy": 3.0,
+        "inf_clean": 0.8895833333333333,
+        "inf_rep4": 0.012450715761738887,
+        "cov_recall": 0.06806632504416674,
+        "cov_acc": 0.6604166666666667,
+        "cov_groups": 1.3,
+        "short_compliance": 0.9192708333333334,
+        "mean_nfe": 42.666666666666664,
+        "peak_vram_gb": 18.433,
+        "mean_wall_sec": 376.8883333333333
+      }
+    }
+  },
+  "contrasts_m3_minus_arm": {}
+}

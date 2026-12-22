@@ -348,3 +348,32 @@ def test_analyzer_no_bge_on_synthetic_results(tmp_path: Path):
     assert "official_tlc" in summary["contrasts_m3_minus_arm"]["dream"]
     assert (tmp_path / "OFFICIAL_BASELINES_REPORT.md").exists()
     assert (tmp_path / "official_baselines_summary.json").exists()
+
+
+def test_analyzer_uses_bge_encode_callable(tmp_path: Path, monkeypatch):
+    import numpy as np
+    import scripts.analyze_official_baselines as mod
+
+    called = {"n": 0}
+
+    def _fake_encode(texts: list[str]) -> np.ndarray:
+        called["n"] += len(texts)
+        arr = np.zeros((len(texts), 4), dtype=np.float32)
+        for i in range(len(texts)):
+            arr[i, i % 4] = 1.0
+        return arr
+
+    monkeypatch.setattr(mod, "_load_bge_embedder_offline_first", lambda root, device="cuda": (_fake_encode, object()))
+
+    d = tmp_path / "rollout" / "dream_infchat_official_tlc_s101"
+    d.mkdir(parents=True)
+    (d / "run_meta.json").write_text(json.dumps({"mean_nfe": 64.0, "peak_vram_gb": 18.0, "run_sec": 10.0}))
+    (d / "predictions.jsonl").write_text(json.dumps({
+        "id": "infchat_001",
+        "dataset": "infinity_chat100",
+        "predictions": [f"Substantive distinct answer option number {i} with enough detail." for i in range(8)],
+    }) + "\n")
+
+    summary = analyze_official(tmp_path, split_mode="dev", k=8, no_bge=False, device="cpu")
+    assert called["n"] > 0
+    assert "official_tlc" in summary["models"]["dream"]

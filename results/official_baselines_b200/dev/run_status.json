@@ -1,0 +1,684 @@
+{
+  "preset": "baselines_dev",
+  "splits": [
+    "dev"
+  ],
+  "total": 84,
+  "done": 84,
+  "skipped_complete": 0,
+  "failed": 0,
+  "results": [
+    {
+      "job_id": "dream_covqa_egi_paper_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 232.3,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_covqa_egi_paper_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 232.36,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_covqa_official_daedal_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 69.2,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_covqa_official_daedal_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 69.15,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_covqa_official_eoser_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 274.3,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_covqa_official_eoser_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 274.45,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_covqa_official_srd_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 9.28,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_covqa_official_srd_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 9.26,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_covqa_official_taps_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 232.47,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_covqa_official_taps_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 232.5,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_covqa_official_tct_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 87.67,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_covqa_official_tct_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 89.33,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_covqa_official_tlc_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 222.36,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_covqa_official_tlc_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 224.63,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_infchat_egi_paper_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 664.96,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_infchat_egi_paper_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 665.78,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_infchat_official_daedal_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 934.47,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_infchat_official_daedal_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 964.54,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_infchat_official_eoser_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 769.14,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_infchat_official_eoser_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 769.47,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_infchat_official_srd_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 138.32,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_infchat_official_srd_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 138.24,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_infchat_official_taps_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 663.56,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_infchat_official_taps_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 663.47,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_infchat_official_tct_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 824.45,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_infchat_official_tct_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 824.48,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_infchat_official_tlc_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 643.82,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_infchat_official_tlc_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 643.75,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_short24_egi_paper_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 176.45,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_short24_egi_paper_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 176.27,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_short24_official_daedal_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 133.45,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_short24_official_daedal_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 135.15,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_short24_official_eoser_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 208.91,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_short24_official_eoser_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 208.94,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_short24_official_srd_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 19.8,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_short24_official_srd_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 19.81,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_short24_official_taps_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 175.59,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_short24_official_taps_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 175.51,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_short24_official_tct_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 111.05,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_short24_official_tct_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 111.7,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_short24_official_tlc_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 170.74,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_short24_official_tlc_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 170.65,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_covqa_egi_paper_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 263.91,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_covqa_egi_paper_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 264.22,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_covqa_official_daedal_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 88.23,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_covqa_official_daedal_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 87.65,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_covqa_official_eoser_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 300.38,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_covqa_official_eoser_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 300.33,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_covqa_official_srd_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 11.14,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_covqa_official_srd_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 11.15,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_covqa_official_taps_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 263.01,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_covqa_official_taps_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 263.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_covqa_official_tct_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 104.68,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_covqa_official_tct_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 103.78,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_covqa_official_tlc_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 263.5,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_covqa_official_tlc_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 263.67,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_infchat_egi_paper_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 708.45,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_infchat_egi_paper_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 709.14,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_infchat_official_daedal_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 1036.9,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_infchat_official_daedal_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 1037.23,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_infchat_official_eoser_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 816.11,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_infchat_official_eoser_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 816.69,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_infchat_official_srd_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 133.46,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_infchat_official_srd_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 133.45,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_infchat_official_taps_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 705.86,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_infchat_official_taps_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 705.59,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_infchat_official_tct_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 967.46,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_infchat_official_tct_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 987.99,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_infchat_official_tlc_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 696.66,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_infchat_official_tlc_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 696.82,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_short24_egi_paper_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 192.49,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_short24_egi_paper_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 192.73,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_short24_official_daedal_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 143.74,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_short24_official_daedal_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 140.93,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_short24_official_eoser_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 215.26,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_short24_official_eoser_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 215.51,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_short24_official_srd_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 19.24,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_short24_official_srd_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 19.21,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_short24_official_taps_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 190.8,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_short24_official_taps_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 191.1,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_short24_official_tct_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 138.17,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_short24_official_tct_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 138.54,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_short24_official_tlc_s101",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 188.4,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_short24_official_tlc_s202",
+      "split_mode": "dev",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 188.34,
+      "gpu": "0"
+    }
+  ]
+}

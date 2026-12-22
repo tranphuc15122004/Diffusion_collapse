@@ -1,0 +1,780 @@
+{
+  "preset": "baselines_phase_c",
+  "splits": [
+    "phase_c"
+  ],
+  "total": 96,
+  "done": 4,
+  "skipped_complete": 92,
+  "failed": 0,
+  "results": [
+    {
+      "job_id": "dream_covqa_b0_det_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_covqa_b0_det_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_covqa_egi_paper_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_covqa_egi_paper_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_covqa_official_daedal_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_covqa_official_daedal_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_covqa_official_eoser_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_covqa_official_eoser_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_covqa_official_srd_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_covqa_official_srd_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_covqa_official_taps_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_covqa_official_taps_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_covqa_official_tct_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_covqa_official_tct_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_covqa_official_tlc_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_covqa_official_tlc_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_infchat_b0_det_s404",
+      "split_mode": "phase_c",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 1667.31,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_infchat_b0_det_s505",
+      "split_mode": "phase_c",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 1665.85,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_infchat_egi_paper_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_infchat_egi_paper_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_infchat_official_daedal_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_infchat_official_daedal_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_infchat_official_eoser_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_infchat_official_eoser_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_infchat_official_srd_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_infchat_official_srd_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_infchat_official_taps_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_infchat_official_taps_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_infchat_official_tct_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_infchat_official_tct_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_infchat_official_tlc_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_infchat_official_tlc_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_short30_b0_det_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_short30_b0_det_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_short30_egi_paper_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_short30_egi_paper_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_short30_official_daedal_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_short30_official_daedal_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_short30_official_eoser_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_short30_official_eoser_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_short30_official_srd_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_short30_official_srd_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_short30_official_taps_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_short30_official_taps_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_short30_official_tct_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_short30_official_tct_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_short30_official_tlc_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "dream_short30_official_tlc_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_covqa_b0_det_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_covqa_b0_det_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_covqa_egi_paper_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_covqa_egi_paper_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_covqa_official_daedal_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_covqa_official_daedal_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_covqa_official_eoser_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_covqa_official_eoser_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_covqa_official_srd_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_covqa_official_srd_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_covqa_official_taps_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_covqa_official_taps_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_covqa_official_tct_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_covqa_official_tct_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_covqa_official_tlc_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_covqa_official_tlc_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_infchat_b0_det_s404",
+      "split_mode": "phase_c",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 1600.18,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_infchat_b0_det_s505",
+      "split_mode": "phase_c",
+      "status": "done",
+      "rc": 0,
+      "wall_sec": 1601.25,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_infchat_egi_paper_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_infchat_egi_paper_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_infchat_official_daedal_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_infchat_official_daedal_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_infchat_official_eoser_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_infchat_official_eoser_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_infchat_official_srd_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_infchat_official_srd_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_infchat_official_taps_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_infchat_official_taps_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_infchat_official_tct_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_infchat_official_tct_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_infchat_official_tlc_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_infchat_official_tlc_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_short30_b0_det_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_short30_b0_det_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_short30_egi_paper_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_short30_egi_paper_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_short30_official_daedal_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_short30_official_daedal_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_short30_official_eoser_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_short30_official_eoser_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_short30_official_srd_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_short30_official_srd_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_short30_official_taps_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_short30_official_taps_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_short30_official_tct_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_short30_official_tct_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_short30_official_tlc_s404",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    },
+    {
+      "job_id": "llada_short30_official_tlc_s505",
+      "split_mode": "phase_c",
+      "status": "skipped_complete",
+      "rc": 0,
+      "wall_sec": 0.0,
+      "gpu": "0"
+    }
+  ]
+}

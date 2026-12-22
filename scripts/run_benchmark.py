@@ -716,6 +716,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--alg", default="entropy")
     parser.add_argument("--block-length", type=int, default=None, help="Block length for Semi-AR decoding (default 32)")
     parser.add_argument("--temperature", type=float, default=None, help="Override decoding temperature")
+    parser.add_argument("--top-p", type=float, default=None, help="Override nucleus sampling top_p")
     parser.add_argument("--rank-temperature", type=float, default=None, help="Optional decoupled position-ranking temperature")
     parser.add_argument("--rank-pre-top-p", action="store_true", help="Compute position-ranking probs before top-p truncation")
     parser.add_argument("--log-candidate-acceptance", action="store_true", help="Log candidate-level acceptance histogram and local d_t")
@@ -969,7 +970,7 @@ def main() -> None:
     meta_path = out_dir / "run_meta.json"
 
     is_diff = args.arch != "ar"
-    top_p = float(proto["decoding"]["top_p"])
+    top_p = float(args.top_p) if args.top_p is not None else float(proto["decoding"]["top_p"])
     eps = float(proto["decoding"]["eps"])
     alg_temp = float(args.alg_temp) if args.alg_temp is not None else float(proto["decoding"]["alg_temp"])
     eos_suppress_frac = float(args.eos_suppress_frac)

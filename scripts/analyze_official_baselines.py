@@ -248,16 +248,7 @@ def analyze(
         import torch
 
         eff_dev = device if (device == "cpu" or torch.cuda.is_available()) else "cpu"
-        tok_bge, mod_bge = _load_bge_embedder_offline_first(ROOT, device=eff_dev)
-
-        def _enc(texts: list[str]) -> np.ndarray:
-            with torch.no_grad():
-                inp = tok_bge(texts, padding=True, truncation=True, max_length=512, return_tensors="pt").to(eff_dev)
-                emb = mod_bge(**inp).last_hidden_state[:, 0]
-                emb = torch.nn.functional.normalize(emb, p=2, dim=-1)
-                return emb.detach().cpu().numpy()
-
-        encode_bge = _enc
+        encode_bge, _mod_bge = _load_bge_embedder_offline_first(ROOT, device=eff_dev)
 
     covqa_meta = _load_covqa_meta(ROOT)
     short_meta = _load_short_meta(ROOT, split_mode)
