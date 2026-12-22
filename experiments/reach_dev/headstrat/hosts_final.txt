@@ -1,0 +1,78 @@
+cells 1000
+14:24:54 HOSTS_EXIT 0
+14:24:31 HOSTS_EXIT 0
+
+== val_unseen: 20 questions, seeds [2626, 2727, 2828, 2929], 80 blocks
+tlc10_hnr acc  56.41  recall  11.98  groups   2.02  heads   4.17  open0  19.38
+tlc10     acc  56.41  recall   8.08  groups   1.39  heads   2.96  open0  19.38
+egi_hnr   acc  45.94  recall   7.68  groups   1.41  heads   3.06  open0  10.88
+egi       acc  46.09  recall   7.67  groups   1.38  heads   3.19  open0  10.88
+det       acc  64.69  recall   7.30  groups   1.06  heads   1.90  open0  31.70
+  tlc10_hnr - tlc10   acc     +0.000  [-3.125, +4.062]  up 2 down 6
+  tlc10_hnr - tlc10   recall  +3.894  [+1.591, +6.954]  up 11 down 0
+  tlc10_hnr - tlc10   eh      +0.526  [+0.239, +0.856]  up 10 down 0
+  egi_hnr  - egi     acc     -0.156  [-2.500, +2.188]  up 3 down 3
+  egi_hnr  - egi     recall  +0.006  [-0.672, +0.641]  up 6 down 4
+  egi_hnr  - egi     eh      -0.018  [-0.184, +0.130]  up 4 down 3
+  tlc10_hnr - det     acc     -8.281  [-17.969, +0.629]  up 4 down 10
+  tlc10_hnr - det     recall  +4.674  [+2.593, +7.020]  up 14 down 0
+  tlc10_hnr - det     eh      +0.759  [+0.347, +1.212]  up 9 down 0
+  egi_hnr  - det     acc    -18.750  [-34.531, -5.309]  up 3 down 9
+  egi_hnr  - det     recall  +0.373  [-2.122, +2.346]  up 11 down 5
+  egi_hnr  - det     eh      +0.370  [+0.110, +0.698]  up 8 down 1
+  tlc10_hnr - egi     acc    +10.312  [+2.344, +19.062]  up 11 down 5
+  tlc10_hnr - egi     recall  +4.307  [+1.720, +8.076]  up 14 down 1
+  tlc10_hnr - egi     eh      +0.352  [+0.053, +0.738]  up 6 down 3
+  egi_hnr  - tlc10   acc    -10.469  [-19.691, -2.031]  up 5 down 11
+  egi_hnr  - tlc10   recall  -0.407  [-1.904, +1.050]  up 7 down 8
+  egi_hnr  - tlc10   eh      +0.141  [-0.009, +0.305]  up 7 down 2
+
+== dev_touched: 30 questions, seeds [2626, 2727, 2828, 2929], 120 blocks
+tlc10_hnr acc  62.19  recall  10.76  groups   2.22  heads   4.06  open0  19.41
+tlc10     acc  65.21  recall   8.21  groups   1.68  heads   2.98  open0  19.41
+egi_hnr   acc  56.46  recall   7.67  groups   1.66  heads   3.37  open0   7.75
+egi       acc  55.73  recall   7.32  groups   1.65  heads   3.31  open0   7.75
+det       acc  71.46  recall   6.09  groups   1.31  heads   1.96  open0  31.73
+  tlc10_hnr - tlc10   acc     -3.021  [-6.250, -0.312]  up 4 down 8
+  tlc10_hnr - tlc10   recall  +2.545  [+1.509, +3.724]  up 19 down 0
+  tlc10_hnr - tlc10   eh      +0.535  [+0.319, +0.770]  up 18 down 1
+  egi_hnr  - egi     acc     +0.729  [-0.938, +2.917]  up 8 down 5
+  egi_hnr  - egi     recall  +0.342  [-0.386, +1.137]  up 8 down 5
+  egi_hnr  - egi     eh      -0.028  [-0.195, +0.145]  up 7 down 7
+  tlc10_hnr - det     acc     -9.271  [-14.896, -3.646]  up 4 down 18
+  tlc10_hnr - det     recall  +4.668  [+2.995, +6.624]  up 23 down 0
+  tlc10_hnr - det     eh      +0.898  [+0.603, +1.193]  up 20 down 0
+  egi_hnr  - det     acc    -15.000  [-25.625, -5.208]  up 7 down 14
+  egi_hnr  - det     recall  +1.575  [+0.019, +3.139]  up 19 down 4
+  egi_hnr  - det     eh      +0.418  [+0.189, +0.672]  up 15 down 3
+  tlc10_hnr - egi     acc     +6.458  [-1.771, +15.208]  up 11 down 9
+  tlc10_hnr - egi     recall  +3.434  [+1.502, +5.786]  up 17 down 4
+  tlc10_hnr - egi     eh      +0.336  [+0.113, +0.574]  up 15 down 6
+  egi_hnr  - tlc10   acc     -8.750  [-16.979, -1.146]  up 7 down 15
+  egi_hnr  - tlc10   recall  -0.548  [-2.376, +1.096]  up 9 down 11
+  egi_hnr  - tlc10   eh      +0.156  [-0.060, +0.397]  up 11 down 9
+
+== all: 50 questions, seeds [2626, 2727, 2828, 2929], 200 blocks
+tlc10_hnr acc  59.88  recall  11.25  groups   2.14  heads   4.11  open0  19.40
+tlc10     acc  61.69  recall   8.16  groups   1.56  heads   2.98  open0  19.40
+egi_hnr   acc  52.25  recall   7.67  groups   1.56  heads   3.25  open0   9.00
+egi       acc  51.88  recall   7.46  groups   1.54  heads   3.26  open0   9.00
+det       acc  68.75  recall   6.58  groups   1.21  heads   1.94  open0  31.72
+  tlc10_hnr - tlc10   acc     -1.812  [-4.127, +0.502]  up 6 down 14
+  tlc10_hnr - tlc10   recall  +3.085  [+1.939, +4.488]  up 30 down 0
+  tlc10_hnr - tlc10   eh      +0.531  [+0.350, +0.719]  up 28 down 1
+  egi_hnr  - egi     acc     +0.375  [-1.000, +1.938]  up 11 down 8
+  egi_hnr  - egi     recall  +0.207  [-0.320, +0.747]  up 14 down 9
+  egi_hnr  - egi     eh      -0.024  [-0.148, +0.101]  up 11 down 10
+  tlc10_hnr - det     acc     -8.875  [-13.875, -4.062]  up 8 down 28
+  tlc10_hnr - det     recall  +4.671  [+3.350, +6.117]  up 37 down 0
+  tlc10_hnr - det     eh      +0.842  [+0.598, +1.101]  up 29 down 0
+  egi_hnr  - det     acc    -16.500  [-25.312, -8.250]  up 10 down 23
+  egi_hnr  - det     recall  +1.095  [-0.265, +2.319]  up 30 down 9
+  egi_hnr  - det     eh      +0.399  [+0.219, +0.597]  up 23 down 4
+  tlc10_hnr - egi     acc     +8.000  [+2.000, +13.938]  up 22 down 14
+  tlc10_hnr - egi     recall  +3.783  [+2.136, +5.779]  up 31 down 5
+  tlc10_hnr - egi     eh      +0.342  [+0.157, +0.545]  up 21 down 9
+  egi_hnr  - tlc10   acc     -9.438  [-15.250, -3.748]  up 12 down 26
+  egi_hnr  - tlc10   recall  -0.491  [-1.758, +0.664]  up 16 down 19
+  egi_hnr  - tlc10   eh      +0.150  [+0.006, +0.308]  up 18 down 11

@@ -1,0 +1,87 @@
+cells 1000
+16:22:27 SWEEP_EXIT 0
+16:21:31 SWEEP_EXIT 0
+
+== val_unseen: 20 questions, seeds [4141, 4242, 4343, 4444], 80 blocks
+lf_hnr    acc  60.31  recall  11.22  groups   2.15  heads   4.21  open0  16.79
+sr_det1   acc  65.62  recall   7.00  groups   1.07  heads   1.80  open0  31.70
+sr_det4   acc  65.62  recall   7.00  groups   1.07  heads   1.80  open0  31.70
+sr_det16  acc  54.53  recall   9.12  groups   1.62  heads   4.04  open0  22.72
+det       acc  65.62  recall   7.00  groups   1.07  heads   1.80  open0  31.70
+  lf_hnr   - sr_det1 acc     -5.312  [-15.000, +3.906]  up 2 down 9
+  lf_hnr   - sr_det1 recall  +4.215  [+1.821, +6.691]  up 12 down 2
+  lf_hnr   - sr_det1 eh      +0.851  [+0.435, +1.288]  up 9 down 0
+  sr_det1  - det     acc     +0.000  [+0.000, +0.000]  up 0 down 0
+  sr_det1  - det     recall  +0.000  [+0.000, +0.000]  up 0 down 0
+  sr_det1  - det     eh      +0.000  [+0.000, +0.000]  up 0 down 0
+  lf_hnr   - sr_det4 acc     -5.312  [-15.000, +3.906]  up 2 down 9
+  lf_hnr   - sr_det4 recall  +4.215  [+1.821, +6.691]  up 12 down 2
+  lf_hnr   - sr_det4 eh      +0.851  [+0.435, +1.288]  up 9 down 0
+  sr_det4  - det     acc     +0.000  [+0.000, +0.000]  up 0 down 0
+  sr_det4  - det     recall  +0.000  [+0.000, +0.000]  up 0 down 0
+  sr_det4  - det     eh      +0.000  [+0.000, +0.000]  up 0 down 0
+  lf_hnr   - sr_det16 acc     +5.781  [+0.469, +11.406]  up 13 down 4
+  lf_hnr   - sr_det16 recall  +2.092  [-0.010, +4.343]  up 11 down 5
+  lf_hnr   - sr_det16 eh      +0.410  [+0.144, +0.713]  up 9 down 3
+  sr_det16 - det     acc    -11.094  [-18.906, -3.750]  up 5 down 15
+  sr_det16 - det     recall  +2.122  [+0.392, +3.729]  up 12 down 2
+  sr_det16 - det     eh      +0.385  [+0.105, +0.724]  up 9 down 1
+  lf_hnr   - det     acc     -5.312  [-15.000, +3.906]  up 2 down 9
+  lf_hnr   - det     recall  +4.215  [+1.821, +6.691]  up 12 down 2
+  lf_hnr   - det     eh      +0.851  [+0.435, +1.288]  up 9 down 0
+
+== dev_touched: 30 questions, seeds [4141, 4242, 4343, 4444], 120 blocks
+lf_hnr    acc  65.10  recall  11.68  groups   2.40  heads   4.28  open0  17.43
+sr_det1   acc  70.73  recall   5.74  groups   1.22  heads   1.83  open0  31.73
+sr_det4   acc  70.73  recall   5.77  groups   1.23  heads   1.83  open0  31.64
+sr_det16  acc  60.73  recall   8.92  groups   1.94  heads   4.15  open0  22.34
+det       acc  70.73  recall   5.74  groups   1.22  heads   1.83  open0  31.73
+  lf_hnr   - sr_det1 acc     -5.625  [-10.312, -0.729]  up 4 down 14
+  lf_hnr   - sr_det1 recall  +5.944  [+3.899, +8.206]  up 23 down 0
+  lf_hnr   - sr_det1 eh      +1.089  [+0.714, +1.477]  up 19 down 0
+  sr_det1  - det     acc     +0.000  [+0.000, +0.000]  up 0 down 0
+  sr_det1  - det     recall  +0.000  [+0.000, +0.000]  up 0 down 0
+  sr_det1  - det     eh      +0.000  [+0.000, +0.000]  up 0 down 0
+  lf_hnr   - sr_det4 acc     -5.625  [-10.312, -0.729]  up 4 down 14
+  lf_hnr   - sr_det4 recall  +5.917  [+3.873, +8.188]  up 23 down 0
+  lf_hnr   - sr_det4 eh      +1.081  [+0.704, +1.466]  up 19 down 0
+  sr_det4  - det     acc     +0.000  [+0.000, +0.000]  up 0 down 0
+  sr_det4  - det     recall  +0.027  [+0.000, +0.081]  up 1 down 0
+  sr_det4  - det     eh      +0.008  [+0.000, +0.025]  up 1 down 0
+  lf_hnr   - sr_det16 acc     +4.375  [+1.146, +7.812]  up 19 down 7
+  lf_hnr   - sr_det16 recall  +2.765  [+0.906, +5.000]  up 17 down 7
+  lf_hnr   - sr_det16 eh      +0.369  [+0.106, +0.635]  up 15 down 5
+  sr_det16 - det     acc    -10.000  [-15.521, -4.583]  up 3 down 21
+  sr_det16 - det     recall  +3.179  [+2.082, +4.452]  up 22 down 0
+  sr_det16 - det     eh      +0.671  [+0.438, +0.919]  up 20 down 0
+  lf_hnr   - det     acc     -5.625  [-10.312, -0.729]  up 4 down 14
+  lf_hnr   - det     recall  +5.944  [+3.899, +8.206]  up 23 down 0
+  lf_hnr   - det     eh      +1.089  [+0.714, +1.477]  up 19 down 0
+
+== all: 50 questions, seeds [4141, 4242, 4343, 4444], 200 blocks
+lf_hnr    acc  63.19  recall  11.50  groups   2.30  heads   4.25  open0  17.18
+sr_det1   acc  68.69  recall   6.24  groups   1.16  heads   1.82  open0  31.72
+sr_det4   acc  68.69  recall   6.26  groups   1.17  heads   1.82  open0  31.66
+sr_det16  acc  58.25  recall   9.00  groups   1.81  heads   4.11  open0  22.49
+det       acc  68.69  recall   6.24  groups   1.16  heads   1.82  open0  31.72
+  lf_hnr   - sr_det1 acc     -5.500  [-10.127, -0.812]  up 6 down 23
+  lf_hnr   - sr_det1 recall  +5.252  [+3.677, +6.937]  up 35 down 2
+  lf_hnr   - sr_det1 eh      +0.994  [+0.708, +1.284]  up 28 down 0
+  sr_det1  - det     acc     +0.000  [+0.000, +0.000]  up 0 down 0
+  sr_det1  - det     recall  +0.000  [+0.000, +0.000]  up 0 down 0
+  sr_det1  - det     eh      +0.000  [+0.000, +0.000]  up 0 down 0
+  lf_hnr   - sr_det4 acc     -5.500  [-10.127, -0.812]  up 6 down 23
+  lf_hnr   - sr_det4 recall  +5.236  [+3.650, +6.915]  up 35 down 2
+  lf_hnr   - sr_det4 eh      +0.989  [+0.704, +1.279]  up 28 down 0
+  sr_det4  - det     acc     +0.000  [+0.000, +0.000]  up 0 down 0
+  sr_det4  - det     recall  +0.016  [+0.000, +0.048]  up 1 down 0
+  sr_det4  - det     eh      +0.005  [+0.000, +0.015]  up 1 down 0
+  lf_hnr   - sr_det16 acc     +4.938  [+2.000, +7.812]  up 32 down 11
+  lf_hnr   - sr_det16 recall  +2.496  [+1.058, +4.074]  up 28 down 12
+  lf_hnr   - sr_det16 eh      +0.385  [+0.193, +0.581]  up 24 down 8
+  sr_det16 - det     acc    -10.438  [-14.812, -5.812]  up 8 down 36
+  sr_det16 - det     recall  +2.756  [+1.773, +3.755]  up 34 down 2
+  sr_det16 - det     eh      +0.557  [+0.370, +0.759]  up 29 down 1
+  lf_hnr   - det     acc     -5.500  [-10.127, -0.812]  up 6 down 23
+  lf_hnr   - det     recall  +5.252  [+3.677, +6.937]  up 35 down 2
+  lf_hnr   - det     eh      +0.994  [+0.708, +1.284]  up 28 down 0

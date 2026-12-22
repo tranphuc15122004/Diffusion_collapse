@@ -1,0 +1,18 @@
+draws 14833: share on heads with mixed correctness 0.131; acc 63.1 -> 64.8 if tail took the majority outcome per head
+det iid        acc 66.6 groups 1.22 recall 6.77
+tlc10 iid        acc 63.2 groups 1.64 recall 8.82
+lfstart2 iid        acc 64.7 groups 1.53 recall 8.28
+lfstart2 HNR rho=0    acc 60.1 groups 2.17 recall 11.16
+lfstart2 HNR rho=0.02 acc 60.3 groups 2.15 recall 11.12
+lfstart2 HNR rho=0.05 acc 60.8 groups 2.04 recall 10.61
+lfstart2 HNR rho=0.1  acc 62.9 groups 1.88 recall 10.05
+lfstart2 HNR rho=0.2  acc 64.0 groups 1.58 recall 8.36
+lfstart2 HNR rho=0.3  acc 64.9 groups 1.43 recall 7.53
+lfstart2 HNR rho=0.5  acc 66.5 groups 1.32 recall 7.09
+det HNR rho=0    acc 64.6 groups 1.62 recall 8.92
+det HNR rho=0.02 acc 64.7 groups 1.62 recall 8.93
+det HNR rho=0.05 acc 65.0 groups 1.44 recall 7.82
+det HNR rho=0.1  acc 65.5 groups 1.25 recall 7.06
+det HNR rho=0.2  acc 66.6 groups 1.14 recall 6.05
+det HNR rho=0.3  acc 67.6 groups 1.03 recall 5.66
+det HNR rho=0.5  acc 67.7 groups 0.92 recall 5.10

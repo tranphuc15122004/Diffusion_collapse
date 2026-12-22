@@ -1,0 +1,96 @@
+
+== val_unseen: 20 questions, seeds [1414, 1515], 40 blocks
+sr_prefix17 acc  44.06  recall  16.23  groups   3.25  heads   8.00  open0  16.82
+prefix17  acc  59.06  recall   7.48  groups   1.23  heads   2.60  open0  24.00
+sr_det    acc  38.75  recall  12.23  groups   1.93  heads   6.85  open0  14.83
+det       acc  66.25  recall   8.68  groups   1.20  heads   1.93  open0  31.70
+tlc10     acc  55.00  recall   9.14  groups   1.48  heads   2.95  open0  18.88
+egi       acc  46.56  recall   7.40  groups   1.30  heads   3.23  open0  10.50
+  sr_det   - det     acc    -27.500  [-41.875, -13.125]  up 4 down 14
+  sr_det   - det     recall  +3.549  [-0.113, +7.745]  up 11 down 2
+  sr_det   - det     eh      +0.555  [+0.173, +0.967]  up 8 down 1
+  sr_det   - tlc10   acc    -16.250  [-26.250, -6.250]  up 7 down 12
+  sr_det   - tlc10   recall  +3.083  [+0.257, +7.056]  up 12 down 2
+  sr_det   - tlc10   eh      +0.417  [+0.090, +0.755]  up 9 down 2
+  sr_det   - egi     acc     -7.812  [-19.375, +3.438]  up 9 down 10
+  sr_det   - egi     recall  +4.825  [+1.936, +8.682]  up 14 down 1
+  sr_det   - egi     eh      +0.405  [+0.141, +0.688]  up 10 down 1
+  sr_prefix17 - det     acc    -22.188  [-38.750, -6.562]  up 4 down 14
+  sr_prefix17 - det     recall  +7.552  [+3.382, +11.496]  up 13 down 2
+  sr_prefix17 - det     eh      +1.698  [+0.813, +2.657]  up 10 down 0
+  sr_prefix17 - tlc10   acc    -10.938  [-20.938, -1.250]  up 5 down 12
+  sr_prefix17 - tlc10   recall  +7.086  [+3.998, +10.211]  up 13 down 2
+  sr_prefix17 - tlc10   eh      +1.494  [+0.703, +2.325]  up 10 down 0
+  sr_prefix17 - egi     acc     -2.500  [-11.875, +5.938]  up 9 down 9
+  sr_prefix17 - egi     recall  +8.828  [+5.926, +11.649]  up 17 down 0
+  sr_prefix17 - egi     eh      +1.495  [+0.698, +2.353]  up 10 down 1
+  sr_prefix17 - prefix17 acc    -15.000  [-28.125, -3.438]  up 6 down 13
+  sr_prefix17 - prefix17 recall  +8.754  [+5.432, +12.046]  up 15 down 1
+  sr_prefix17 - prefix17 eh      +1.747  [+0.847, +2.716]  up 10 down 0
+  prefix17 - det     acc     -7.188  [-18.750, +1.875]  up 3 down 6
+  prefix17 - det     recall  -1.202  [-5.405, +1.544]  up 6 down 5
+  prefix17 - det     eh      +0.050  [-0.175, +0.275]  up 4 down 2
+
+== dev_touched: 30 questions, seeds [1414, 1515], 60 blocks
+sr_prefix17 acc  51.46  recall  17.31  groups   3.67  heads   8.00  open0  16.47
+prefix17  acc  70.00  recall   9.15  groups   1.85  heads   3.08  open0  24.00
+sr_det    acc  45.42  recall  10.97  groups   2.37  heads   6.80  open0  15.51
+det       acc  71.25  recall   6.47  groups   1.32  heads   1.93  open0  31.73
+tlc10     acc  67.50  recall   9.46  groups   1.78  heads   3.33  open0  19.08
+egi       acc  55.62  recall   7.53  groups   1.58  heads   3.22  open0   8.13
+  sr_det   - det     acc    -25.833  [-36.672, -15.625]  up 6 down 21
+  sr_det   - det     recall  +4.492  [+2.638, +6.184]  up 20 down 1
+  sr_det   - det     eh      +1.028  [+0.625, +1.435]  up 19 down 1
+  sr_det   - tlc10   acc    -22.083  [-28.750, -15.833]  up 3 down 24
+  sr_det   - tlc10   recall  +1.511  [-0.608, +3.436]  up 18 down 6
+  sr_det   - tlc10   eh      +0.751  [+0.427, +1.094]  up 18 down 3
+  sr_det   - egi     acc    -10.208  [-18.333, -2.083]  up 8 down 18
+  sr_det   - egi     recall  +3.440  [+1.901, +4.991]  up 19 down 4
+  sr_det   - egi     eh      +0.731  [+0.418, +1.066]  up 17 down 1
+  sr_prefix17 - det     acc    -19.792  [-30.625, -9.583]  up 5 down 21
+  sr_prefix17 - det     recall +10.833  [+7.569, +14.261]  up 24 down 1
+  sr_prefix17 - det     eh      +2.225  [+1.510, +2.935]  up 20 down 0
+  sr_prefix17 - tlc10   acc    -16.042  [-22.500, -9.792]  up 3 down 20
+  sr_prefix17 - tlc10   recall  +7.852  [+5.217, +10.601]  up 23 down 1
+  sr_prefix17 - tlc10   eh      +1.846  [+1.205, +2.476]  up 21 down 1
+  sr_prefix17 - egi     acc     -4.167  [-12.292, +3.958]  up 11 down 15
+  sr_prefix17 - egi     recall  +9.781  [+6.800, +13.021]  up 25 down 0
+  sr_prefix17 - egi     eh      +1.666  [+1.090, +2.272]  up 20 down 0
+  sr_prefix17 - prefix17 acc    -18.542  [-26.875, -10.625]  up 4 down 22
+  sr_prefix17 - prefix17 recall  +8.162  [+5.715, +10.762]  up 24 down 0
+  sr_prefix17 - prefix17 eh      +1.822  [+1.232, +2.411]  up 21 down 1
+  prefix17 - det     acc     -1.250  [-6.667, +4.172]  up 5 down 9
+  prefix17 - det     recall  +2.671  [+0.835, +4.783]  up 17 down 2
+  prefix17 - det     eh      +0.463  [+0.156, +0.767]  up 15 down 2
+
+== all: 50 questions, seeds [1414, 1515], 100 blocks
+sr_prefix17 acc  48.50  recall  16.88  groups   3.50  heads   8.00  open0  16.61
+prefix17  acc  65.62  recall   8.48  groups   1.60  heads   2.89  open0  24.00
+sr_det    acc  42.75  recall  11.47  groups   2.19  heads   6.82  open0  15.24
+det       acc  69.25  recall   7.36  groups   1.27  heads   1.93  open0  31.72
+tlc10     acc  62.50  recall   9.33  groups   1.66  heads   3.18  open0  19.00
+egi       acc  52.00  recall   7.48  groups   1.47  heads   3.22  open0   9.08
+  sr_det   - det     acc    -26.500  [-35.000, -17.875]  up 10 down 35
+  sr_det   - det     recall  +4.115  [+2.226, +6.126]  up 31 down 3
+  sr_det   - det     eh      +0.839  [+0.557, +1.137]  up 27 down 2
+  sr_det   - tlc10   acc    -19.750  [-25.250, -14.000]  up 10 down 36
+  sr_det   - tlc10   recall  +2.140  [+0.393, +4.116]  up 30 down 8
+  sr_det   - tlc10   eh      +0.618  [+0.389, +0.864]  up 27 down 5
+  sr_det   - egi     acc     -9.250  [-15.875, -2.625]  up 17 down 28
+  sr_det   - egi     recall  +3.994  [+2.455, +5.852]  up 33 down 5
+  sr_det   - egi     eh      +0.601  [+0.386, +0.833]  up 27 down 2
+  sr_prefix17 - det     acc    -20.750  [-29.750, -11.625]  up 9 down 35
+  sr_prefix17 - det     recall  +9.520  [+6.907, +12.063]  up 37 down 3
+  sr_prefix17 - det     eh      +2.014  [+1.439, +2.593]  up 30 down 0
+  sr_prefix17 - tlc10   acc    -14.000  [-19.503, -8.500]  up 8 down 32
+  sr_prefix17 - tlc10   recall  +7.546  [+5.534, +9.519]  up 36 down 3
+  sr_prefix17 - tlc10   eh      +1.705  [+1.203, +2.218]  up 31 down 1
+  sr_prefix17 - egi     acc     -3.500  [-9.628, +2.500]  up 20 down 24
+  sr_prefix17 - egi     recall  +9.400  [+7.325, +11.598]  up 42 down 0
+  sr_prefix17 - egi     eh      +1.598  [+1.112, +2.094]  up 30 down 1
+  sr_prefix17 - prefix17 acc    -17.125  [-24.125, -10.125]  up 10 down 35
+  sr_prefix17 - prefix17 recall  +8.399  [+6.465, +10.375]  up 39 down 1
+  sr_prefix17 - prefix17 eh      +1.792  [+1.284, +2.324]  up 31 down 1
+  prefix17 - det     acc     -3.625  [-9.375, +1.500]  up 8 down 15
+  prefix17 - det     recall  +1.122  [-0.959, +2.934]  up 23 down 7
+  prefix17 - det     eh      +0.298  [+0.083, +0.515]  up 19 down 4

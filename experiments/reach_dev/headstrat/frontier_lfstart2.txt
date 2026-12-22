@@ -1,0 +1,9 @@
+lfstart2  iid s=0.95 a=None: acc 64.59 dAcc vs iid host +0.00 [+0.00,+0.00] groups 1.523
+lfstart2  hard s=0.5 a=None: acc 67.26 dAcc vs iid host +2.67 [+1.00,+4.47] groups 1.241
+lfstart2  hard s=0.7 a=None: acc 65.05 dAcc vs iid host +0.46 [-0.89,+1.60] groups 1.469
+lfstart2  hard s=0.8 a=None: acc 63.40 dAcc vs iid host -1.19 [-2.83,+0.15] groups 1.601
+lfstart2  hard s=0.9 a=None: acc 62.65 dAcc vs iid host -1.94 [-3.81,-0.11] groups 1.850
+lfstart2  hard s=0.95 a=None: acc 61.32 dAcc vs iid host -3.27 [-5.39,-1.12] groups 2.040
+lfstart2  soft s=0.95 a=0.5: acc 64.39 dAcc vs iid host -0.20 [-0.59,+0.16] groups 1.647
+lfstart2  soft s=0.95 a=1.0: acc 63.63 dAcc vs iid host -0.96 [-1.69,-0.24] groups 1.746
+lfstart2  soft s=0.95 a=2.0: acc 62.82 dAcc vs iid host -1.77 [-2.98,-0.57] groups 1.908

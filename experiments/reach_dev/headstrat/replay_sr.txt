@@ -1,0 +1,12 @@
+lfstart2  none     acc  64.81  groups 1.535  recall  8.22
+lfstart2  sr_nuc   acc  61.00  groups 2.252  recall 11.62
+lfstart2  sr_full  acc  44.58  groups 3.133  recall 15.28
+prefix17  none     acc  63.37  groups 1.529  recall  7.90
+prefix17  sr_nuc   acc  58.45  groups 2.370  recall 11.77
+prefix17  sr_full  acc  43.45  groups 3.203  recall 15.37
+tlc10     none     acc  63.22  groups 1.633  recall  8.78
+tlc10     sr_nuc   acc  60.42  groups 2.271  recall 11.76
+tlc10     sr_full  acc  44.62  groups 3.102  recall 15.18
+det       none     acc  66.84  groups 1.226  recall  6.82
+det       sr_nuc   acc  64.49  groups 1.641  recall  9.09
+det       sr_full  acc  40.30  groups 2.995  recall 14.79

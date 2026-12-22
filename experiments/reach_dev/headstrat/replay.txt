@@ -1,0 +1,81 @@
+observed det       acc  68.75  groups 1.240  cells 100
+observed tlc10     acc  63.62  groups 1.620  cells 100
+observed egi       acc  51.25  groups 1.470  cells 100
+observed lfstart2  acc  67.50  groups 1.590  cells 100
+observed prefix17  acc  65.25  groups 1.530  cells 100
+
+replay (R=400); gate: groups >= 1.8 and acc - det >= -1.5
+lfstart2  T=0.5   id     iid    acc  65.43 (det -3.32)  groups 1.432  recall  7.76  
+lfstart2  T=0.5   id     jitter acc  65.38 (det -3.37)  groups 1.470  recall  7.91  
+lfstart2  T=0.5   id     shared acc  65.37 (det -3.38)  groups 1.472  recall  7.90  
+lfstart2  T=0.5   prior  iid    acc  65.38 (det -3.37)  groups 1.429  recall  7.72  
+lfstart2  T=0.5   prior  jitter acc  65.49 (det -3.26)  groups 1.470  recall  7.93  
+lfstart2  T=0.5   prior  shared acc  65.47 (det -3.28)  groups 1.471  recall  7.91  
+lfstart2  T=0.5   twoend iid    acc  65.43 (det -3.32)  groups 1.429  recall  7.72  
+lfstart2  T=0.5   twoend jitter acc  65.42 (det -3.33)  groups 1.462  recall  7.86  
+lfstart2  T=0.5   twoend shared acc  65.42 (det -3.33)  groups 1.464  recall  7.87  
+lfstart2  T=0.6   id     iid    acc  64.62 (det -4.13)  groups 1.515  recall  8.11  
+lfstart2  T=0.6   id     jitter acc  64.62 (det -4.13)  groups 1.578  recall  8.39  
+lfstart2  T=0.6   id     shared acc  64.70 (det -4.05)  groups 1.589  recall  8.45  
+lfstart2  T=0.6   prior  iid    acc  64.57 (det -4.18)  groups 1.516  recall  8.12  
+lfstart2  T=0.6   prior  jitter acc  64.63 (det -4.12)  groups 1.576  recall  8.38  
+lfstart2  T=0.6   prior  shared acc  64.69 (det -4.06)  groups 1.583  recall  8.45  
+lfstart2  T=0.6   twoend iid    acc  64.69 (det -4.06)  groups 1.519  recall  8.12  
+lfstart2  T=0.6   twoend jitter acc  64.60 (det -4.15)  groups 1.576  recall  8.40  
+lfstart2  T=0.6   twoend shared acc  64.62 (det -4.13)  groups 1.570  recall  8.33  
+lfstart2  T=0.775 id     iid    acc  62.76 (det -5.99)  groups 1.656  recall  8.70  
+lfstart2  T=0.775 id     jitter acc  62.68 (det -6.07)  groups 1.747  recall  9.08  
+lfstart2  T=0.775 id     shared acc  62.71 (det -6.04)  groups 1.763  recall  9.14  
+lfstart2  T=0.775 prior  iid    acc  62.75 (det -6.00)  groups 1.652  recall  8.71  
+lfstart2  T=0.775 prior  jitter acc  62.72 (det -6.03)  groups 1.745  recall  9.09  
+lfstart2  T=0.775 prior  shared acc  62.70 (det -6.05)  groups 1.755  recall  9.12  
+lfstart2  T=0.775 twoend iid    acc  62.75 (det -6.00)  groups 1.662  recall  8.72  
+lfstart2  T=0.775 twoend jitter acc  62.70 (det -6.05)  groups 1.747  recall  9.09  
+lfstart2  T=0.775 twoend shared acc  62.76 (det -5.99)  groups 1.754  recall  9.12  
+lfstart2  T=1.0   id     iid    acc  58.58 (det -10.17)  groups 1.737  recall  8.98  
+lfstart2  T=1.0   id     jitter acc  58.49 (det -10.26)  groups 1.859  recall  9.52  
+lfstart2  T=1.0   id     shared acc  58.47 (det -10.28)  groups 1.883  recall  9.61  
+lfstart2  T=1.0   prior  iid    acc  58.51 (det -10.24)  groups 1.740  recall  9.02  
+lfstart2  T=1.0   prior  jitter acc  58.43 (det -10.32)  groups 1.847  recall  9.48  
+lfstart2  T=1.0   prior  shared acc  58.53 (det -10.22)  groups 1.876  recall  9.60  
+lfstart2  T=1.0   twoend iid    acc  58.46 (det -10.29)  groups 1.732  recall  8.98  
+lfstart2  T=1.0   twoend jitter acc  58.51 (det -10.24)  groups 1.855  recall  9.48  
+lfstart2  T=1.0   twoend shared acc  58.47 (det -10.28)  groups 1.876  recall  9.59  
+prefix17  T=0.5   id     iid    acc  64.11 (det -4.64)  groups 1.346  recall  7.00  
+prefix17  T=0.5   id     jitter acc  64.17 (det -4.58)  groups 1.443  recall  7.44  
+prefix17  T=0.5   id     shared acc  64.13 (det -4.62)  groups 1.460  recall  7.51  
+prefix17  T=0.5   prior  iid    acc  64.17 (det -4.58)  groups 1.343  recall  6.98  
+prefix17  T=0.5   prior  jitter acc  64.15 (det -4.60)  groups 1.445  recall  7.42  
+prefix17  T=0.5   prior  shared acc  64.19 (det -4.56)  groups 1.458  recall  7.51  
+prefix17  T=0.5   twoend iid    acc  64.11 (det -4.64)  groups 1.344  recall  7.00  
+prefix17  T=0.5   twoend jitter acc  64.11 (det -4.64)  groups 1.435  recall  7.38  
+prefix17  T=0.5   twoend shared acc  64.19 (det -4.56)  groups 1.461  recall  7.52  
+prefix17  T=0.6   id     iid    acc  63.07 (det -5.68)  groups 1.490  recall  7.64  
+prefix17  T=0.6   id     jitter acc  63.12 (det -5.63)  groups 1.627  recall  8.25  
+prefix17  T=0.6   id     shared acc  63.06 (det -5.69)  groups 1.643  recall  8.33  
+prefix17  T=0.6   prior  iid    acc  63.19 (det -5.56)  groups 1.494  recall  7.66  
+prefix17  T=0.6   prior  jitter acc  63.10 (det -5.65)  groups 1.628  recall  8.28  
+prefix17  T=0.6   prior  shared acc  63.06 (det -5.69)  groups 1.645  recall  8.34  
+prefix17  T=0.6   twoend iid    acc  63.09 (det -5.66)  groups 1.490  recall  7.66  
+prefix17  T=0.6   twoend jitter acc  63.04 (det -5.71)  groups 1.628  recall  8.27  
+prefix17  T=0.6   twoend shared acc  63.09 (det -5.66)  groups 1.645  recall  8.33  
+prefix17  T=0.775 id     iid    acc  60.20 (det -8.55)  groups 1.665  recall  8.45  
+prefix17  T=0.775 id     jitter acc  60.12 (det -8.63)  groups 1.846  recall  9.26  
+prefix17  T=0.775 id     shared acc  60.20 (det -8.55)  groups 1.892  recall  9.45  
+prefix17  T=0.775 prior  iid    acc  60.07 (det -8.68)  groups 1.667  recall  8.48  
+prefix17  T=0.775 prior  jitter acc  60.21 (det -8.54)  groups 1.837  recall  9.21  
+prefix17  T=0.775 prior  shared acc  60.15 (det -8.60)  groups 1.893  recall  9.48  
+prefix17  T=0.775 twoend iid    acc  60.03 (det -8.72)  groups 1.666  recall  8.48  
+prefix17  T=0.775 twoend jitter acc  60.10 (det -8.65)  groups 1.848  recall  9.25  
+prefix17  T=0.775 twoend shared acc  60.13 (det -8.62)  groups 1.889  recall  9.48  
+prefix17  T=1.0   id     iid    acc  54.32 (det -14.43)  groups 1.738  recall  8.78  
+prefix17  T=1.0   id     jitter acc  54.38 (det -14.37)  groups 1.960  recall  9.82  
+prefix17  T=1.0   id     shared acc  54.32 (det -14.43)  groups 2.017  recall 10.04  
+prefix17  T=1.0   prior  iid    acc  54.39 (det -14.36)  groups 1.745  recall  8.82  
+prefix17  T=1.0   prior  jitter acc  54.35 (det -14.40)  groups 1.943  recall  9.70  
+prefix17  T=1.0   prior  shared acc  54.38 (det -14.37)  groups 2.018  recall 10.04  
+prefix17  T=1.0   twoend iid    acc  54.38 (det -14.37)  groups 1.742  recall  8.82  
+prefix17  T=1.0   twoend jitter acc  54.34 (det -14.41)  groups 1.959  recall  9.76  
+prefix17  T=1.0   twoend shared acc  54.30 (det -14.45)  groups 2.016  recall 10.02  
+
+0 of 72 variants pass the gate

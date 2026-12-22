@@ -5,7 +5,8 @@ from math import comb
 from pathlib import Path
 import numpy as np
 
-ARMS = ['lf_strat', 'lf_iid', 'det', 'tlc10', 'egi']
+import os
+ARMS = os.environ.get('ARMS', 'lf_strat lf_iid det tlc10 egi').split()
 
 
 def eh(g, k):
@@ -48,9 +49,16 @@ def report(cells, label):
         else:
             f = lambda s, i: value(cells[(s, i, a)], m) - value(cells[(s, i, b)], m)
         return boot(per_q(f))
-    for a, b, ms in [('lf_strat', 'lf_iid', ('acc', 'recall', 'groups', 'eh', 'heads')),
+    pairs = [(f'{b}_strat', f'{b}_iid', ('acc', 'recall', 'groups', 'eh', 'heads')) for b in ('egi', 'tlc10') if f'{b}_strat' in ARMS]
+    if 'lf065_strat' in ARMS: pairs += [('lf065_strat', 'lf065_iid', ('acc', 'recall', 'groups', 'eh', 'heads')),
+                     ('lf065_strat', 'det', ('acc', 'recall', 'eh')), ('lf065_strat', 'tlc10', ('acc', 'recall', 'eh')),
+                     ('lf065_strat', 'egi', ('acc', 'recall', 'eh')), ('lf065_iid', 'tlc10', ('recall',)), ('lf065_iid', 'egi', ('eh',))]
+    if 'lf_strat' in ARMS: pairs += [('lf_strat', 'lf_iid', ('acc', 'recall', 'groups', 'eh', 'heads')),
                      ('lf_strat', 'det', ('acc', 'recall', 'eh')), ('lf_strat', 'tlc10', ('acc', 'recall', 'eh')),
-                     ('lf_strat', 'egi', ('acc', 'recall', 'eh')), ('lf_iid', 'tlc10', ('recall',)), ('lf_iid', 'egi', ('eh',))]:
+                     ('lf_strat', 'egi', ('acc', 'recall', 'eh')), ('lf_iid', 'tlc10', ('recall',)), ('lf_iid', 'egi', ('eh',))]
+    if os.environ.get('PAIRS'):
+        pairs = [(x.split(':')[0], x.split(':')[1], tuple(x.split(':')[2].split(','))) for x in os.environ['PAIRS'].split()]
+    for a, b, ms in pairs:
         for m in ms:
             mean, lo, hi, up, down = d(a, b, m)
             print(f'  {a:8s} - {b:7s} {m:6s} {mean:+7.3f}  [{lo:+.3f}, {hi:+.3f}]  up {up} down {down}')

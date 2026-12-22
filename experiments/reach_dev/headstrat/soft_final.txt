@@ -1,0 +1,108 @@
+cells 1200
+12:40:20 SOFT_EXIT 0
+12:39:47 SOFT_EXIT 0
+
+== val_unseen: 20 questions, seeds [2222, 2323, 2424, 2525], 80 blocks
+lf_soft2  acc  60.16  recall  10.10  groups   1.73  heads   3.40  open0  16.83
+lf_hnr    acc  60.00  recall  11.47  groups   2.05  heads   4.14  open0  16.83
+det       acc  65.94  recall   7.24  groups   1.11  heads   1.93  open0  31.70
+lfstart2  acc  60.78  recall   8.06  groups   1.38  heads   2.67  open0  16.83
+tlc10     acc  56.41  recall   8.02  groups   1.35  heads   2.94  open0  19.58
+egi       acc  43.75  recall   7.09  groups   1.25  heads   3.11  open0  11.01
+  lf_soft2 - tlc10   acc     +3.750  [-0.469, +9.062]  up 8 down 5
+  lf_soft2 - tlc10   recall  +2.076  [-0.049, +4.405]  up 10 down 3
+  lf_soft2 - tlc10   eh      +0.328  [+0.118, +0.558]  up 7 down 1
+  lf_soft2 - egi     acc    +16.406  [+5.152, +30.312]  up 9 down 3
+  lf_soft2 - egi     recall  +3.009  [+1.207, +5.108]  up 13 down 4
+  lf_soft2 - egi     eh      +0.149  [-0.086, +0.400]  up 5 down 4
+  lf_soft2 - det     acc     -5.781  [-13.285, +0.625]  up 3 down 8
+  lf_soft2 - det     recall  +2.860  [+1.503, +4.282]  up 13 down 1
+  lf_soft2 - det     eh      +0.500  [+0.244, +0.776]  up 9 down 0
+  lf_soft2 - lfstart2 acc     -0.625  [-3.125, +1.875]  up 4 down 5
+  lf_soft2 - lfstart2 recall  +2.036  [+0.817, +3.904]  up 11 down 0
+  lf_soft2 - lfstart2 eh      +0.259  [+0.108, +0.423]  up 9 down 0
+  lf_hnr   - tlc10   acc     +3.594  [-0.625, +8.750]  up 7 down 5
+  lf_hnr   - tlc10   recall  +3.454  [+1.020, +6.065]  up 12 down 3
+  lf_hnr   - tlc10   eh      +0.596  [+0.273, +0.972]  up 9 down 1
+  lf_hnr   - egi     acc    +16.250  [+5.465, +28.750]  up 10 down 5
+  lf_hnr   - egi     recall  +4.387  [+2.476, +6.535]  up 14 down 3
+  lf_hnr   - egi     eh      +0.405  [+0.085, +0.798]  up 6 down 3
+  lf_hnr   - det     acc     -5.938  [-14.062, +2.188]  up 4 down 10
+  lf_hnr   - det     recall  +4.238  [+2.563, +5.904]  up 13 down 1
+  lf_hnr   - det     eh      +0.746  [+0.376, +1.139]  up 9 down 0
+  lf_hnr   - lfstart2 acc     -0.781  [-5.938, +4.531]  up 5 down 7
+  lf_hnr   - lfstart2 recall  +3.413  [+1.942, +5.297]  up 14 down 0
+  lf_hnr   - lfstart2 eh      +0.530  [+0.264, +0.816]  up 10 down 0
+  lf_soft2 - lf_hnr  acc     +0.156  [-3.438, +3.594]  up 5 down 5
+  lf_soft2 - lf_hnr  recall  -1.378  [-2.217, -0.669]  up 0 down 11
+  lf_soft2 - lf_hnr  eh      -0.283  [-0.472, -0.125]  up 1 down 9
+
+== dev_touched: 30 questions, seeds [2222, 2323, 2424, 2525], 120 blocks
+lf_soft2  acc  65.52  recall   9.65  groups   1.99  heads   3.54  open0  16.87
+lf_hnr    acc  64.06  recall  11.46  groups   2.34  heads   4.26  open0  16.87
+det       acc  71.04  recall   5.54  groups   1.20  heads   1.87  open0  31.73
+lfstart2  acc  66.67  recall   8.02  groups   1.62  heads   2.81  open0  16.87
+tlc10     acc  64.69  recall   8.07  groups   1.68  heads   3.00  open0  19.63
+egi       acc  53.85  recall   7.07  groups   1.60  heads   3.34  open0   7.86
+  lf_soft2 - tlc10   acc     +0.833  [-1.875, +3.958]  up 10 down 7
+  lf_soft2 - tlc10   recall  +1.584  [+0.509, +2.835]  up 17 down 4
+  lf_soft2 - tlc10   eh      +0.303  [+0.130, +0.484]  up 17 down 3
+  lf_soft2 - egi     acc    +11.667  [+3.021, +20.833]  up 15 down 5
+  lf_soft2 - egi     recall  +2.581  [+1.077, +4.498]  up 14 down 5
+  lf_soft2 - egi     eh      +0.107  [-0.025, +0.247]  up 11 down 6
+  lf_soft2 - det     acc     -5.521  [-10.729, -0.833]  up 4 down 13
+  lf_soft2 - det     recall  +4.113  [+2.579, +5.828]  up 22 down 0
+  lf_soft2 - det     eh      +0.718  [+0.462, +0.985]  up 19 down 0
+  lf_soft2 - lfstart2 acc     -1.146  [-2.708, +0.312]  up 5 down 8
+  lf_soft2 - lfstart2 recall  +1.637  [+0.821, +2.463]  up 14 down 2
+  lf_soft2 - lfstart2 eh      +0.375  [+0.200, +0.557]  up 15 down 2
+  lf_hnr   - tlc10   acc     -0.625  [-3.542, +2.083]  up 12 down 7
+  lf_hnr   - tlc10   recall  +3.392  [+1.574, +5.704]  up 18 down 2
+  lf_hnr   - tlc10   eh      +0.655  [+0.379, +0.962]  up 19 down 2
+  lf_hnr   - egi     acc    +10.208  [+1.875, +19.167]  up 14 down 7
+  lf_hnr   - egi     recall  +4.389  [+2.198, +7.355]  up 19 down 1
+  lf_hnr   - egi     eh      +0.385  [+0.211, +0.564]  up 16 down 1
+  lf_hnr   - det     acc     -6.979  [-12.812, -1.667]  up 4 down 14
+  lf_hnr   - det     recall  +5.922  [+3.660, +8.510]  up 22 down 0
+  lf_hnr   - det     eh      +1.060  [+0.692, +1.441]  up 19 down 0
+  lf_hnr   - lfstart2 acc     -2.604  [-5.312, -0.312]  up 6 down 9
+  lf_hnr   - lfstart2 recall  +3.445  [+1.882, +5.316]  up 18 down 1
+  lf_hnr   - lfstart2 eh      +0.741  [+0.452, +1.031]  up 18 down 1
+  lf_soft2 - lf_hnr  acc     +1.458  [+0.000, +3.021]  up 8 down 3
+  lf_soft2 - lf_hnr  recall  -1.808  [-3.115, -0.856]  up 1 down 19
+  lf_soft2 - lf_hnr  eh      -0.376  [-0.556, -0.218]  up 1 down 18
+
+== all: 50 questions, seeds [2222, 2323, 2424, 2525], 200 blocks
+lf_soft2  acc  63.38  recall   9.83  groups   1.89  heads   3.48  open0  16.86
+lf_hnr    acc  62.44  recall  11.47  groups   2.23  heads   4.21  open0  16.86
+det       acc  69.00  recall   6.22  groups   1.17  heads   1.89  open0  31.72
+lfstart2  acc  64.31  recall   8.03  groups   1.52  heads   2.75  open0  16.86
+tlc10     acc  61.38  recall   8.05  groups   1.54  heads   2.98  open0  19.61
+egi       acc  49.81  recall   7.08  groups   1.46  heads   3.25  open0   9.12
+  lf_soft2 - tlc10   acc     +2.000  [-0.438, +4.750]  up 18 down 12
+  lf_soft2 - tlc10   recall  +1.781  [+0.702, +2.960]  up 27 down 7
+  lf_soft2 - tlc10   eh      +0.313  [+0.177, +0.452]  up 24 down 4
+  lf_soft2 - egi     acc    +13.562  [+6.375, +21.000]  up 24 down 8
+  lf_soft2 - egi     recall  +2.752  [+1.526, +4.174]  up 27 down 9
+  lf_soft2 - egi     eh      +0.124  [-0.003, +0.254]  up 16 down 10
+  lf_soft2 - det     acc     -5.625  [-9.812, -1.748]  up 7 down 21
+  lf_soft2 - det     recall  +3.612  [+2.518, +4.819]  up 35 down 1
+  lf_soft2 - det     eh      +0.631  [+0.446, +0.823]  up 28 down 0
+  lf_soft2 - lfstart2 acc     -0.938  [-2.375, +0.438]  up 9 down 13
+  lf_soft2 - lfstart2 recall  +1.796  [+1.052, +2.700]  up 25 down 2
+  lf_soft2 - lfstart2 eh      +0.329  [+0.204, +0.456]  up 24 down 2
+  lf_hnr   - tlc10   acc     +1.062  [-1.438, +3.688]  up 19 down 12
+  lf_hnr   - tlc10   recall  +3.417  [+1.914, +5.071]  up 30 down 5
+  lf_hnr   - tlc10   eh      +0.631  [+0.413, +0.862]  up 28 down 3
+  lf_hnr   - egi     acc    +12.625  [+5.750, +19.625]  up 24 down 12
+  lf_hnr   - egi     recall  +4.388  [+2.757, +6.327]  up 33 down 4
+  lf_hnr   - egi     eh      +0.393  [+0.225, +0.579]  up 22 down 4
+  lf_hnr   - det     acc     -6.562  [-11.250, -2.000]  up 8 down 24
+  lf_hnr   - det     recall  +5.248  [+3.751, +6.955]  up 35 down 1
+  lf_hnr   - det     eh      +0.935  [+0.669, +1.222]  up 28 down 0
+  lf_hnr   - lfstart2 acc     -1.875  [-4.562, +0.812]  up 11 down 16
+  lf_hnr   - lfstart2 recall  +3.432  [+2.271, +4.797]  up 32 down 1
+  lf_hnr   - lfstart2 eh      +0.656  [+0.451, +0.876]  up 28 down 1
+  lf_soft2 - lf_hnr  acc     +0.938  [-0.750, +2.562]  up 13 down 8
+  lf_soft2 - lf_hnr  recall  -1.636  [-2.475, -0.970]  up 1 down 30
+  lf_soft2 - lf_hnr  eh      -0.338  [-0.470, -0.222]  up 2 down 27

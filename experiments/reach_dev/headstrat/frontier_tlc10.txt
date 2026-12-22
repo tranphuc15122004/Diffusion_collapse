@@ -1,0 +1,9 @@
+tlc10     iid s=0.95 a=None: acc 63.27 dAcc vs iid host +0.00 [+0.00,+0.00] groups 1.631
+tlc10     hard s=0.5 a=None: acc 65.62 dAcc vs iid host +2.35 [+0.73,+4.19] groups 1.367
+tlc10     hard s=0.7 a=None: acc 63.70 dAcc vs iid host +0.43 [-0.86,+1.68] groups 1.557
+tlc10     hard s=0.8 a=None: acc 62.16 dAcc vs iid host -1.11 [-2.59,+0.06] groups 1.599
+tlc10     hard s=0.9 a=None: acc 61.19 dAcc vs iid host -2.08 [-3.99,-0.26] groups 1.853
+tlc10     hard s=0.95 a=None: acc 60.26 dAcc vs iid host -3.01 [-5.11,-1.02] groups 2.013
+tlc10     soft s=0.95 a=0.5: acc 62.69 dAcc vs iid host -0.58 [-1.04,-0.15] groups 1.721
+tlc10     soft s=0.95 a=1.0: acc 62.31 dAcc vs iid host -0.96 [-1.60,-0.35] groups 1.803
+tlc10     soft s=0.95 a=2.0: acc 61.76 dAcc vs iid host -1.51 [-2.60,-0.47] groups 1.969

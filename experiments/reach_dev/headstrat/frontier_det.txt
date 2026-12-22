@@ -1,0 +1,9 @@
+det       iid s=0.95 a=None: acc 66.70 dAcc vs iid host +0.00 [+0.00,+0.00] groups 1.215
+det       hard s=0.5 a=None: acc 67.57 dAcc vs iid host +0.87 [-1.49,+3.14] groups 0.875
+det       hard s=0.7 a=None: acc 67.42 dAcc vs iid host +0.71 [-0.81,+2.40] groups 1.054
+det       hard s=0.8 a=None: acc 66.81 dAcc vs iid host +0.11 [-2.18,+2.15] groups 1.144
+det       hard s=0.9 a=None: acc 65.49 dAcc vs iid host -1.21 [-4.00,+1.24] groups 1.261
+det       hard s=0.95 a=None: acc 64.86 dAcc vs iid host -1.84 [-4.28,+0.22] groups 1.414
+det       soft s=0.95 a=0.5: acc 66.33 dAcc vs iid host -0.38 [-0.84,+0.06] groups 1.312
+det       soft s=0.95 a=1.0: acc 66.11 dAcc vs iid host -0.60 [-1.48,+0.26] groups 1.413
+det       soft s=0.95 a=2.0: acc 65.73 dAcc vs iid host -0.98 [-2.32,+0.34] groups 1.531

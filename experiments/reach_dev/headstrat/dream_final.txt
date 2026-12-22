@@ -1,0 +1,96 @@
+
+== val_unseen: 20 questions, seeds [3131, 3232], 40 blocks
+lf_hnr    acc  64.06  recall  14.02  groups   2.60  heads   4.40  open0  14.41
+lfstart2  acc  63.44  recall  10.49  groups   1.73  heads   2.80  open0  14.41
+det       acc  57.81  recall   8.27  groups   1.45  heads   2.52  open0  20.77
+tlc10     acc  60.31  recall  10.81  groups   1.65  heads   2.95  open0  17.96
+egi       acc  61.56  recall   9.04  groups   1.60  heads   2.52  open0  26.83
+sr_det    acc  48.44  recall  16.89  groups   2.83  heads   6.97  open0  13.68
+  lf_hnr   - tlc10   acc     +3.750  [-3.438, +10.625]  up 9 down 4
+  lf_hnr   - tlc10   recall  +3.204  [-0.198, +6.927]  up 10 down 2
+  lf_hnr   - tlc10   eh      +0.762  [+0.270, +1.332]  up 8 down 1
+  lf_hnr   - egi     acc     +2.500  [-4.375, +8.750]  up 8 down 3
+  lf_hnr   - egi     recall  +4.975  [+2.215, +8.327]  up 12 down 1
+  lf_hnr   - egi     eh      +0.808  [+0.311, +1.366]  up 9 down 2
+  lf_hnr   - det     acc     +6.250  [-4.375, +16.875]  up 7 down 4
+  lf_hnr   - det     recall  +5.743  [+3.064, +8.689]  up 13 down 0
+  lf_hnr   - det     eh      +0.694  [+0.245, +1.226]  up 8 down 1
+  lf_hnr   - lfstart2 acc     +0.625  [-5.312, +6.250]  up 4 down 5
+  lf_hnr   - lfstart2 recall  +3.525  [+1.489, +6.010]  up 10 down 0
+  lf_hnr   - lfstart2 eh      +0.711  [+0.284, +1.225]  up 8 down 0
+  lf_hnr   - sr_det  acc    +15.625  [+4.062, +27.812]  up 15 down 3
+  lf_hnr   - sr_det  recall  -2.875  [-8.358, +2.719]  up 7 down 11
+  lf_hnr   - sr_det  eh      -0.305  [-0.881, +0.211]  up 5 down 10
+  lfstart2 - det     acc     +5.625  [-1.883, +14.062]  up 5 down 2
+  lfstart2 - det     recall  +2.218  [+0.189, +4.539]  up 8 down 1
+  lfstart2 - det     eh      +0.054  [-0.216, +0.312]  up 4 down 2
+  lfstart2 - tlc10   acc     +3.125  [-1.562, +8.438]  up 6 down 5
+  lfstart2 - tlc10   recall  -0.321  [-2.465, +1.296]  up 4 down 3
+  lfstart2 - tlc10   eh      +0.057  [-0.151, +0.255]  up 5 down 2
+  sr_det   - det     acc     -9.375  [-27.500, +7.500]  up 8 down 11
+  sr_det   - det     recall  +8.618  [+4.756, +12.699]  up 17 down 2
+  sr_det   - det     eh      +0.821  [+0.215, +1.621]  up 11 down 3
+
+== dev_touched: 30 questions, seeds [3131, 3232], 60 blocks
+lf_hnr    acc  64.58  recall  12.64  groups   2.38  heads   3.70  open0  13.80
+lfstart2  acc  65.00  recall   8.64  groups   1.63  heads   2.45  open0  13.80
+det       acc  66.04  recall   6.50  groups   1.33  heads   1.92  open0  23.24
+tlc10     acc  63.33  recall   8.38  groups   1.70  heads   2.78  open0  18.15
+egi       acc  61.46  recall   7.76  groups   1.48  heads   2.43  open0  27.02
+sr_det    acc  54.17  recall  14.16  groups   2.93  heads   6.67  open0  14.52
+  lf_hnr   - tlc10   acc     +1.250  [-1.458, +4.375]  up 8 down 6
+  lf_hnr   - tlc10   recall  +4.268  [+2.265, +6.575]  up 18 down 3
+  lf_hnr   - tlc10   eh      +0.603  [+0.311, +0.910]  up 15 down 2
+  lf_hnr   - egi     acc     +3.125  [-1.458, +8.125]  up 9 down 7
+  lf_hnr   - egi     recall  +4.885  [+2.940, +7.183]  up 23 down 0
+  lf_hnr   - egi     eh      +0.673  [+0.387, +1.014]  up 17 down 0
+  lf_hnr   - det     acc     -1.458  [-10.000, +5.833]  up 11 down 8
+  lf_hnr   - det     recall  +6.142  [+3.599, +9.057]  up 22 down 0
+  lf_hnr   - det     eh      +0.825  [+0.482, +1.210]  up 16 down 1
+  lf_hnr   - lfstart2 acc     -0.417  [-3.125, +2.292]  up 7 down 7
+  lf_hnr   - lfstart2 recall  +4.007  [+2.253, +5.997]  up 18 down 0
+  lf_hnr   - lfstart2 eh      +0.625  [+0.353, +0.922]  up 14 down 0
+  lf_hnr   - sr_det  acc    +10.417  [+1.042, +19.583]  up 22 down 8
+  lf_hnr   - sr_det  recall  -1.514  [-4.769, +1.770]  up 10 down 14
+  lf_hnr   - sr_det  eh      -0.370  [-0.702, -0.074]  up 6 down 15
+  lfstart2 - det     acc     -1.042  [-9.167, +5.625]  up 9 down 6
+  lfstart2 - det     recall  +2.134  [+0.065, +4.387]  up 14 down 4
+  lfstart2 - det     eh      +0.172  [-0.044, +0.390]  up 9 down 6
+  lfstart2 - tlc10   acc     +1.667  [-1.042, +4.583]  up 10 down 5
+  lfstart2 - tlc10   recall  +0.260  [-1.068, +1.710]  up 6 down 9
+  lfstart2 - tlc10   eh      -0.049  [-0.187, +0.086]  up 5 down 7
+  sr_det   - det     acc    -11.875  [-24.583, +0.833]  up 8 down 20
+  sr_det   - det     recall  +7.656  [+5.251, +10.242]  up 25 down 1
+  sr_det   - det     eh      +1.029  [+0.628, +1.444]  up 18 down 1
+
+== all: 50 questions, seeds [3131, 3232], 100 blocks
+lf_hnr    acc  64.38  recall  13.19  groups   2.47  heads   3.98  open0  14.04
+lfstart2  acc  64.38  recall   9.38  groups   1.67  heads   2.59  open0  14.04
+det       acc  62.75  recall   7.21  groups   1.38  heads   2.16  open0  22.25
+tlc10     acc  62.12  recall   9.35  groups   1.68  heads   2.85  open0  18.08
+egi       acc  61.50  recall   8.27  groups   1.53  heads   2.47  open0  26.94
+sr_det    acc  51.88  recall  15.25  groups   2.89  heads   6.79  open0  14.18
+  lf_hnr   - tlc10   acc     +2.250  [-1.125, +5.625]  up 17 down 10
+  lf_hnr   - tlc10   recall  +3.842  [+2.005, +5.755]  up 28 down 5
+  lf_hnr   - tlc10   eh      +0.667  [+0.407, +0.948]  up 23 down 3
+  lf_hnr   - egi     acc     +2.875  [-0.875, +6.875]  up 17 down 10
+  lf_hnr   - egi     recall  +4.921  [+3.292, +6.802]  up 35 down 1
+  lf_hnr   - egi     eh      +0.727  [+0.460, +1.019]  up 26 down 2
+  lf_hnr   - det     acc     +1.625  [-4.750, +7.753]  up 18 down 12
+  lf_hnr   - det     recall  +5.982  [+4.046, +8.045]  up 35 down 0
+  lf_hnr   - det     eh      +0.773  [+0.498, +1.076]  up 24 down 2
+  lf_hnr   - lfstart2 acc     +0.000  [-2.750, +2.750]  up 11 down 12
+  lf_hnr   - lfstart2 recall  +3.815  [+2.483, +5.311]  up 28 down 0
+  lf_hnr   - lfstart2 eh      +0.659  [+0.424, +0.918]  up 22 down 0
+  lf_hnr   - sr_det  acc    +12.500  [+5.125, +19.625]  up 37 down 11
+  lf_hnr   - sr_det  recall  -2.059  [-5.062, +0.901]  up 17 down 25
+  lf_hnr   - sr_det  eh      -0.344  [-0.646, -0.069]  up 11 down 25
+  lfstart2 - det     acc     +1.625  [-4.003, +6.875]  up 14 down 8
+  lfstart2 - det     recall  +2.168  [+0.668, +3.827]  up 22 down 5
+  lfstart2 - det     eh      +0.125  [-0.038, +0.292]  up 13 down 8
+  lfstart2 - tlc10   acc     +2.250  [-0.250, +5.125]  up 16 down 10
+  lfstart2 - tlc10   recall  +0.028  [-1.116, +1.176]  up 10 down 12
+  lfstart2 - tlc10   eh      -0.007  [-0.125, +0.109]  up 10 down 9
+  sr_det   - det     acc    -10.875  [-20.878, -0.747]  up 16 down 31
+  sr_det   - det     recall  +8.041  [+5.932, +10.376]  up 42 down 3
+  sr_det   - det     eh      +0.946  [+0.601, +1.341]  up 29 down 4
