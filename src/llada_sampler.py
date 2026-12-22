@@ -339,17 +339,27 @@ def sample_candidates_and_rank_stats(
     top_p: float,
     rank_temperature: float | None = None,
     rank_apply_top_p: bool = True,
+    rank_chunk_size: int | None = None,
 ) -> dict[str, torch.Tensor]:
     """Sample candidate tokens and compute raw, sampling, and ranking statistics."""
     logits_f = logits_3d.float()
     raw_probs = F.softmax(logits_f, dim=-1)
-    sample_probs, rank_probs = compute_rank_distribution_probs(
-        logits_f,
-        temperature=temperature,
-        top_p=top_p,
-        rank_temperature=rank_temperature,
-        rank_apply_top_p=rank_apply_top_p,
-    )
+    def distributions(rows):
+        return compute_rank_distribution_probs(
+            rows, temperature=temperature, top_p=top_p,
+            rank_temperature=rank_temperature, rank_apply_top_p=rank_apply_top_p,
+        )
+    if rank_chunk_size is None:
+        sample_probs, rank_probs = distributions(logits_f)
+    else:
+        # Bound temporary sort storage. Keep a single full-batch Categorical
+        # draw below, preserving the RNG stream and the full vocabulary.
+        if rank_chunk_size < 1:
+            raise ValueError("rank_chunk_size must be positive")
+        sample_probs, rank_probs = torch.empty_like(logits_f), torch.empty_like(logits_f)
+        for start in range(0, len(logits_f), rank_chunk_size):
+            chunk = slice(start, start + rank_chunk_size)
+            sample_probs[chunk], rank_probs[chunk] = distributions(logits_f[chunk])
     if temperature > 0.0:
         x0 = dists.Categorical(probs=sample_probs).sample()
     else:
@@ -468,6 +478,7 @@ def generate_llada_batch(
     pcd_enable: bool = False,
     pcd_config: PCDConfig | None = None,
     exclude_mask_logit: bool = False,
+    rank_chunk_size: int | None = None,
 ) -> dict[str, Any]:
     """Run LLaDA discrete diffusion sampling with online white-box trajectory logging.
 
@@ -589,6 +600,7 @@ def generate_llada_batch(
                 outputs = model(x, attention_mask=use_attn_mask, use_cache=False)
                 # LLaDA predicts logits aligned directly with position j (NO 1-token shift)
                 gen_logits = outputs.logits[:, prompt_len:, :].float()
+                del outputs
                 if (rcd_enable or rcd_v2_enable or pcd_enable or exclude_mask_logit) and 0 <= int(mask_token_id) < gen_logits.shape[-1]:
                     gen_logits[:, :, int(mask_token_id)] = -torch.inf
                 if global_step <= eos_suppress_steps and stop_ids_tuple:
@@ -604,6 +616,7 @@ def generate_llada_batch(
                     top_p=top_p,
                     rank_temperature=rank_temperature,
                     rank_apply_top_p=rank_apply_top_p,
+                    rank_chunk_size=rank_chunk_size,
                 )
                 x0_gen = cand_stats["x0"]
                 chosen_raw_gen = cand_stats["chosen_raw_probs"]
@@ -1079,7 +1092,7 @@ def generate_llada_batch(
                     unmask_steps[:, loc_s:loc_e][tb_cpu] = global_step
                     unmask_probs[:, loc_s:loc_e][tb_cpu] = block_chosen_raw.detach().cpu()[tb_cpu]
 
-                del outputs, gen_logits, cand_stats, x0_gen, chosen_raw_gen, chosen_sample_gen, chosen_rank_gen, max_prob_gen, margin_gen, neg_ent_gen, tok_ent_gen, raw_probs_gen, sample_probs_gen
+                del gen_logits, cand_stats, x0_gen, chosen_raw_gen, chosen_sample_gen, chosen_rank_gen, max_prob_gen, margin_gen, neg_ent_gen, tok_ent_gen, raw_probs_gen, sample_probs_gen
 
     gen_ids = x[:, prompt_len:].detach().cpu()
     if rcd_enable or rcd_v2_enable or pcd_enable or exclude_mask_logit:

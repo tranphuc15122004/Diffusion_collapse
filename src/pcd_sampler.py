@@ -1,5 +1,5 @@
-"""Precedence-Constrained Decoding (PCD v0.2):
-Sparse exact denoising-history conditional sensitivity estimator, 3-group log-space DP,
+"""Precedence-Constrained Decoding (PCD v0.3):
+Sparse exact denoising-history conditional sensitivity estimator, 3/4-group log-space DP,
 KL-optimal exploration floor and precedence delay control, and trajectory telemetry.
 
 Implements docs/v3.4.3_sw_vcd_acl2027/14_PCD_METHOD_SPEC.md cleanly separated from
@@ -20,6 +20,8 @@ from typing import Any, Sequence
 import numpy as np
 import torch
 
+from src.pcd_wait import left_first_score
+from src import pcd_completion as completion
 from src.rcd_sampler import (
     ROLE_LEX,
     RoleLookupTable,
@@ -37,7 +39,14 @@ VALID_SIGNAL_MODES: tuple[str, ...] = (
     "const",
     "zero",
 )
-VALID_SOLVER_MODES: tuple[str, ...] = ("conditional_qz", "wide_simplex")
+PAIRED_MODES = ("paired_partner", "paired_nonstop", "paired_all", *completion.MODES)
+FOUR_MODES = ("four_group", *PAIRED_MODES)
+VALID_SOLVER_MODES: tuple[str, ...] = ("conditional_qz", "wide_simplex", *FOUR_MODES)
+_PAIRED_FLAGS = ("source01", "source11", "moved0", "moved1")
+_PAIRED_FLOATS = ("w0", "theta0", "e_R", "ell_L")
+_FOUR_FLOATS = ("rho0", "z0", "d0", "d1", "proposed_d0", "proposed_d1", "D01", "D00")
+_FOUR_FLAGS = tuple(f"{name}{i}" for i in (0, 1) for name in
+                    ("eligible", "attempt", "stop_blocked", "ambiguous"))
 VALID_HISTORY_DTYPES: tuple[str, ...] = ("float32", "float64")
 
 _NEG_INF: float = -1e300
@@ -685,13 +694,15 @@ def _sample_from_dp_table(
     n_m: int,
     generator: torch.Generator | None,
     device: torch.device,
+    uniforms: Sequence[float] | None = None,
 ) -> list[int]:
     """Sample exact size-k_eff local indices without bias from backward DP probabilities."""
     if k_eff <= 0:
         return []
     picked: list[int] = []
     rem = int(k_eff)
-    u_vals = torch.rand((n_m,), generator=generator, device=device, dtype=torch.float64).tolist()
+    u_vals = (torch.rand((n_m,), generator=generator, device=device, dtype=torch.float64).tolist()
+              if uniforms is None else uniforms)
     for j in range(n_m):
         if rem <= 0:
             break
@@ -725,6 +736,42 @@ def _exact_kl_vs_cp(
     return max(0.0, val)
 
 
+def _delay_branch(
+    *, mass: float, log_src: float, log_dst: float, risk_src: float, risk_dst: float,
+    theta: float, cfg: PCDConfig, enabled: bool = True,
+) -> dict[str, Any]:
+    """Conditional binary KL projection within fixed L membership, i1 -> i0."""
+    norm = _logaddexp(log_src, log_dst)
+    log_rho = log_src - norm if log_src > -1e290 else _NEG_INF
+    log_rest = log_dst - norm if log_dst > -1e290 else _NEG_INF
+    rho = math.exp(min(0.0, log_rho))
+    rest = math.exp(min(0.0, log_rest))
+    eligible = enabled and mass > 0.0 and 0.0 < rho < 1.0 and rest > 0.0
+    z, complement = rho, rest
+    proposed = 0.0
+    if not enabled:
+        reason = "insufficient_slack"
+    elif not eligible:
+        reason = "missing_group_c_or_f"
+    elif theta <= 0.0:
+        reason = "zero_theta"
+    else:
+        den = _logaddexp(log_rest, log_rho - theta)
+        candidate = math.exp(min(0.0, log_rho - theta - den))
+        proposed = mass * max(0.0, rho - candidate)
+        reason = "ok"
+        if cfg.enforce_risk_constraint and max(risk_dst, risk_src) != 0.0:
+            if abs(risk_src - risk_dst) < cfg.risk_sign_tol:
+                reason = "risk_sign_ambiguous"
+            elif risk_dst > risk_src:
+                reason = "risk_guard_blocked"
+        if reason == "ok":
+            z, complement = candidate, math.exp(min(0.0, log_rest - den))
+    return dict(rho=rho, rest=rest, z=z, complement=complement, eligible=eligible,
+                proposed=proposed, d=mass * max(0.0, rho - z), reason=reason,
+                kl=mass * _bernoulli_kl(z, rho) if reason == "ok" else 0.0)
+
+
 def solve_pcd_group_weights(
     *,
     log_w_c: float,
@@ -746,8 +793,6 @@ def solve_pcd_group_weights(
     cfg: PCDConfig,
 ) -> dict[str, Any]:
     """Solve Theorem 1 (exploration floor) and Theorems 5–7 (delay Q_z) in log-odds space."""
-    feas_c = log_w_c > -1e290
-    feas_f = log_w_f > -1e290
     feas_ac = log_w_ac > -1e290
 
     log_w_a = _logaddexp(log_w_c, log_w_f)
@@ -757,21 +802,6 @@ def solve_pcd_group_weights(
 
     p_0 = math.exp(min(0.0, log_w_a - log_w_tot)) if log_w_a > -1e290 else 0.0
     one_minus_p0 = math.exp(min(0.0, log_w_ac - log_w_tot)) if feas_ac else 0.0
-
-    if feas_c and feas_f:
-        rho = math.exp(min(0.0, log_w_c - log_w_a))
-        one_minus_rho = math.exp(min(0.0, log_w_f - log_w_a))
-        log_rho = log_w_c - log_w_a
-        log_1mrho = log_w_f - log_w_a
-    elif feas_c:
-        rho, one_minus_rho = 1.0, 0.0
-        log_rho, log_1mrho = 0.0, _NEG_INF
-    elif feas_f:
-        rho, one_minus_rho = 0.0, 1.0
-        log_rho, log_1mrho = _NEG_INF, 0.0
-    else:
-        rho, one_minus_rho = 0.0, 0.0
-        log_rho, log_1mrho = _NEG_INF, _NEG_INF
 
     # Step 1: Exploration floor (Theorem 1)
     if log_w_a > -1e290 and feas_ac:
@@ -789,39 +819,11 @@ def solve_pcd_group_weights(
 
     # Step 2: Precedence delay Q_z (Theorems 5–7)
     theta = float(beta) * float(w)
-    z_star = rho
-    one_minus_z = one_minus_rho
-    d_shift = 0.0
-    kl_delay = 0.0
-    delay_eligible = bool(feas_c and feas_f and p > 0.0 and 0.0 < rho < 1.0)
-    delay_active = False
-    delay_reason = "ok"
-
-    if not delay_eligible:
-        delay_reason = "missing_group_c_or_f"
-    elif theta <= 0.0:
-        delay_reason = "zero_theta"
-    else:
-        risk_ok = True
-        if cfg.enforce_risk_constraint:
-            if max(d_f, d_c) == 0.0:
-                risk_ok = True
-            elif d_f > d_c:
-                risk_ok = False
-                delay_reason = (
-                    "risk_sign_ambiguous" if (d_f - d_c) < float(cfg.risk_sign_tol) else "risk_guard_blocked"
-                )
-            elif (d_c - d_f) < float(cfg.risk_sign_tol):
-                risk_ok = False
-                delay_reason = "risk_sign_ambiguous"
-        if risk_ok:
-            log_den = _logaddexp(log_1mrho, log_rho - theta)
-            z_star = math.exp(min(0.0, (log_rho - theta) - log_den))
-            one_minus_z = math.exp(min(0.0, log_1mrho - log_den))
-            d_shift = p * max(0.0, rho - z_star)
-            kl_delay = p * _bernoulli_kl(z_star, rho)
-            delay_active = d_shift > 0.0
-            delay_reason = "ok"
+    branch = _delay_branch(mass=p, log_src=log_w_c, log_dst=log_w_f,
+                           risk_src=d_c, risk_dst=d_f, theta=theta, cfg=cfg)
+    rho, one_minus_rho = branch["rho"], branch["rest"]
+    z_star, one_minus_z = branch["z"], branch["complement"]
+    d_shift, kl_delay = branch["d"], branch["kl"]
 
     d_a = rho * d_c + one_minus_rho * d_f
     exp_d_p0 = p_0 * d_a + one_minus_p0 * d_ac
@@ -848,9 +850,10 @@ def solve_pcd_group_weights(
         "tv_floor": float(tv_floor),
         "tv_delay": float(d_shift),
         "floor_active": bool(floor_active),
-        "delay_eligible": bool(delay_eligible),
-        "delay_active": bool(delay_active),
-        "delay_reason": delay_reason,
+        "delay_eligible": bool(branch["eligible"]),
+        "delay_active": bool(d_shift > 0.0),
+        "delay_reason": branch["reason"],
+        "proposed_d1": branch["proposed"],
         "exp_D_P0": float(exp_d_p0),
         "exp_D_P": float(exp_d_p),
         "exp_D_Q": float(exp_d_q),
@@ -862,6 +865,45 @@ def solve_pcd_group_weights(
         "prob_Ac": float(one_minus_p),
         "logW_tot": float(log_w_tot),
     }
+
+
+def _extend_four_group(
+    sol: dict[str, Any], dp_01: dict[str, Any], dp_00: dict[str, Any],
+    *, slack: bool, cfg: PCDConfig, theta0: float | None = None,
+) -> dict[str, Any]:
+    """Split A^c, keeping P(L), the 11 -> 10 solution and within-group laws fixed."""
+    mass = sol["one_minus_p"]
+    if theta0 is None:
+        theta0 = sol["theta"]
+    zero = _delay_branch(
+        mass=mass, log_src=dp_01["logW"], log_dst=dp_00["logW"],
+        risk_src=dp_01["d_exp"], risk_dst=dp_00["d_exp"],
+        theta=theta0, cfg=cfg, enabled=slack,
+    )
+    d0, d1 = zero["d"], sol["d"]
+    result = dict(sol, d0=d0, d1=d1, proposed_d0=zero["proposed"], theta0=theta0,
+                  D01=dp_01["d_exp"], D00=dp_00["d_exp"],
+                  rho0=zero["rho"], z0=zero["z"],
+                  prob_01=mass * zero["z"], prob_00=mass * zero["complement"],
+                  eligible0=zero["eligible"], eligible1=sol["delay_eligible"],
+                  reason0=zero["reason"], reason1=sol["delay_reason"],
+                  delay_eligible=zero["eligible"] or sol["delay_eligible"],
+                  delay_active=d0 + d1 > 0.0, tv_delay=d0 + d1,
+                  kl_delay=sol["kl_delay"] + zero["kl"],
+                  kl_vs_p0=sol["kl_vs_p0"] + zero["kl"])
+    # Legacy d, rho, z_star still refer to C=11. TV includes both disjoint transfers.
+    for key, moment in (("exp_D_Q", "d_exp"), ("exp_rbar_Q", "rbar_exp"), ("exp_s_Q", "s_exp")):
+        result[key] += d0 * (dp_00[moment] - dp_01[moment])
+    for i in (0, 1):
+        reason = result[f"reason{i}"]
+        result[f"attempt{i}"] = result[f"eligible{i}"] and (sol["theta"] if i else theta0) > 0.0
+        result[f"stop_blocked{i}"] = reason == "risk_guard_blocked"
+        result[f"ambiguous{i}"] = reason == "risk_sign_ambiguous"
+    if result["delay_active"]:
+        result["delay_reason"] = "ok"
+    elif not result["eligible1"] or result["attempt0"]:
+        result["delay_reason"] = result["reason0"]
+    return result
 
 
 def solve_pcd_wide_simplex_prop4(
@@ -1008,12 +1050,26 @@ def select_pcd_positions_batch(
     generator: torch.Generator | None = None,
     shuffle_seed_base: int = 0,
     return_distributions: bool = False,
+    score_only: bool = False,
 ) -> dict[str, Any]:
-    """Unified batched PCD v0.3 selector sharing the exact decision rule across rollout, replay, and forks."""
+    """In score_only mode compute the four-group law without drawing any positions."""
     t0 = time.perf_counter()
     cfg = config if config is not None else PCDConfig()
+    four = cfg.solver_mode in FOUR_MODES
+    paired = cfg.solver_mode in PAIRED_MODES
+    future = cfg.solver_mode in completion.MODES
+    if future and history_buffer is None:
+        raise ValueError("Completion modes require per-draw PCD history")
+    if score_only and not four:
+        raise ValueError("score_only requires solver_mode='four_group'")
     dev = gen_tokens.device
     bsz, _ = gen_tokens.shape
+    # Fixed allocation per row and step: group, transfer, original and replacement
+    # subset draws. Neither STOP nor a transfer can advance a neighbour's stream.
+    width = gen_tokens.shape[1]
+    tape = (torch.rand((bsz, 2 + 2 * width), generator=generator,
+                       device=dev, dtype=torch.float64).tolist()
+            if paired and not score_only else None)
     mask_b = gen_mask.bool()
     tbl = role_table.to(dev)
 
@@ -1036,6 +1092,8 @@ def select_pcd_positions_batch(
 
     n_m_vec = mask_b.sum(dim=1)
     k_eff_vec = torch.minimum(k_vec.clamp_min(0), n_m_vec)
+    if four and bool(((k_eff_vec != 2) & (k_eff_vec < n_m_vec) & (k_eff_vec > 0)).any()):
+        raise ValueError("four_group requires a fixed k=2 schedule")
     b_pos = exp["boundary_pos"]
     e_full = sig["e"].double()
     ell_full = sig["ell"].double()
@@ -1070,6 +1128,12 @@ def select_pcd_positions_batch(
         "tv_floor", "tv_delay", "c_ab", "delta_hat_norm", "e_fit_norm", "eps_n",
         "gamma", "gamma_per_sqrt_n", "radius", "ell_L", "e_R",
     )
+    if four:
+        float_keys += _FOUR_FLOATS
+    if paired:
+        float_keys += ("w0", "theta0")
+    if future:
+        float_keys += completion.FIELDS
     stat_tensors: dict[str, torch.Tensor] = {
         k: torch.zeros((bsz,), dtype=torch.float64, device=dev) for k in float_keys
     }
@@ -1083,6 +1147,9 @@ def select_pcd_positions_batch(
     stat_tensors["selected_C"] = torch.zeros((bsz,), dtype=torch.bool, device=dev)
     stat_tensors["near_rank_threshold"] = torch.zeros((bsz,), dtype=torch.bool, device=dev)
     stat_tensors["nonfinite_flag"] = torch.zeros((bsz,), dtype=torch.bool, device=dev)
+    if four:
+        for key in _FOUR_FLAGS + (_PAIRED_FLAGS if paired else ()):
+            stat_tensors[key] = torch.zeros((bsz,), dtype=torch.bool, device=dev)
 
     skip_reasons: list[str] = ["ok" for _ in range(bsz)]
     row_details: list[dict[str, Any] | None] | None = (
@@ -1090,6 +1157,8 @@ def select_pcd_positions_batch(
     )
 
     for r in range(bsz):
+        coins = tape[r] if tape is not None else None
+        original = coins[2:2+width] if coins is not None else None
         n_m = int(n_m_vec[r].item())
         k_eff = int(k_eff_vec[r].item())
         b_r = int(b_pos[r].item())
@@ -1110,14 +1179,16 @@ def select_pcd_positions_batch(
         if not inputs_finite:
             stat_tensors["nonfinite_flag"][r] = True
             skip_reasons[r] = "nonfinite"
-            abs_sel = mask_pos_t[:k_eff]
-            selected_mask[r, abs_sel] = True
-            selected_idx_list[r] = abs_sel
+            if not score_only:
+                abs_sel = mask_pos_t[:k_eff]
+                selected_mask[r, abs_sel] = True
+                selected_idx_list[r] = abs_sel
             continue
 
         if k_eff >= n_m:
-            selected_mask[r, mask_pos_t] = True
-            selected_idx_list[r] = mask_pos_t
+            if not score_only:
+                selected_mask[r, mask_pos_t] = True
+                selected_idx_list[r] = mask_pos_t
             skip_reasons[r] = "trivial_k_ge_m"
             b_arr = b_full[r, mask_pos_t].detach().cpu().numpy()
             e_arr = e_full[r, mask_pos_t].detach().cpu().numpy()
@@ -1139,7 +1210,7 @@ def select_pcd_positions_batch(
                 row_details[r] = {
                     "mode": "1group",
                     "mask_pos": mask_pos_np.tolist(),
-                    "picked_loc": list(range(n_m)),
+                    "picked_loc": [] if score_only else list(range(n_m)),
                 }
             continue
 
@@ -1159,8 +1230,9 @@ def select_pcd_positions_batch(
             dp_cp = _dp_group_table_and_risk(
                 log_omega=log_omega_cp, b_vec=b_arr, c_vec=c_arr, k_eff=k_eff, m_vec=m_arr
             )
-            picked_loc = _sample_from_dp_table(
-                p_take=dp0["p_take"], k_eff=k_eff, n_m=n_m, generator=generator, device=dev
+            picked_loc = [] if score_only else _sample_from_dp_table(
+                p_take=dp0["p_take"], k_eff=k_eff, n_m=n_m, generator=generator, device=dev,
+                uniforms=original,
             )
             abs_sel = mask_pos_t[torch.tensor(picked_loc, dtype=torch.long, device=dev)]
             selected_mask[r, abs_sel] = True
@@ -1192,6 +1264,14 @@ def select_pcd_positions_batch(
         ell_l = float(ell_arr[idx_l_loc])
         stat_tensors["lead_L"][r] = abs_l
         stat_tensors["ell_L"][r] = ell_l
+        eta_row = eta_t
+        if future:
+            current = history_buffer._rows[r][-1].sparse_probs[abs_l]
+            novel_l = completion.novelty(current, role_ids_np, lexical=True)
+            if cfg.solver_mode == "paired_frontier":
+                eta_row = completion.adaptive_eta(eta_t, novel_l)
+            stat_tensors["novel_l"][r] = novel_l
+            stat_tensors["eta_row"][r] = eta_row
 
         has_r = (
             abs_r < b_r
@@ -1229,15 +1309,17 @@ def select_pcd_positions_batch(
                 s_f=dp_a["s_exp"],
                 s_ac=dp_ac["s_exp"],
                 ell_l=ell_l,
-                eta_t=eta_t,
+                eta_t=eta_row,
                 beta=0.0,
                 w=0.0,
                 cfg=cfg,
             )
-            u_g = float(torch.rand((), generator=generator, device=dev, dtype=torch.float64).item())
+            u_g = (0.0 if score_only else coins[0] if coins is not None
+                   else float(torch.rand((), generator=generator, device=dev, dtype=torch.float64).item()))
             chosen_dp = dp_a if (sol["p"] > 0.0 and (sol["p"] >= 1.0 or u_g < sol["p"])) else dp_ac
-            picked_loc = _sample_from_dp_table(
-                p_take=chosen_dp["p_take"], k_eff=k_eff, n_m=n_m, generator=generator, device=dev
+            picked_loc = [] if score_only else _sample_from_dp_table(
+                p_take=chosen_dp["p_take"], k_eff=k_eff, n_m=n_m, generator=generator, device=dev,
+                uniforms=original,
             )
             abs_sel = mask_pos_t[torch.tensor(picked_loc, dtype=torch.long, device=dev)]
             selected_mask[r, abs_sel] = True
@@ -1380,14 +1462,65 @@ def select_pcd_positions_batch(
             s_f=dp_f["s_exp"],
             s_ac=dp_ac["s_exp"],
             ell_l=ell_l,
-            eta_t=eta_t,
+            eta_t=eta_row,
             beta=beta_t,
             w=w_val,
             cfg=cfg,
         )
 
+        if four:
+            common = dict(log_omega=log_omega, b_vec=b_arr, c_vec=c_arr, k_eff=k_eff, m_vec=m_arr)
+            dp_01 = _dp_group_table_and_risk(**common, forced_off=(idx_l_loc,), forced_on=(idx_r_loc,))
+            dp_00 = _dp_group_table_and_risk(**common, forced_off=(idx_l_loc, idx_r_loc))
+            # With M=4 a 00 move forces 11 next. Never spend mass on that move.
+            slack = n_m >= 6 and step_idx + 2 < total_steps
+            theta0 = None
+            if paired:
+                w0 = 0.0
+                gain0 = 1.0
+                if slack and cfg.solver_mode != "paired_partner":
+                    rho0 = math.exp(min(0.0, dp_01["logW"] - _logaddexp(dp_01["logW"], dp_00["logW"])))
+                    w0 = left_first_score(p=sol["p"], rho1=sol["rho"], rho0=rho0,
+                        ell_l=ell_l, e_r=float(e_arr[idx_r_loc]), masks=n_m,
+                        non_stop=future or cfg.solver_mode == "paired_nonstop")
+                    if future:
+                        entries = history_buffer.get_consecutive_window(
+                            row_idx=r, cur_step_idx=int(step_idx), cur_block_index=int(block_index),
+                            left_pos=abs_l, right_pos=abs_r, max_len=cfg.history_len)
+                        w0, features = completion.completion_score(
+                            cfg.solver_mode, entries, abs_r, role_ids_np, novel_l, w0,
+                            p=sol["p"], rho0=rho0, rho1=sol["rho"], masks=n_m)
+                        gain0 = features["gain0"]
+                        for key, value in features.items():
+                            stat_tensors[key][r] = value
+                theta0 = beta_t * gain0 * w0
+                stat_tensors["w0"][r] = w0
+                stat_tensors["theta0"][r] = theta0
+            sol = _extend_four_group(sol, dp_01, dp_00, cfg=cfg, slack=slack, theta0=theta0)
+            for key in _FOUR_FLOATS + _FOUR_FLAGS:
+                stat_tensors[key][r] = sol[key]
+
         used_wide = False
-        if cfg.solver_mode == "wide_simplex" and k_eff == 2 and sol["delay_eligible"] and sol["theta"] > 0.0:
+        if score_only:
+            picked_loc = []
+        elif coins is not None:
+            # Maximal one-step coupling to the floor distribution. Move only
+            # source i1, using an independent conditional draw in i0.
+            u_g = coins[0]
+            base_dp = (dp_c if u_g < sol["p"] * sol["rho"] else
+                       dp_f if u_g < sol["p"] else dp_ac)
+            picked_loc = _sample_from_dp_table(p_take=base_dp["p_take"], k_eff=k_eff,
+                n_m=n_m, generator=generator, device=dev, uniforms=original)
+            if idx_r_loc in picked_loc:
+                i = int(idx_l_loc in picked_loc)
+                stat_tensors[f"source{i}1"][r] = True
+                source = sol["p"] * sol["rho"] if i else sol["one_minus_p"] * sol["rho0"]
+                if source > 0.0 and coins[1] < sol[f"d{i}"] / source:
+                    target = dp_f if i else dp_00
+                    picked_loc = _sample_from_dp_table(p_take=target["p_take"], k_eff=k_eff,
+                        n_m=n_m, generator=generator, device=dev, uniforms=coins[2+width:])
+                    stat_tensors[f"moved{i}"][r] = True
+        elif cfg.solver_mode == "wide_simplex" and k_eff == 2 and sol["delay_eligible"] and sol["theta"] > 0.0:
             used_wide = True
             ws = solve_pcd_wide_simplex_prop4(
                 log_omega=log_omega,
@@ -1429,6 +1562,9 @@ def select_pcd_positions_batch(
                 chosen_dp = dp_c
             elif u_g < sol["prob_C"] + sol["prob_F"] and dp_f["feasible"]:
                 chosen_dp = dp_f
+            elif four and sol["d0"] > 0.0:
+                # If d0=0 use the original A^c table, including its RNG coupling.
+                chosen_dp = dp_01 if u_g < sol["p"] + sol["prob_01"] else dp_00
             elif dp_ac["feasible"]:
                 chosen_dp = dp_ac
             elif dp_f["feasible"]:
@@ -1445,7 +1581,9 @@ def select_pcd_positions_batch(
         in_c = (idx_l_loc in picked_loc) and (idx_r_loc in picked_loc)
         stat_tensors["selected_C"][r] = bool(in_c)
 
-        if sig_reason != "ok":
+        if paired and (sol["delay_active"] or sol["attempt0"]):
+            skip_reasons[r] = sol["delay_reason"]
+        elif sig_reason != "ok":
             skip_reasons[r] = sig_reason
         elif not sol["delay_active"]:
             skip_reasons[r] = sol["delay_reason"]
@@ -1489,7 +1627,8 @@ def select_pcd_positions_batch(
 
         if row_details is not None:
             row_details[r] = {
-                "mode": "wide_simplex" if used_wide else "3group",
+                "mode": "4group" if four else ("wide_simplex" if used_wide else "3group"),
+                **({"dp_01": dp_01, "dp_00": dp_00, "signal_reason": sig_reason} if four else {}),
                 "mask_pos": mask_pos_np.tolist(),
                 "dp_c": dp_c,
                 "dp_f": dp_f,
@@ -1591,6 +1730,13 @@ class PCDTelemetryTracker:
             "selected_C": [],
             "skip_reason": [],
         }
+        self._extra_trace = (_FOUR_FLOATS + _FOUR_FLAGS + ("tv_delay", "d_C", "d_F")
+                             if self.config.solver_mode in FOUR_MODES else ())
+        if self.config.solver_mode in PAIRED_MODES:
+            self._extra_trace += _PAIRED_FLAGS + _PAIRED_FLOATS
+        if self.config.solver_mode in completion.MODES:
+            self._extra_trace += completion.FIELDS
+        self._trace_rows.update({key: [] for key in self._extra_trace})
 
     @torch.no_grad()
     def record_batch(
@@ -1627,7 +1773,7 @@ class PCDTelemetryTracker:
                 "lead_L", "right_R", "n_hist",
                 "p_0", "p", "rho", "z_star", "w", "d",
                 "kl_floor", "kl_delay", "kl_vs_p0", "kl_vs_cp",
-                "exp_rbar_Q", "exp_D_P0", "exp_D_P", "exp_D_Q",
+                "exp_rbar_Q", "exp_D_P0", "exp_D_P", "exp_D_Q", *self._extra_trace,
             )
         }
 
@@ -1638,7 +1784,7 @@ class PCDTelemetryTracker:
             f_act = bool(m_cpu["floor_active"][r])
             d_elig = bool(m_cpu["delay_eligible"][r])
             sel_c = bool(m_cpu["selected_C"][r])
-            ev_c = d_act and sel_c
+            ev_c = (m_cpu["d1"][r] > 0.0 if self._extra_trace else d_act) and sel_c
             if d_act:
                 self._row_ever_delay_active[r] = True
             if f_act:
@@ -1687,6 +1833,8 @@ class PCDTelemetryTracker:
             self._trace_rows["floor_active"].append(f_act)
             self._trace_rows["selected_C"].append(sel_c)
             self._trace_rows["skip_reason"].append(reason)
+            for key in self._extra_trace:
+                self._trace_rows[key].append(m_cpu[key][r])
 
     def summary(self) -> dict[str, Any]:
         n_traj = max(1, len(self._row_ever_delay_active))
@@ -1697,6 +1845,8 @@ class PCDTelemetryTracker:
             "telemetry_type": "pcd",
             "pcd_version": PCD_VERSION,
             "pcd_config_hash": self.config.config_hash(),
+            **({f"sum_{key}_per_trajectory": sum(self._trace_rows[key]) / n_traj
+                for key in ("d0", "d1", "tv_delay")} if self._extra_trace else {}),
             "exposure_scope": self.exposure_scope,
             "step_count": int(self.step_count),
             "row_step_count": int(self.row_step_count),
@@ -1745,4 +1895,6 @@ class PCDTelemetryTracker:
             "selected_C": np.asarray(self._trace_rows["selected_C"], dtype=np.bool_),
             "skip_reason_id": np.asarray([rmap[x] for x in self._trace_rows["skip_reason"]], dtype=np.int16),
             "skip_reason_vocab": np.asarray(reasons_vocab),
+            **{key: np.asarray(self._trace_rows[key], dtype=np.bool_ if key in _FOUR_FLAGS + _PAIRED_FLAGS else np.float64)
+               for key in self._extra_trace},
         }

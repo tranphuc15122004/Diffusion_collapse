@@ -42,6 +42,7 @@ from src.llada_sampler import generate_llada_batch
 from src.rcd_sampler import RoleLookupTable, build_role_lookup_table
 from src.rcd_v2_sampler import RCD_V2_VERSION, RCDv2Config
 from src.pcd_sampler import (
+    FOUR_MODES,
     PCD_VERSION,
     PCDConfig,
     VALID_HISTORY_DTYPES,
@@ -777,7 +778,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--pcd-no-risk-constraint", action="store_true", help="Disable D risk constraint in PCD delay step")
     parser.add_argument("--pcd-no-residual-compat", action="store_true", help="Disable §5.4 residual compatibility checks")
     parser.add_argument("--pcd-signal-mode", choices=list(VALID_SIGNAL_MODES), default="history_contrast")
-    parser.add_argument("--pcd-solver-mode", choices=list(VALID_SOLVER_MODES), default="conditional_qz")
+    parser.add_argument("--pcd-solver-mode", choices=list(VALID_SOLVER_MODES), default="conditional_qz",
+                        help="four_group adds 01 -> 00 on a fixed two-writes-per-step schedule")
     parser.add_argument("--pcd-const-signal-value", type=float, default=0.25)
     parser.add_argument("--pcd-disable-intervention", action="store_true", help="Disable PCD floor & delay (exact P_0)")
     parser.add_argument("--pcd-history-dtype", choices=list(VALID_HISTORY_DTYPES), default="float64")
@@ -867,6 +869,8 @@ def main() -> None:
             parser.error("--pcd-enable requires a diffusion architecture")
         if args.alg != "strict_tpp":
             parser.error("--pcd-enable requires --alg strict_tpp (identity-blind selection)")
+        if args.pcd_solver_mode in FOUR_MODES and args.steps <= 0 and args.steps_ratio != 0.5:
+            parser.error("four_group requires k=2. Use --steps-ratio 0.5 or explicit half-length --steps")
         if args.preserve_stop_commitments or float(args.eoser_min_gamma) < 1.0 or args.sas_commit or args.sn_coe_mode != "none":
             parser.error("--pcd-enable cannot be combined with EOSER, --preserve-stop-commitments, SAS, or SN-COE")
         try:
@@ -1416,6 +1420,8 @@ def main() -> None:
                 cur_steps = max(1, int(round(max_new * float(args.steps_ratio))))
             else:
                 cur_steps = max_new
+            if pcd_cfg is not None and pcd_cfg.solver_mode in FOUR_MODES and max_new != 2 * cur_steps:
+                parser.error(f"four_group requires two writes per step, got {max_new} tokens / {cur_steps} steps")
             bsz = batch_size_open if ds_name in ("infinity_chat100", "short_suite", "short_test") else batch_size_qa
             pmode = (args.open_prompt_mode or args.prompt_mode) if ds_name in ("infinity_chat100", "short_suite", "short_test") else args.prompt_mode
             prompt = format_prompt(item, proto, mode=pmode, tokenizer=tok)

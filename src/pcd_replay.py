@@ -17,6 +17,7 @@ from src.data_utils import decode_ids_clipped_at_stop, strip_generation_text
 from src.llada_sampler import compute_rank_distribution_probs, get_num_transfer_tokens
 from src.metrics.stats import bootstrap_ci
 from src.pcd_sampler import (
+    FOUR_MODES,
     PCD_VERSION,
     PCDConfig,
     PCDHistoryBuffer,
@@ -139,7 +140,8 @@ class PCDReplayAccumulator:
         ps["floor_active"] += int(f_act)
         ps["delay_eligible"] += int(d_elig)
         ps["delay_active"] += int(d_act)
-        ps["event_C_active"] += int(d_act and sel_c)
+        c_active = d_val > 0.0 if "d1" in m else d_act
+        ps["event_C_active"] += int(c_active and sel_c)
         ps["sum_w"] += w_val
         ps["sum_d"] += d_val
         ps["sum_kl_floor"] += kl_fl
@@ -520,7 +522,7 @@ def offline_pcd_replay_cache(
                     # Sample action from P (floor-only, beta=0), measuring delay event on P's trajectory & action (14 §12.3)
                     det_row = (pcd_out.get("row_details") or [None])[0]
                     mask_pos_t = torch.where(gen_mask[0])[0]
-                    if det_row is not None and det_row["mode"] in ("3group", "wide_simplex"):
+                    if det_row is not None and det_row["mode"] in ("3group", "4group", "wide_simplex"):
                         sol_r = det_row["sol"]
                         u_gp = float(torch.rand((), generator=torch.Generator(device=model.device).manual_seed(_fork_slot_seed(seed, pid, 2, t, 8001)), device=model.device, dtype=torch.float64).item())
                         u_ap = float(torch.rand((), generator=torch.Generator(device=model.device).manual_seed(_fork_slot_seed(seed, pid, 2, t, 8002)), device=model.device, dtype=torch.float64).item())
@@ -557,9 +559,11 @@ def offline_pcd_replay_cache(
                     ever_delay = True
                 if f_act:
                     ever_floor = True
-                if d_act and sel_c_q:
+                c_active = (float(pcd_out["metrics"]["d1"][0].item()) > 0.0
+                            if cfg.solver_mode in FOUR_MODES else d_act)
+                if c_active and sel_c_q:
                     ever_event_c_q = True
-                if d_act and sel_c_eff:
+                if c_active and sel_c_eff:
                     ever_event_c = True
 
                 acc.add_trajectory_step(
@@ -1061,6 +1065,8 @@ def run_pcd_forks(
     if k_draws < 1 or not 0 < steps <= max_new_tokens or len(prompts) != len(prompt_ids):
         raise ValueError("Invalid F2 fork schedule or inputs")
     cfg = config if config is not None else PCDConfig()
+    if cfg.solver_mode in FOUR_MODES:
+        raise ValueError("F2 couples only 11 -> 10. Use scripts/replay_lfstart2_pcd.py for four-group diagnostics.")
     tbl = role_table.to(model.device)
     mask_id = tbl.mask_token_id if tbl.mask_token_id is not None else int(getattr(model.config, "mask_token_id", 126336))
     shift_logits = (arch == "dream")
