@@ -154,14 +154,14 @@ arms:
   official_taps:
     category: "official_baseline"
     phase_c_allowed: true
-    description: "TAPS (arXiv:2601.22629) cosine-annealed embedding noise (sigma=0.35, psi=1.0)"
-    flags: ["--alg", "official_taps", "--taps-sigma", "0.35", "--taps-psi", "1.0", "--taps-start", "0.0", "--taps-until", "1.0", "--block-length", "32"]
+    description: "TAPS (arXiv:2601.22629) cosine-annealed embedding noise (sigma=0.15 LLaDA-eq SNR, psi=1.0, window 0.05-0.95)"
+    flags: ["--alg", "official_taps", "--taps-sigma", "0.15", "--taps-psi", "1.0", "--taps-start", "0.05", "--taps-until", "0.95", "--block-length", "32"]
 
   official_taps_s020:
     category: "official_baseline"
     phase_c_allowed: true
-    description: "TAPS gentler embedding noise (sigma=0.20, psi=1.0)"
-    flags: ["--alg", "official_taps", "--taps-sigma", "0.20", "--taps-psi", "1.0", "--taps-start", "0.0", "--taps-until", "1.0", "--block-length", "32"]
+    description: "TAPS stronger embedding noise (sigma=0.20 LLaDA-eq SNR, psi=1.0, window 0.05-0.95)"
+    flags: ["--alg", "official_taps", "--taps-sigma", "0.20", "--taps-psi", "1.0", "--taps-start", "0.05", "--taps-until", "0.95", "--block-length", "32"]
 
   official_eoser:
     category: "official_baseline"

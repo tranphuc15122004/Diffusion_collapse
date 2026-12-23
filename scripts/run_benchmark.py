@@ -1073,6 +1073,13 @@ def main() -> None:
             "tlc_tpos": float(args.tlc_tpos),
             "official_baseline_provenance": get_official_baseline_provenance(args.alg),
         })
+        if args.alg == "official_taps":
+            config_payload.update({
+                "taps_psi": float(args.taps_psi),
+                "taps_start": float(args.taps_start),
+                "taps_until": float(args.taps_until),
+                "taps_emb_scale_norm": True,
+            })
     config_hash = compute_run_config_hash(config_payload)
     proto_path_obj = Path(args.protocol) if args.protocol else (ROOT / "configs" / "protocol_v3.json")
     execution_manifest: dict[str, Any] = {

@@ -1,7 +1,7 @@
 {
   "split_mode": "dev",
   "bge_enabled": true,
-  "results_dir": "results/official_baselines_b200/dev",
+  "results_dir": "/home/hust/Phuc/temp2/results/official_baselines_b200/dev",
   "ref_dir": null,
   "models": {
     "dream": {
@@ -156,19 +156,19 @@
           "alg": "official_taps",
           "source_type": "vendored_official_repo"
         },
-        "inf_svp": 0.0,
-        "inf_p_both": 0.0,
-        "inf_cond_dissim": null,
-        "inf_dk_greedy": 0.0,
-        "inf_clean": 0.0,
-        "inf_rep4": 0.0,
-        "cov_recall": 0.0,
-        "cov_acc": 0.0,
-        "cov_groups": 0.0,
-        "short_compliance": 0.0,
+        "inf_svp": 0.0949591186429773,
+        "inf_p_both": 0.663095238095238,
+        "inf_cond_dissim": 0.16542775044217706,
+        "inf_dk_greedy": 2.4,
+        "inf_clean": 0.75,
+        "inf_rep4": 0.016006670412783627,
+        "cov_recall": 0.062720391049406,
+        "cov_acc": 0.5666666666666667,
+        "cov_groups": 1.2333333333333334,
+        "short_compliance": 0.9192708333333334,
         "mean_nfe": 42.666666666666664,
         "peak_vram_gb": 19.029,
-        "mean_wall_sec": 352.68333333333334
+        "mean_wall_sec": 361.9666666666667
       },
       "official_tct": {
         "source_commit": "23e6d8831c7e",
@@ -395,19 +395,19 @@
           "alg": "official_taps",
           "source_type": "vendored_official_repo"
         },
-        "inf_svp": 0.020138483405822798,
-        "inf_p_both": 0.09464285714285715,
-        "inf_cond_dissim": 0.21520447684451938,
-        "inf_dk_greedy": 0.7333333333333333,
-        "inf_clean": 0.14583333333333334,
-        "inf_rep4": 0.002142981093371917,
-        "cov_recall": 0.055834961210937825,
-        "cov_acc": 0.36875,
-        "cov_groups": 1.4166666666666667,
-        "short_compliance": 0.4817708333333333,
+        "inf_svp": 0.08966817189052348,
+        "inf_p_both": 0.6982142857142857,
+        "inf_cond_dissim": 0.1477549368781703,
+        "inf_dk_greedy": 2.1166666666666667,
+        "inf_clean": 0.7875,
+        "inf_rep4": 0.022446386026586187,
+        "cov_recall": 0.050716176978972974,
+        "cov_acc": 0.6375,
+        "cov_groups": 1.1,
+        "short_compliance": 0.9296875,
         "mean_nfe": 42.666666666666664,
         "peak_vram_gb": 18.841,
-        "mean_wall_sec": 381.9733333333333
+        "mean_wall_sec": 379.4483333333333
       },
       "official_tct": {
         "source_commit": "23e6d8831c7e",

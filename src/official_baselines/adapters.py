@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import math
 from pathlib import Path
 import sys
 from types import ModuleType
@@ -38,6 +39,33 @@ _ALG_TO_REPO: dict[str, str] = {
 }
 
 _MODULE_CACHE: dict[str, ModuleType] = {}
+
+# Reference input-embedding weight std of GSAI-ML/LLaDA-8B-Instruct, to which
+# upstream `third_party/TAPS/src/llada_generate.py` calibrates absolute Gaussian noise.
+_LLADA_REF_EMB_WEIGHT_STD: float = 0.12331
+
+
+def _resolve_taps_effective_sigma(
+    model: Any,
+    arch: str,
+    raw_sigma: float,
+) -> tuple[float, float, float | None]:
+    """Scale TAPS embedding noise std to match LLaDA-equivalent SNR across backbones.
+
+    Returns `(eff_sigma, scale_factor, emb_weight_std)`. For `arch == "llada"`,
+    returns `(raw_sigma, 1.0, None)` so upstream behavior is unmodified.
+    """
+    raw = float(raw_sigma)
+    if arch == "llada":
+        return raw, 1.0, None
+    emb = model.get_input_embeddings() if hasattr(model, "get_input_embeddings") else None
+    weight = getattr(emb, "weight", None) if emb is not None else None
+    if weight is not None:
+        emb_std = float(weight.detach().float().std().item())
+        if math.isfinite(emb_std) and emb_std > 0.0:
+            scale = emb_std / _LLADA_REF_EMB_WEIGHT_STD
+            return raw * scale, float(scale), emb_std
+    return raw, 1.0, None
 
 
 def load_third_party_manifest() -> dict[str, Any]:
@@ -237,10 +265,10 @@ def generate_official_baseline_batch(
     block_length: int | None = None,
     tlc_tpos: float = 1.0,
     official_thres: float = 0.9,
-    taps_sigma: float = 0.35,
+    taps_sigma: float = 0.15,
     taps_psi: float = 1.0,
-    taps_start: float = 0.0,
-    taps_until: float = 1.0,
+    taps_start: float = 0.05,
+    taps_until: float = 0.95,
     taps_ban_special: bool = False,
     eoser_min_gamma: float = 0.4,
     egi_init_temp: float = 0.9,
@@ -416,7 +444,8 @@ def generate_official_baseline_batch(
             shift_logits=(arch == "dream"),
             dream_attention=(arch == "dream"),
         )
-        eff_sigma = float(taps_sigma) if float(taps_sigma) > 0.0 else 0.35
+        raw_sigma = float(taps_sigma) if float(taps_sigma) > 0.0 else 0.15
+        eff_sigma, taps_scale, taps_emb_std = _resolve_taps_effective_sigma(model, arch, raw_sigma)
         with official_runtime_guards(mod, device):
             seq = mod.generate(
                 proxy,
@@ -449,7 +478,10 @@ def generate_official_baseline_batch(
             meta={
                 "alg": alg,
                 "block_length": int(eff_block),
-                "cond_embed_noise_std": eff_sigma,
+                "cond_embed_noise_std": float(eff_sigma),
+                "cond_embed_noise_std_raw": float(raw_sigma),
+                "taps_emb_scale_factor": float(taps_scale),
+                "taps_emb_weight_std": taps_emb_std,
                 "cond_embed_psi": float(taps_psi),
                 "cond_noise_start": float(taps_start),
                 "cond_noise_until": float(taps_until),

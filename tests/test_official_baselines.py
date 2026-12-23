@@ -177,10 +177,10 @@ def test_all_official_baselines_run_on_mock_models(arch: str, alg: str):
         block_length=4,
         tlc_tpos=1.0,
         official_thres=0.9,
-        taps_sigma=0.35,
+        taps_sigma=0.15,
         taps_psi=1.0,
-        taps_start=0.0,
-        taps_until=1.0,
+        taps_start=0.05,
+        taps_until=0.95,
         eoser_min_gamma=0.4,
         egi_init_temp=0.9,
         egi_entropy_temp=1.0,
@@ -199,6 +199,61 @@ def test_all_official_baselines_run_on_mock_models(arch: str, alg: str):
         # SRD is deterministic and replicated across identical prompt draws
         assert torch.equal(out["gen_ids"][0], out["gen_ids"][1])
         assert out["official_baseline_meta"]["deterministic_replicated"] is True
+
+
+def test_official_taps_dream_embedding_scale_normalization():
+    tok = _DummyTokenizer(vocab_size=32, eos_id=2, mask_id=31)
+
+    dream_model = _MockDiffusionModel(vocab_size=32, eos_id=2, is_dream=True)
+    with torch.no_grad():
+        cur_std = float(dream_model.embed.weight.detach().float().std().item())
+        dream_model.embed.weight.mul_(0.01143 / cur_std)
+
+    dream_out = generate_official_baseline_batch(
+        model=dream_model,
+        tokenizer=tok,
+        prompts=["hello"],
+        alg="official_taps",
+        arch="dream",
+        max_new_tokens=8,
+        steps=4,
+        temperature=0.6,
+        block_length=4,
+        taps_sigma=0.15,
+        taps_psi=1.0,
+        taps_start=0.05,
+        taps_until=0.95,
+        mask_token_id=31,
+        stop_token_ids=(2,),
+        seed=101,
+    )
+    dream_meta = dream_out["official_baseline_meta"]
+    assert dream_meta["cond_embed_noise_std_raw"] == pytest.approx(0.15)
+    assert dream_meta["taps_emb_scale_factor"] == pytest.approx(0.01143 / 0.12331, rel=0.05)
+    assert dream_meta["cond_embed_noise_std"] == pytest.approx(0.15 * dream_meta["taps_emb_scale_factor"], rel=1e-5)
+
+    llada_model = _MockDiffusionModel(vocab_size=32, eos_id=2, is_dream=False)
+    llada_out = generate_official_baseline_batch(
+        model=llada_model,
+        tokenizer=tok,
+        prompts=["hello"],
+        alg="official_taps",
+        arch="llada",
+        max_new_tokens=8,
+        steps=4,
+        temperature=0.6,
+        block_length=4,
+        taps_sigma=0.15,
+        taps_psi=1.0,
+        taps_start=0.05,
+        taps_until=0.95,
+        mask_token_id=31,
+        stop_token_ids=(2,),
+        seed=101,
+    )
+    llada_meta = llada_out["official_baseline_meta"]
+    assert llada_meta["taps_emb_scale_factor"] == 1.0
+    assert llada_meta["cond_embed_noise_std"] == pytest.approx(0.15)
 
 
 def test_egi_paper_commits_exact_single_max_entropy_position_step1():
@@ -238,6 +293,15 @@ def test_b200_yaml_config_phase_c_policy_and_presets():
             assert aspec["phase_c_allowed"] is False, f"Proposed {aname} must stay locked on phase_c"
         else:
             pytest.fail(f"Unexpected arm category {aspec['category']} for {aname}")
+
+    assert cfg["arms"]["official_taps"]["flags"] == [
+        "--alg", "official_taps",
+        "--taps-sigma", "0.15",
+        "--taps-psi", "1.0",
+        "--taps-start", "0.05",
+        "--taps-until", "0.95",
+        "--block-length", "32",
+    ]
 
     for pname, pspec in cfg["presets"].items():
         for aname in pspec["arms"]:
