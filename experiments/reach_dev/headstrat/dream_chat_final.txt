@@ -1,0 +1,33 @@
+
+== val_unseen: 20 questions, seeds [4141, 4242, 4343, 4444], 80 blocks
+lf_hnr    acc  63.28  recall  15.56  groups   2.81  heads   5.19  open0  16.65
+egi_paper acc  47.34  recall   9.78  groups   1.75  heads   5.22  open0  17.37
+tlc_off32 acc  60.16  recall   9.06  groups   1.39  heads   2.76  open0   0.00
+  lf_hnr   - tlc_off32 acc     +3.125  [-1.875, +8.750]  up 7 down 9
+  lf_hnr   - tlc_off32 recall  +6.502  [+3.857, +9.585]  up 14 down 1
+  lf_hnr   - tlc_off32 eh      +1.131  [+0.569, +1.764]  up 11 down 0
+  lf_hnr   - egi_paper acc    +15.938  [+8.750, +23.438]  up 16 down 3
+  lf_hnr   - egi_paper recall  +5.776  [+2.129, +10.132]  up 14 down 3
+  lf_hnr   - egi_paper eh      +0.356  [+0.096, +0.684]  up 10 down 3
+
+== dev_touched: 30 questions, seeds [4141, 4242, 4343, 4444], 120 blocks
+lf_hnr    acc  65.31  recall  11.93  groups   2.38  heads   4.12  open0  17.47
+egi_paper acc  48.85  recall   9.76  groups   1.92  heads   5.55  open0   9.85
+tlc_off32 acc  62.60  recall   6.90  groups   1.37  heads   2.56  open0   0.00
+  lf_hnr   - tlc_off32 acc     +2.708  [-2.604, +8.128]  up 14 down 7
+  lf_hnr   - tlc_off32 recall  +5.032  [+3.410, +6.705]  up 23 down 1
+  lf_hnr   - tlc_off32 eh      +0.638  [+0.389, +0.920]  up 18 down 1
+  lf_hnr   - egi_paper acc    +16.458  [+10.729, +22.917]  up 23 down 3
+  lf_hnr   - egi_paper recall  +2.164  [+0.747, +3.679]  up 14 down 7
+  lf_hnr   - egi_paper eh      -0.003  [-0.143, +0.141]  up 8 down 12
+
+== all: 50 questions, seeds [4141, 4242, 4343, 4444], 200 blocks
+lf_hnr    acc  64.50  recall  13.38  groups   2.55  heads   4.55  open0  17.14
+egi_paper acc  48.25  recall   9.77  groups   1.85  heads   5.42  open0  12.86
+tlc_off32 acc  61.62  recall   7.76  groups   1.38  heads   2.64  open0   0.00
+  lf_hnr   - tlc_off32 acc     +2.875  [-0.812, +6.812]  up 21 down 16
+  lf_hnr   - tlc_off32 recall  +5.620  [+4.158, +7.163]  up 37 down 2
+  lf_hnr   - tlc_off32 eh      +0.835  [+0.559, +1.140]  up 29 down 1
+  lf_hnr   - egi_paper acc    +16.250  [+11.623, +21.250]  up 39 down 6
+  lf_hnr   - egi_paper recall  +3.609  [+1.854, +5.694]  up 28 down 10
+  lf_hnr   - egi_paper eh      +0.141  [-0.002, +0.298]  up 18 down 15

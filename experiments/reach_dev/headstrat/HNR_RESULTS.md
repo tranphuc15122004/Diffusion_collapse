@@ -1,7 +1,9 @@
 # HNR (đẩy nhau ở token đầu, trong nucleus): kết quả xác nhận trên A30
 
+> **Lưu ý (2026-12-23):** EGI ở đây là bản nội bộ (T = 0,6), yếu hơn EGI theo bài báo (T đầu 0,9). So với bản theo bài báo, ΔEH chưa rõ (`OFFICIAL_RESULTS.md`). Đừng trích "hơn EGI" từ file này.
+
 > **Lưu ý (2026-12-22, 16:30):** các con số so với Self-Repulsion ở đây dùng Self-Repulsion trên nền Det. Trên LLaDA, nền này bất lợi cho nó: cửa sổ phạt gần như
-> chỉ chạm token kết thúc (`SRSWEEP_RESULTS.md`). Đừng trích mức hơn về accuracy làm luận điểm; chờ phép so trên cùng nền LFstart2 (`PREREG_SRFAIR.md`).
+> chỉ chạm token kết thúc (`SRSWEEP_RESULTS.md`). Đừng trích mức hơn về accuracy làm luận điểm; xem phép so trên cùng nền LFstart2, LLaDA (`FAIR_RESULTS.md`).
 
 Thiết kế khóa: `PREREG_HNR.md`. 50 câu (30 DEV + 20 val_unseen), seed 1616, 1717, 1818, 1919, 1.400/1.400 ô. Bảng đầy đủ: `hnr_final_a30.txt`.
 

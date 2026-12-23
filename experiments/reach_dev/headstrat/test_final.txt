@@ -1,0 +1,19 @@
+
+== all: 95 questions, seeds [404, 505, 9191, 9292], 380 blocks
+lf_hnr    acc  58.16  recall  13.16  groups   1.99  heads   4.69  open0  17.03
+lfstart2  acc  61.15  recall  10.12  groups   1.40  heads   3.06  open0  17.03
+egi_paper acc  53.95  recall  11.87  groups   1.81  heads   4.78  open0  13.01
+tlc_off32 acc  61.51  recall   9.63  groups   1.27  heads   2.88  open0   0.00
+det       acc  60.46  recall   7.52  groups   1.12  heads   2.38  open0  31.64
+  lf_hnr   - tlc_off32 acc     -3.355  [-6.053, -0.724]  up 15 down 37
+  lf_hnr   - tlc_off32 recall  +3.530  [+2.079, +5.173]  up 61 down 5
+  lf_hnr   - tlc_off32 eh      +0.612  [+0.435, +0.791]  up 54 down 4
+  lf_hnr   - egi_paper acc     +4.211  [+1.579, +7.072]  up 41 down 23
+  lf_hnr   - egi_paper recall  +1.288  [+0.025, +2.644]  up 37 down 25
+  lf_hnr   - egi_paper eh      +0.089  [-0.011, +0.194]  up 32 down 26
+  lf_hnr   - lfstart2 acc     -2.993  [-5.132, -0.921]  up 14 down 33
+  lf_hnr   - lfstart2 recall  +3.037  [+1.872, +4.453]  up 56 down 7
+  lf_hnr   - lfstart2 eh      +0.524  [+0.373, +0.681]  up 53 down 5
+  lf_hnr   - det     acc     -2.303  [-5.789, +1.151]  up 21 down 38
+  lf_hnr   - det     recall  +5.644  [+3.750, +7.717]  up 67 down 3
+  lf_hnr   - det     eh      +0.627  [+0.462, +0.798]  up 52 down 2

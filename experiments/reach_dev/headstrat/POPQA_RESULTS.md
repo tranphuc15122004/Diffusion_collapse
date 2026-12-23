@@ -1,7 +1,7 @@
 # HNR trên PopQA: cái giá khi chỉ có một đáp án đúng
 
 > **Lưu ý (2026-12-22, 16:30):** các con số so với Self-Repulsion ở đây dùng Self-Repulsion trên nền Det. Trên LLaDA, nền này bất lợi cho nó: cửa sổ phạt gần như
-> chỉ chạm token kết thúc (`SRSWEEP_RESULTS.md`). Đừng trích mức hơn về accuracy làm luận điểm; chờ phép so trên cùng nền LFstart2 (`PREREG_SRFAIR.md`).
+> chỉ chạm token kết thúc (`SRSWEEP_RESULTS.md`). Đừng trích mức hơn về accuracy làm luận điểm; xem phép so trên cùng nền LFstart2, LLaDA (`FAIR_RESULTS.md`).
 
 Thiết kế khóa: `PREREG_POPQA.md`. 100 câu dev_touched, seed 3030, 8 lượt mỗi câu, Modal L4, 500/500 ô. Bảng: `popqa_final.txt`; số từng câu: `popqa_rows.txt`.
 

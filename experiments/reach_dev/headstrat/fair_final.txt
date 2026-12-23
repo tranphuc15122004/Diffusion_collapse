@@ -1,0 +1,73 @@
+cells 1200
+20:54:20 FAIR_EXIT 0
+20:52:28 FAIR_EXIT 0
+
+== val_unseen: 20 questions, seeds [6161, 6262, 6363, 6464], 80 blocks
+lf_hnr    acc  60.62  recall  11.74  groups   2.15  heads   4.14  open0  17.87
+sr_lf4    acc  57.81  recall   9.66  groups   1.71  heads   3.36  open0  17.91
+sr_lf16   acc  45.94  recall  12.76  groups   2.31  heads   5.64  open0  17.85
+sr_lf64   acc  45.00  recall  14.29  groups   2.51  heads   6.42  open0  17.28
+sr_lf4x   acc  60.31  recall   9.77  groups   1.73  heads   3.15  open0  17.92
+sr_lf16x  acc  55.62  recall  11.92  groups   2.23  heads   4.55  open0  17.93
+  lf_hnr   - sr_lf4  acc     +2.812  [-1.094, +6.406]  up 12 down 3
+  lf_hnr   - sr_lf4  recall  +2.078  [+0.148, +4.260]  up 12 down 3
+  lf_hnr   - sr_lf4  eh      +0.305  [+0.108, +0.533]  up 8 down 2
+  lf_hnr   - sr_lf16 acc    +14.688  [+5.469, +24.688]  up 14 down 6
+  lf_hnr   - sr_lf16 recall  -1.014  [-2.707, +0.824]  up 6 down 12
+  lf_hnr   - sr_lf16 eh      -0.254  [-0.440, -0.077]  up 3 down 10
+  lf_hnr   - sr_lf64 acc    +15.625  [+5.781, +26.719]  up 15 down 5
+  lf_hnr   - sr_lf64 recall  -2.551  [-4.797, -0.514]  up 5 down 11
+  lf_hnr   - sr_lf64 eh      -0.374  [-0.710, -0.078]  up 3 down 9
+  lf_hnr   - sr_lf4x acc     +0.312  [-3.750, +4.219]  up 7 down 6
+  lf_hnr   - sr_lf4x recall  +1.971  [+0.051, +4.150]  up 13 down 3
+  lf_hnr   - sr_lf4x eh      +0.332  [+0.118, +0.577]  up 8 down 2
+  lf_hnr   - sr_lf16x acc     +5.000  [-1.406, +11.875]  up 10 down 5
+  lf_hnr   - sr_lf16x recall  -0.178  [-2.249, +2.276]  up 8 down 8
+  lf_hnr   - sr_lf16x eh      -0.080  [-0.315, +0.148]  up 5 down 6
+
+== dev_touched: 30 questions, seeds [6161, 6262, 6363, 6464], 120 blocks
+lf_hnr    acc  63.75  recall  11.99  groups   2.38  heads   4.26  open0  16.59
+sr_lf4    acc  64.69  recall  10.15  groups   2.01  heads   3.65  open0  16.59
+sr_lf16   acc  55.42  recall  12.58  groups   2.59  heads   5.43  open0  16.56
+sr_lf64   acc  51.67  recall  14.41  groups   2.94  heads   6.50  open0  16.08
+sr_lf4x   acc  65.83  recall  10.15  groups   2.00  heads   3.52  open0  16.62
+sr_lf16x  acc  62.71  recall  13.06  groups   2.67  heads   4.97  open0  16.65
+  lf_hnr   - sr_lf4  acc     -0.938  [-4.169, +1.875]  up 12 down 10
+  lf_hnr   - sr_lf4  recall  +1.844  [+0.687, +3.198]  up 16 down 3
+  lf_hnr   - sr_lf4  eh      +0.361  [+0.149, +0.594]  up 15 down 5
+  lf_hnr   - sr_lf16 acc     +8.333  [+4.271, +12.292]  up 22 down 4
+  lf_hnr   - sr_lf16 recall  -0.589  [-1.977, +0.865]  up 6 down 16
+  lf_hnr   - sr_lf16 eh      -0.286  [-0.512, -0.058]  up 6 down 17
+  lf_hnr   - sr_lf64 acc    +12.083  [+6.562, +17.604]  up 24 down 4
+  lf_hnr   - sr_lf64 recall  -2.415  [-3.817, -0.921]  up 7 down 21
+  lf_hnr   - sr_lf64 eh      -0.635  [-0.956, -0.356]  up 4 down 19
+  lf_hnr   - sr_lf4x acc     -2.083  [-5.417, +0.729]  up 11 down 11
+  lf_hnr   - sr_lf4x recall  +1.844  [+0.625, +3.244]  up 15 down 3
+  lf_hnr   - sr_lf4x eh      +0.383  [+0.166, +0.619]  up 15 down 5
+  lf_hnr   - sr_lf16x acc     +1.042  [-2.607, +4.479]  up 14 down 9
+  lf_hnr   - sr_lf16x recall  -1.063  [-2.169, +0.051]  up 7 down 16
+  lf_hnr   - sr_lf16x eh      -0.237  [-0.488, +0.002]  up 6 down 15
+
+== all: 50 questions, seeds [6161, 6262, 6363, 6464], 200 blocks
+lf_hnr    acc  62.50  recall  11.89  groups   2.29  heads   4.21  open0  17.11
+sr_lf4    acc  61.94  recall   9.96  groups   1.89  heads   3.54  open0  17.12
+sr_lf16   acc  51.62  recall  12.65  groups   2.48  heads   5.51  open0  17.08
+sr_lf64   acc  49.00  recall  14.36  groups   2.77  heads   6.47  open0  16.56
+sr_lf4x   acc  63.62  recall  10.00  groups   1.89  heads   3.37  open0  17.14
+sr_lf16x  acc  59.88  recall  12.60  groups   2.49  heads   4.80  open0  17.16
+  lf_hnr   - sr_lf4  acc     +0.562  [-2.062, +2.875]  up 24 down 13
+  lf_hnr   - sr_lf4  recall  +1.937  [+0.883, +3.093]  up 28 down 6
+  lf_hnr   - sr_lf4  eh      +0.339  [+0.189, +0.505]  up 23 down 7
+  lf_hnr   - sr_lf16 acc    +10.875  [+6.375, +15.375]  up 36 down 10
+  lf_hnr   - sr_lf16 recall  -0.759  [-1.831, +0.394]  up 12 down 28
+  lf_hnr   - sr_lf16 eh      -0.273  [-0.434, -0.122]  up 9 down 27
+  lf_hnr   - sr_lf64 acc    +13.500  [+8.125, +18.938]  up 39 down 9
+  lf_hnr   - sr_lf64 recall  -2.469  [-3.740, -1.257]  up 12 down 32
+  lf_hnr   - sr_lf64 eh      -0.530  [-0.760, -0.320]  up 7 down 28
+  lf_hnr   - sr_lf4x acc     -1.125  [-3.750, +1.250]  up 18 down 17
+  lf_hnr   - sr_lf4x recall  +1.895  [+0.797, +3.079]  up 28 down 6
+  lf_hnr   - sr_lf4x eh      +0.362  [+0.207, +0.534]  up 23 down 7
+  lf_hnr   - sr_lf16x acc     +2.625  [-0.875, +6.062]  up 24 down 14
+  lf_hnr   - sr_lf16x recall  -0.709  [-1.802, +0.479]  up 15 down 24
+  lf_hnr   - sr_lf16x eh      -0.174  [-0.355, -0.005]  up 11 down 21
+DONE

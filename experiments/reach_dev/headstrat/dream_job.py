@@ -19,7 +19,8 @@ image = (modal.Image.debian_slim(python_version='3.12')
     .add_local_dir(ROOT / 'experiments/reach_dev', str(REMOTE / 'experiments/reach_dev'),
                    ignore=lambda p: any(k in str(p) for k in ('colab_runs', 'lf_research', 'research_notes', 'cells',
                                         'headlog', 'logsmoke', 'new2', '__pycache__')) or str(p).endswith(SKIP)))
-for rel in ('configs/r6_protocol.yaml', 'configs/split_manifest.json', 'data/frozen/coverageqa.jsonl'):
+for rel in ('configs/r6_protocol.yaml', 'configs/split_manifest.json', 'data/frozen/coverageqa.jsonl',
+            'third_party/MANIFEST.json', 'third_party/2-temps-dLLM/common/generation/generation.py'):
     image = image.add_local_file(ROOT / rel, str(REMOTE / rel))
 
 ARMS = ['lf_hnr', 'lfstart2', 'det', 'tlc10', 'egi', 'sr_det']
@@ -49,7 +50,7 @@ def pred_match(pred, order):
     return hit / max(tot, 1)
 
 
-def cell(model, tok, proto, table, item, seed, arm, seen):
+def cell(model, tok, proto, table, item, seed, arm, seen, mode='unified_fewshot'):
     from unittest.mock import patch
     import torch
     from src import llada_sampler as llada, model_loader as ml
@@ -60,6 +61,9 @@ def cell(model, tok, proto, table, item, seed, arm, seen):
     original = ml.sample_candidates_and_rank_stats
     offset = int.from_bytes(hashlib.sha256(item['id'].encode()).digest()[:4], 'big') % 100000
     g = torch.Generator(device=model.device).manual_seed(seed * 1000003 + offset)
+    from experiments.reach_dev.headstrat.run_hnr import OFFICIAL, official
+    if arm in OFFICIAL:
+        return official(model, tok, proto, item, seed, arm, mode=mode, arch='dream', mask=DREAM_MASK, stops=tuple(DREAM_STOP), rev=DREAM_REV)
     if arm in ('det', 'tlc10', 'egi'):
         return rollout(model, tok, proto, table, item, seed, arm)
     if arm == 'lfstart2':
@@ -73,7 +77,7 @@ def cell(model, tok, proto, table, item, seed, arm, seen):
 
 
 @app.function(image=image, volumes={str(CACHE): VOLUME}, gpu='L4', timeout=4 * 3600, retries=0, max_containers=4)
-def run(seed: int, limit: int = 0):
+def run(seed: int, limit: int = 0, arms: str = ' '.join(ARMS), folder: str = 'hnr_dream', prompt: str = 'unified_fewshot'):
     os.chdir(REMOTE); sys.path.insert(0, str(REMOTE))
     import torch
     os.environ['HF_HUB_OFFLINE'] = '1'  # Dream is already on the volume; never download
@@ -81,6 +85,8 @@ def run(seed: int, limit: int = 0):
     from src.data_utils import load_protocol
     from src.rcd_sampler import build_role_lookup_table
     from experiments.reach_dev.headstrat import hnr, srep
+    from experiments.reach_dev.headstrat.run_hnr import check_prompt, use_prompt
+    use_prompt(prompt)
     hnr.MASK = srep.MASK = DREAM_MASK
     proto = load_protocol('configs/r6_protocol.yaml')
     model, tok = ml.load_model_and_tokenizer(DREAM, proto, True, precision='bf16', revision=DREAM_REV)
@@ -100,17 +106,18 @@ def run(seed: int, limit: int = 0):
     seen = {}
     model.register_forward_pre_hook(lambda m, args, kwargs: seen.__setitem__(
         'x', args[0] if args else kwargs['input_ids']), with_kwargs=True)
-    out = CACHE / 'results/hnr_dream' / (f'smoke{seed}' if limit else str(seed))
+    out = CACHE / 'results' / folder / (f'smoke{seed}' if limit else str(seed))
     out.mkdir(parents=True, exist_ok=True)
     rows, which = items()
     for n, item in enumerate(rows[:limit or None]):
-        for arm in ARMS:
+        for arm in arms.split():
             dest = out / f"{seed}_{item['id']}_{arm}.json"
             if dest.exists():
                 continue
-            row = cell(model, tok, proto, table, item, seed, arm, seen)
+            row = cell(model, tok, proto, table, item, seed, arm, seen, prompt)
+            check_prompt(seen, tok, proto, item, prompt)
             row.pop('lf_trace', None)
-            row.update(arm=arm, revision=DREAM_REV, model=DREAM, split=which[item['id']], backend=f'modal_{torch.cuda.get_device_name()}_{torch.__version__}')
+            row.update(arm=arm, prompt_mode=prompt, revision=DREAM_REV, model=DREAM, split=which[item['id']], backend=f'modal_{torch.cuda.get_device_name()}_{torch.__version__}')
             dest.with_suffix('.tmp').write_text(json.dumps(row)); dest.with_suffix('.tmp').replace(dest)
             print(seed, n, arm, round(row['seconds'], 1), sum(g is not None for g in row['groups']),
                   len({x for x in row['groups'] if x is not None}), *([row['texts'][:3], row['order'][0][:6]] if limit else []), flush=True)
@@ -130,10 +137,10 @@ def analyze(pairs: str):
 
 
 @app.function(image=image, volumes={str(CACHE): VOLUME}, timeout=1800)
-def slim(seeds: str = '3131,3232'):
+def slim(seeds: str = '3131,3232', folder: str = 'hnr_dream'):
     """Print only the fields analyze.py reads, gzip+base64 (smoke dir excluded)."""
     import base64, gzip
     sys.path.insert(0, f'{REMOTE}/experiments/reach_dev/headstrat')
     from slim import slim_rows
-    data = '\n'.join(slim_rows([CACHE / 'results/hnr_dream' / x for x in seeds.split(',')]))
+    data = '\n'.join(slim_rows([CACHE / 'results' / folder / x for x in seeds.split(',')]))
     print('SLIM ' + base64.b64encode(gzip.compress(data.encode())).decode())

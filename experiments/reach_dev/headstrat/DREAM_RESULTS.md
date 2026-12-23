@@ -1,7 +1,9 @@
 # HNR trên Dream-v0-Instruct-7B (không chỉnh hằng số nào)
 
+> **Lưu ý (2026-12-23):** EGI ở đây là bản nội bộ (T = 0,6), yếu hơn EGI theo bài báo (T đầu 0,9). So với bản theo bài báo, ΔEH chưa rõ (`OFFICIAL_RESULTS.md`). Đừng trích "hơn EGI" từ file này.
+
 > **Lưu ý (2026-12-22, 16:30):** các con số so với Self-Repulsion ở đây dùng Self-Repulsion trên nền Det. Trên LLaDA (và một phần trên Dream), nền này bất lợi cho nó: cửa sổ phạt phần lớn
-> chạm token kết thúc (`SRSWEEP_RESULTS.md`). Đừng trích mức hơn về accuracy làm luận điểm; chờ phép so trên cùng nền LFstart2 (`PREREG_SRFAIR.md`).
+> chạm token kết thúc (`SRSWEEP_RESULTS.md`). Đừng trích mức hơn về accuracy làm luận điểm; xem phép so trên cùng nền LFstart2, LLaDA (`FAIR_RESULTS.md`).
 
 Thiết kế khóa: `PREREG_DREAM.md`. 50 câu (30 DEV + 20 val), seed 3131, 3232, Modal L4, 600/600 ô. Bảng: `dream_final.txt`.
 

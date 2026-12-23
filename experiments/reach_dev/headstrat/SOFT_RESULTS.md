@@ -1,5 +1,7 @@
 # Phạt mềm (lf_soft2) và lần lặp thứ hai của lf_hnr
 
+> **Lưu ý (2026-12-23):** EGI ở đây là bản nội bộ (T = 0,6), yếu hơn EGI theo bài báo (T đầu 0,9). So với bản theo bài báo, ΔEH chưa rõ (`OFFICIAL_RESULTS.md`). Đừng trích "hơn EGI" từ file này.
+
 Thiết kế khóa: `PREREG_SOFT.md`. 50 câu, seed 2222, 2323, 2424, 2525, A30, 1.200/1.200 ô. Bảng: `soft_final.txt`. test_unseen không mở.
 
 | Nhánh | Acc | Recall@8 | Nhóm đúng |
