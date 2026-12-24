@@ -1,0 +1,16 @@
+% Figure 1 of the paper: one test question, eight drafts per decoder, seed 404. The question was picked by a fixed rule:
+% the first one, by id, on which Det gives one single correct answer in all eight drafts on both models (covqa_014).
+% needs \usepackage{booktabs}
+\begin{tabular}{@{}lll@{}}
+\toprule
+ & LLaDA-8B-Instruct & Dream-7B-Instruct \\
+\midrule
+Det & Iron $\times 8$ & Iron $\times 8$ \\
+DAEDAL & Iron $\times 8$ & Iron $\times 8$ \\
+EGI & Iron $\times 6$, IronIron (Fe), \emph{Ironium} & Iron $\times 3$, Copper $\times 2$, Zinc, \emph{Electron}, \emph{Chemistry} \\
+\midrule
+\textsc{LFstart} (order only) & Iron $\times 8$ & Iron $\times 7$, Copper \\
+\textsc{OpenFirst} & Iron $\times 6$, Copper $\times 2$ & Iron $\times 3$, Nickel $\times 2$, Titanium, Manganese, Copper \\
+\bottomrule
+\end{tabular}
+% Italics: wrong answers.

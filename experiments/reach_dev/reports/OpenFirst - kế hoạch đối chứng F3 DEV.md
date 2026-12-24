@@ -1,0 +1,12 @@
+# OpenFirst và ba tiêu chí DEV của F3
+
+Ngày 24/12/2026. Kế hoạch sàng lọc bổ sung sau khi đã xem OpenFirst và log_det seed 1, trước khi chấm cặp OpenFirst với EGI và TLC10 mới. Giữ cố định cấu hình OpenFirst hiện tại. Mọi phép so sánh đều dùng chat template trên A30 GPU 2, BF16, 8 mẫu mỗi câu. Không đọc test.
+
+- [Tiêu chí sàng lọc](../../../docs/v3.4.3_sw_vcd_acl2027/13_BIENKIEU_LLADA_DEV_SEARCH_SYNTHESIS.md) dùng 30 câu dev_touched. Chấm riêng từng model. Báo phụ 20 câu val_unseen đã từng được xem và 50 câu gộp. Tuyệt đối không dùng kết quả gộp để mở thêm seed nếu 30 câu không qua.
+- [Khóa F3](../../../docs/v3.4.3_sw_vcd_acl2027/04_PHASE_II_RESEARCH_LOCK.md) và [runner gốc](../../../scripts/run_stage2f_b200.py) dùng Strict TPP Det xếp hạng trước top-p, EGI nội bộ và TLC tpos=1,0. Giữ nguyên lịch và nhiệt độ từng baseline. EGI theo bài gốc, TLC block 32 và Det xếp sau top-p là các đối chứng khác.
+- Seed 1 dùng lại OpenFirst và log_det, kiểm tra Det sinh lại trên một câu mỗi phần. Nếu lệch phải xử lý trước khi mở seed mới. Không tính seed 303 giữ token mở đầu là seed mới.
+- So (m=\min(h_A,h_B)) cho từng cặp câu và seed. Lấy kỳ vọng số nhóm đúng khi rút m hit không hoàn lại. Hiệu bằng 0 nếu m dưới 2. Trung bình các seed trong từng câu trước khi bootstrap ghép theo câu 5.000 lần, seed thống kê 42, khoảng percentile hai phía 95%.
+- Qua vòng khi đồng thời đạt ΔEH so với EGI > 0, ΔRecall@8 so với TLC10 > 0 và A3. A3 yêu cầu ΔRecall@8 so với Det > 0 và cận dưới 95% ΔAcc so với Det ≥ −3 điểm phần trăm. Không lấy mức có ý nghĩa thống kê của EH hay Recall làm điều kiện bổ sung. Nếu qua, chạy thêm đúng seed 2 và 3 cho đủ bộ bốn phương pháp trên 30 câu. Nếu trượt dừng ở một seed cho model đó.
+- OpenFirst dùng cùng trần 256 hàng nhưng nhiều lần gọi model hơn. Đây là phép so sánh các ngưỡng chất lượng cho method mở rộng, chưa đáp ứng ràng buộc không thêm forward của khóa chỉ đổi thứ tự. Việc đạt ba tiêu chí không tương đương đạt toàn bộ C2 hay B1.
+
+**Điều chỉnh kỹ thuật sau câu kiểm tra, trước khi chấm giao của ba mốc.** Trên covqa_049 LLaDA, cùng seed và thứ tự Det nhưng chuỗi và nhóm không trùng log_det. Runner OpenFirst gọi hàm rút mẫu theo từng lô 2, còn runner log_det rút cùng lúc 8 mẫu. Kết quả này phù hợp với khác dòng số ngẫu nhiên. Chạy lại toàn bộ Det bằng cùng runner với OpenFirst, EGI và TLC10 cho cả hai model. Chỉ dùng Det mới cho quyết định, không chọn giữa hai kết quả.

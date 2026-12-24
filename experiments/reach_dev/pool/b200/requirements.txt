@@ -1,0 +1,13 @@
+transformers==4.57.3
+tokenizers==0.22.1
+accelerate==1.12.0
+safetensors
+sentencepiece
+protobuf
+PyYAML
+Jinja2
+numpy
+scipy
+scikit-learn
+tqdm
+packaging
