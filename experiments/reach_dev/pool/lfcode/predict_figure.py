@@ -24,7 +24,7 @@ def main(folder, out):
             c = BLUE if a == 'openfirst' else DARK; ax.plot(*at[a], 'o', ms=13, mfc='none', mec=c, mew=1.6, zorder=3); dx, dy, ha = SIDE[a]
             ax.annotate(LABEL[a], at[a], (dx, dy), textcoords='offset points', ha=ha, va='center', fontsize=10 if a == 'openfirst' else 9, color=INK if a == 'openfirst' else MUTED, fontweight='bold' if a == 'openfirst' else 'normal')
             if len(C[m].get(a) or {}) == 95: x, y = real(a, 'acc'), real(a, 'groups'); ax.plot(x[0], y[0], 'o', ms=6.5, color=c, zorder=4)
-        for a, n in (('det_post', 'Det'), ('egi_paper', 'EGI')): x, y = real(a, 'acc')[0], real(a, 'groups')[0]; ax.plot(x, y, 's', ms=6.5, color=GRAY, zorder=2); ax.annotate(n, (x, y), (9, 0), textcoords='offset points', va='center', fontsize=9, color=MUTED)
+        for a, n in (('det_post', 'Det'), ('egi_paper', 'EGI')): x, y = real(a, 'acc')[0], real(a, 'groups')[0]; ax.plot(x, y, 's', ms=6.5, color=GRAY, zorder=2); ax.annotate(n, (x, y), (-9, 0), textcoords='offset points', ha='right', va='center', fontsize=9, color=MUTED)
         clean(ax); ax.margins(x=.16, y=.16); ax.xaxis.set_major_locator(plt.MaxNLocator(steps=[1, 2, 5, 10], integer=True, nbins=7)); ax.yaxis.set_major_locator(plt.MultipleLocator(.5)); ax.set_title(TITLE[m], loc='left', fontsize=11.5, color=INK, pad=10); ax.set_xlabel('Accuracy (%)')
     axes[0].set_ylabel('Different correct answers in eight drafts'); axes[1].tick_params(labelleft=True)
     mark = lambda label, **k: plt.Line2D([], [], ls='', label=label, **k)
