@@ -784,6 +784,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--pcd-const-signal-value", type=float, default=0.25)
     parser.add_argument("--pcd-disable-intervention", action="store_true", help="Disable PCD floor & delay (exact P_0)")
     parser.add_argument("--pcd-history-dtype", choices=list(VALID_HISTORY_DTYPES), default="float64")
+    parser.add_argument("--rcd-leftmost-only", action="store_true", help="Restrict RCD lexical floor to the leftmost masked position (LFstart2)")
+    parser.add_argument("--rcd-floor-start-step", type=int, default=0, help="First 0-indexed step where RCD floor is active (2 for LFstart2)")
+    parser.add_argument("--hnr-enable", action="store_true", help="Enable Head-only Nucleus Repulsion (HNR) at generation position 0")
+    parser.add_argument("--hnr-gamma", type=float, default=64.0 / 7.0, help="HNR repulsion coefficient gamma")
+    parser.add_argument("--hnr-temp", type=float, default=0.6, help="HNR repulsion temperature divisor")
+    parser.add_argument("--hnr-predict", action="store_true", help="Enable HNR same-step commit prediction cascade (for deterministic det_hnr)")
     parser.add_argument("--exclude-mask-logit", action="store_true", help="Explicitly mask MASK token logit to -inf at sampling support")
     parser.add_argument("--alg-temp", type=float, default=None, help="Override position-selection Gumbel temperature")
     parser.add_argument(
@@ -831,6 +837,8 @@ def main() -> None:
         parser.error("--alg strict_tpp/tlc forbids candidate-dependent --preserve-stop-commitments and --eoser-min-gamma < 1.0")
     if sum(bool(x) for x in (args.rcd_enable, args.rcd_v2_enable, args.rac_enable, args.pcd_enable)) > 1:
         raise ValueError("--rcd-enable, --rcd-v2-enable, --rac-enable, and --pcd-enable cannot be used together")
+    if args.hnr_enable and args.arch == "ar":
+        parser.error("--hnr-enable requires a diffusion architecture")
     if args.rcd_enable:
         if args.arch == "ar":
             parser.error("--rcd-enable requires a diffusion architecture")
@@ -1046,6 +1054,18 @@ def main() -> None:
             "rcd_eta": float(args.rcd_eta),
             "rcd_floor_mode": str(args.rcd_floor_mode),
             "rcd_neighbor_bit": bool(args.rcd_neighbor_bit),
+        })
+        if args.rcd_leftmost_only or int(args.rcd_floor_start_step) > 0:
+            config_payload.update({
+                "rcd_leftmost_only": bool(args.rcd_leftmost_only),
+                "rcd_floor_start_step": int(args.rcd_floor_start_step),
+            })
+    if is_diff and args.hnr_enable:
+        config_payload.update({
+            "hnr_enable": True,
+            "hnr_gamma": float(args.hnr_gamma),
+            "hnr_temp": float(args.hnr_temp),
+            "hnr_predict": bool(args.hnr_predict),
         })
     if is_diff and args.rcd_v2_enable and rcd_v2_cfg is not None:
         config_payload.update({
@@ -1674,7 +1694,13 @@ def main() -> None:
                             rcd_eta=args.rcd_eta,
                             rcd_floor_mode=args.rcd_floor_mode,
                             rcd_neighbor_bit=args.rcd_neighbor_bit,
+                            rcd_leftmost_only=args.rcd_leftmost_only,
+                            rcd_floor_start_step=args.rcd_floor_start_step,
                             rcd_role_table=rcd_role_table,
+                            hnr_enable=args.hnr_enable,
+                            hnr_gamma=args.hnr_gamma,
+                            hnr_temp=args.hnr_temp,
+                            hnr_predict=args.hnr_predict,
                             rcd_v2_enable=args.rcd_v2_enable,
                             rcd_v2_config=rcd_v2_cfg,
                             pcd_enable=args.pcd_enable,
@@ -1735,7 +1761,13 @@ def main() -> None:
                         rcd_eta=args.rcd_eta,
                         rcd_floor_mode=args.rcd_floor_mode,
                         rcd_neighbor_bit=args.rcd_neighbor_bit,
+                        rcd_leftmost_only=args.rcd_leftmost_only,
+                        rcd_floor_start_step=args.rcd_floor_start_step,
                         rcd_role_table=rcd_role_table,
+                        hnr_enable=args.hnr_enable,
+                        hnr_gamma=args.hnr_gamma,
+                        hnr_temp=args.hnr_temp,
+                        hnr_predict=args.hnr_predict,
                         rcd_v2_enable=args.rcd_v2_enable,
                         rcd_v2_config=rcd_v2_cfg,
                         pcd_enable=args.pcd_enable,

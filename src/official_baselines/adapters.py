@@ -43,6 +43,7 @@ _MODULE_CACHE: dict[str, ModuleType] = {}
 # Reference input-embedding weight std of GSAI-ML/LLaDA-8B-Instruct, to which
 # upstream `third_party/TAPS/src/llada_generate.py` calibrates absolute Gaussian noise.
 _LLADA_REF_EMB_WEIGHT_STD: float = 0.12331
+_TAPS_EMB_STD_CACHE: dict[tuple[int, tuple[int, ...]], float] = {}
 
 
 def _resolve_taps_effective_sigma(
@@ -54,6 +55,7 @@ def _resolve_taps_effective_sigma(
 
     Returns `(eff_sigma, scale_factor, emb_weight_std)`. For `arch == "llada"`,
     returns `(raw_sigma, 1.0, None)` so upstream behavior is unmodified.
+    Computes `emb_std` on CPU with caching so it consumes zero GPU VRAM.
     """
     raw = float(raw_sigma)
     if arch == "llada":
@@ -61,7 +63,13 @@ def _resolve_taps_effective_sigma(
     emb = model.get_input_embeddings() if hasattr(model, "get_input_embeddings") else None
     weight = getattr(emb, "weight", None) if emb is not None else None
     if weight is not None:
-        emb_std = float(weight.detach().float().std().item())
+        cache_key = (int(weight.data_ptr()), tuple(int(d) for d in weight.shape))
+        if cache_key in _TAPS_EMB_STD_CACHE:
+            emb_std = _TAPS_EMB_STD_CACHE[cache_key]
+        else:
+            emb_std = float(weight.detach().to(device="cpu", dtype=torch.float32).std().item())
+            if math.isfinite(emb_std) and emb_std > 0.0:
+                _TAPS_EMB_STD_CACHE[cache_key] = emb_std
         if math.isfinite(emb_std) and emb_std > 0.0:
             scale = emb_std / _LLADA_REF_EMB_WEIGHT_STD
             return raw * scale, float(scale), emb_std

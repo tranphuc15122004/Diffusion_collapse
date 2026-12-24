@@ -31,6 +31,7 @@ from src.rac_sampler import (
 from src.rcd_sampler import (
     RCDTelemetryTracker,
     RoleLookupTable,
+    apply_hnr_head_repulsion,
     build_role_lookup_table,
     select_rcd_positions_batch,
 )
@@ -269,7 +270,13 @@ def generate_dream_batch(
     rcd_eta: float = 0.02,
     rcd_floor_mode: str = "squared",
     rcd_neighbor_bit: bool = False,
+    rcd_leftmost_only: bool = False,
+    rcd_floor_start_step: int = 0,
     rcd_role_table: RoleLookupTable | None = None,
+    hnr_enable: bool = False,
+    hnr_gamma: float = 64.0 / 7.0,
+    hnr_temp: float = 0.6,
+    hnr_predict: bool = False,
     rcd_v2_enable: bool = False,
     rcd_v2_config: RCDv2Config | None = None,
     pcd_enable: bool = False,
@@ -304,6 +311,7 @@ def generate_dream_batch(
         or rcd_enable
         or rcd_v2_enable
         or pcd_enable
+        or hnr_enable
         or exclude_mask_logit
         or rac_enable
         or float(hazard_eta_max) > 0.0
@@ -373,7 +381,18 @@ def generate_dream_batch(
             rcd_eta=rcd_eta,
             rcd_floor_mode=rcd_floor_mode,
             rcd_neighbor_bit=rcd_neighbor_bit,
+            rcd_leftmost_only=rcd_leftmost_only,
+            rcd_floor_start_step=rcd_floor_start_step,
             rcd_role_table=rcd_role_table,
+            hnr_enable=hnr_enable,
+            hnr_gamma=hnr_gamma,
+            hnr_temp=hnr_temp,
+            hnr_predict=hnr_predict,
+            hnr_rng=(
+                torch.Generator(device=input_ids.device).manual_seed(int(seed) + 104729)
+                if hnr_enable
+                else None
+            ),
             rcd_v2_enable=rcd_v2_enable,
             rcd_v2_config=rcd_v2_config,
             pcd_enable=pcd_enable,
@@ -482,7 +501,14 @@ def _generate_dream_custom_batch(
     rcd_eta: float = 0.02,
     rcd_floor_mode: str = "squared",
     rcd_neighbor_bit: bool = False,
+    rcd_leftmost_only: bool = False,
+    rcd_floor_start_step: int = 0,
     rcd_role_table: RoleLookupTable | None = None,
+    hnr_enable: bool = False,
+    hnr_gamma: float = 64.0 / 7.0,
+    hnr_temp: float = 0.6,
+    hnr_predict: bool = False,
+    hnr_rng: torch.Generator | None = None,
     rcd_v2_enable: bool = False,
     rcd_v2_config: RCDv2Config | None = None,
     pcd_enable: bool = False,
@@ -563,20 +589,46 @@ def _generate_dream_custom_batch(
                 n_transfer = int(num_mask_token * (1.0 - s / t)) if i < steps - 1 else int(num_mask_token)
 
             gen_logits = logits[:, prompt_len:, :].float()
+            del out_m, logits
             if (rcd_enable or rcd_v2_enable or pcd_enable or exclude_mask_logit) and mask_token_id is not None and 0 <= int(mask_token_id) < gen_logits.shape[-1]:
                 gen_logits[:, :, int(mask_token_id)] = -torch.inf
             if forbid_stop_at_pos0:
                 gen_logits = apply_pos0_stop_veto(gen_logits, gen_mask, stop_token_ids)
+            need_full_probs = bool(
+                rcd_enable
+                or rcd_v2_enable
+                or pcd_enable
+                or rac_enable
+                or hnr_enable
+                or alg in ("egi", "tlc")
+                or float(hazard_eta_max) > 0.0
+            )
             cand_stats = sample_candidates_and_rank_stats(
                 gen_logits,
                 temperature=temperature,
                 top_p=top_p,
                 rank_temperature=rank_temperature,
                 rank_apply_top_p=rank_apply_top_p,
+                rank_chunk_size=(1 if (bsz > 1 and max_new_tokens >= 64) else None),
+                keep_full_probs=need_full_probs,
             )
+            vocab_size_gen = int(gen_logits.shape[-1])
+            del gen_logits
+            if hnr_enable:
+                cand_stats = apply_hnr_head_repulsion(
+                    cand_stats,
+                    x[:, prompt_len:],
+                    gen_mask,
+                    mask_token_id=int(mask_token_id),
+                    gamma=float(hnr_gamma),
+                    temp=float(hnr_temp),
+                    predict=bool(hnr_predict),
+                    per_step=max(1, int(n_transfer)),
+                    generator=hnr_rng,
+                )
             x0 = cand_stats["x0"]
             chosen_sample_probs = cand_stats["chosen_sample_probs"]
-            rank_probs = cand_stats["rank_probs"]
+            rank_probs = cand_stats.get("rank_probs")
 
             use_egi_init = (alg == "egi") and (not egi_initialized)
             score_space: str | None = "prob"
@@ -639,7 +691,7 @@ def _generate_dream_custom_batch(
                 if active_role_table is None:
                     active_role_table = build_role_lookup_table(
                         tokenizer,
-                        gen_logits.shape[-1],
+                        vocab_size_gen,
                         stop_token_ids,
                         mask_token_id=mask_token_id,
                         device=x.device,
@@ -647,6 +699,8 @@ def _generate_dream_custom_batch(
                 if rcd_telemetry is None:
                     rcd_telemetry = RCDTelemetryTracker(steps, active_role_table)
                 k_batch = [min(int(n_transfer), int(gen_mask[r].sum().item())) for r in range(bsz)]
+                eff_rcd_eta = float(rcd_eta) if i >= int(rcd_floor_start_step) else 0.0
+                eff_rcd_floor_mode = str(rcd_floor_mode) if eff_rcd_eta > 0.0 else "none"
                 rcd_out = select_rcd_positions_batch(
                     max_prob=pos_scores,
                     sample_probs=cand_stats["sample_probs"],
@@ -656,9 +710,10 @@ def _generate_dream_custom_batch(
                     k_per_row=k_batch,
                     tau=float(rcd_tau),
                     lam=float(rcd_lam),
-                    eta=float(rcd_eta),
-                    floor_mode=str(rcd_floor_mode),
+                    eta=eff_rcd_eta,
+                    floor_mode=eff_rcd_floor_mode,
                     neighbor_bit=bool(rcd_neighbor_bit),
+                    leftmost_only=bool(rcd_leftmost_only),
                     generator=position_rng,
                 )
                 transfer = rcd_out["selected_mask"]
@@ -687,7 +742,7 @@ def _generate_dream_custom_batch(
                 if active_role_table is None:
                     active_role_table = build_role_lookup_table(
                         tokenizer,
-                        gen_logits.shape[-1],
+                        vocab_size_gen,
                         stop_token_ids,
                         mask_token_id=mask_token_id,
                         device=x.device,
@@ -735,7 +790,7 @@ def _generate_dream_custom_batch(
                 if active_role_table is None:
                     active_role_table = build_role_lookup_table(
                         tokenizer,
-                        gen_logits.shape[-1],
+                        vocab_size_gen,
                         stop_token_ids,
                         mask_token_id=mask_token_id,
                         device=x.device,
@@ -962,7 +1017,7 @@ def _generate_dream_custom_batch(
                 if use_egi_init:
                     egi_initialized = True
 
-            x = logger.tokens_hook(i, x, logits)
+            x = logger.tokens_hook(i, x, None)
 
     gen_ids = x[:, prompt_len:].detach().cpu()
     if rcd_enable or rcd_v2_enable or pcd_enable or exclude_mask_logit:

@@ -21,6 +21,7 @@ from src.rac_sampler import (
 from src.rcd_sampler import (
     RCDTelemetryTracker,
     RoleLookupTable,
+    apply_hnr_head_repulsion,
     build_role_lookup_table,
     select_rcd_positions_batch,
 )
@@ -149,17 +150,18 @@ def compute_rank_distribution_probs(
     rank_apply_top_p: bool = True,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Compute float32 (sample_probs, rank_probs), decoupling rank temperature and top-p truncation."""
-    raw_probs = F.softmax(logits_f, dim=-1)
+    raw_probs: torch.Tensor | None = None
     if temperature > 0.0:
         scaled_s = logits_f / float(temperature)
         if top_p is not None and top_p < 1.0:
             scaled_s = _top_p_logits(scaled_s, top_p)
         sample_probs = F.softmax(scaled_s, dim=-1)
     else:
+        raw_probs = F.softmax(logits_f, dim=-1)
         sample_probs = raw_probs
 
     eff_rank_temp = float(temperature) if rank_temperature is None else float(rank_temperature)
-    if rank_temperature is None and rank_apply_top_p:
+    if (rank_temperature is None or float(rank_temperature) == float(temperature)) and rank_apply_top_p:
         rank_probs = sample_probs
     elif eff_rank_temp > 0.0:
         scaled_r = logits_f / eff_rank_temp
@@ -167,6 +169,8 @@ def compute_rank_distribution_probs(
             scaled_r = _top_p_logits(scaled_r, top_p)
         rank_probs = F.softmax(scaled_r, dim=-1)
     else:
+        if raw_probs is None:
+            raw_probs = F.softmax(logits_f, dim=-1)
         rank_probs = raw_probs
     return sample_probs, rank_probs
 
@@ -340,10 +344,10 @@ def sample_candidates_and_rank_stats(
     rank_temperature: float | None = None,
     rank_apply_top_p: bool = True,
     rank_chunk_size: int | None = None,
+    keep_full_probs: bool = True,
 ) -> dict[str, torch.Tensor]:
     """Sample candidate tokens and compute raw, sampling, and ranking statistics."""
     logits_f = logits_3d.float()
-    raw_probs = F.softmax(logits_f, dim=-1)
     def distributions(rows):
         return compute_rank_distribution_probs(
             rows, temperature=temperature, top_p=top_p,
@@ -356,15 +360,21 @@ def sample_candidates_and_rank_stats(
         # draw below, preserving the RNG stream and the full vocabulary.
         if rank_chunk_size < 1:
             raise ValueError("rank_chunk_size must be positive")
-        sample_probs, rank_probs = torch.empty_like(logits_f), torch.empty_like(logits_f)
+        alias_rank = (rank_temperature is None or float(rank_temperature) == float(temperature)) and rank_apply_top_p
+        sample_probs = torch.empty_like(logits_f)
+        rank_probs = sample_probs if alias_rank else torch.empty_like(logits_f)
         for start in range(0, len(logits_f), rank_chunk_size):
             chunk = slice(start, start + rank_chunk_size)
-            sample_probs[chunk], rank_probs[chunk] = distributions(logits_f[chunk])
+            s_c, r_c = distributions(logits_f[chunk])
+            sample_probs[chunk] = s_c
+            if not alias_rank:
+                rank_probs[chunk] = r_c
     if temperature > 0.0:
         x0 = dists.Categorical(probs=sample_probs).sample()
     else:
         x0 = torch.argmax(sample_probs, dim=-1)
 
+    raw_probs = F.softmax(logits_f, dim=-1)
     chosen_raw_probs = torch.gather(raw_probs, -1, x0.unsqueeze(-1)).squeeze(-1)
     chosen_sample_probs = torch.gather(sample_probs, -1, x0.unsqueeze(-1)).squeeze(-1)
     chosen_rank_probs = torch.gather(rank_probs, -1, x0.unsqueeze(-1)).squeeze(-1)
@@ -372,14 +382,10 @@ def sample_candidates_and_rank_stats(
     top2_probs, _ = torch.topk(rank_probs, k=min(2, rank_probs.shape[-1]), dim=-1)
     margin = top2_probs[..., 0] - top2_probs[..., 1] if top2_probs.shape[-1] > 1 else top2_probs[..., 0]
 
-    rank_xlogy = torch.special.xlogy(rank_probs, rank_probs)
-    neg_entropy = rank_xlogy.sum(dim=-1)
+    neg_entropy = torch.special.xlogy(rank_probs, rank_probs).sum(dim=-1)
     tok_entropy_bits = -(torch.special.xlogy(sample_probs, sample_probs) / math.log(2.0)).sum(dim=-1)
-    return {
+    out: dict[str, torch.Tensor] = {
         "x0": x0,
-        "raw_probs": raw_probs,
-        "sample_probs": sample_probs,
-        "rank_probs": rank_probs,
         "chosen_raw_probs": chosen_raw_probs,
         "chosen_sample_probs": chosen_sample_probs,
         "chosen_rank_probs": chosen_rank_probs,
@@ -388,6 +394,11 @@ def sample_candidates_and_rank_stats(
         "neg_entropy": neg_entropy,
         "tok_entropy_bits": tok_entropy_bits,
     }
+    if keep_full_probs:
+        out["raw_probs"] = raw_probs
+        out["sample_probs"] = sample_probs
+        out["rank_probs"] = rank_probs
+    return out
 
 
 def _sample_block_predictions(
@@ -472,7 +483,13 @@ def generate_llada_batch(
     rcd_eta: float = 0.02,
     rcd_floor_mode: str = "squared",
     rcd_neighbor_bit: bool = False,
+    rcd_leftmost_only: bool = False,
+    rcd_floor_start_step: int = 0,
     rcd_role_table: RoleLookupTable | None = None,
+    hnr_enable: bool = False,
+    hnr_gamma: float = 64.0 / 7.0,
+    hnr_temp: float = 0.6,
+    hnr_predict: bool = False,
     rcd_v2_enable: bool = False,
     rcd_v2_config: RCDv2Config | None = None,
     pcd_enable: bool = False,
@@ -563,6 +580,7 @@ def generate_llada_batch(
     sas_total_slots = 0
     eos_suppress_steps = int(math.floor(float(eos_suppress_frac) * eff_steps)) if eos_suppress_frac > 0.0 else 0
     taps_seed = (seed + 7919) if noise_seed is None else int(noise_seed)
+    hnr_rng = torch.Generator(device=x.device).manual_seed(int(seed) + 104729) if hnr_enable else None
 
     global_step = 0
     with TAPSEmbeddingPerturber(
@@ -610,14 +628,39 @@ def generate_llada_batch(
                             gen_logits[:, :, sid] = -1e4
                 if forbid_stop_at_pos0 and stop_ids_tuple:
                     gen_logits = apply_pos0_stop_veto(gen_logits, mask_index_full[:, prompt_len:], stop_ids_tuple)
+                need_full_probs = bool(
+                    rcd_enable
+                    or rcd_v2_enable
+                    or pcd_enable
+                    or rac_enable
+                    or hnr_enable
+                    or remasking == "tlc"
+                    or float(hazard_eta_max) > 0.0
+                )
+                eff_rank_chunk = rank_chunk_size if rank_chunk_size is not None else (1 if (bsz > 1 and max_new_tokens >= 64) else None)
                 cand_stats = sample_candidates_and_rank_stats(
                     gen_logits,
                     temperature=temperature,
                     top_p=top_p,
                     rank_temperature=rank_temperature,
                     rank_apply_top_p=rank_apply_top_p,
-                    rank_chunk_size=rank_chunk_size,
+                    rank_chunk_size=eff_rank_chunk,
+                    keep_full_probs=need_full_probs,
                 )
+                vocab_size_gen = int(gen_logits.shape[-1])
+                del gen_logits
+                if hnr_enable and b_idx == 0:
+                    cand_stats = apply_hnr_head_repulsion(
+                        cand_stats,
+                        x[:, prompt_len:],
+                        mask_index_full[:, prompt_len:],
+                        mask_token_id=int(mask_token_id),
+                        gamma=float(hnr_gamma),
+                        temp=float(hnr_temp),
+                        predict=bool(hnr_predict),
+                        per_step=max(1, int(num_transfer[0, local_step].item())),
+                        generator=hnr_rng,
+                    )
                 x0_gen = cand_stats["x0"]
                 chosen_raw_gen = cand_stats["chosen_raw_probs"]
                 chosen_sample_gen = cand_stats["chosen_sample_probs"]
@@ -702,14 +745,14 @@ def generate_llada_batch(
                     if (sas_commit and b_idx > 0)
                     else None
                 )
-                raw_probs_gen = cand_stats["raw_probs"]
-                sample_probs_gen = cand_stats["sample_probs"]
+                raw_probs_gen = cand_stats.get("raw_probs")
+                sample_probs_gen = cand_stats.get("sample_probs")
                 block_x0_eff = block_x0.clone() if float(hazard_eta_max) > 0.0 else block_x0
                 if rcd_enable:
                     if active_role_table is None:
                         active_role_table = build_role_lookup_table(
                             tokenizer,
-                            gen_logits.shape[-1],
+                            vocab_size_gen,
                             stop_ids_tuple,
                             mask_token_id=mask_token_id,
                             device=x.device,
@@ -731,6 +774,9 @@ def generate_llada_batch(
                             )
                             b_over_list.append(max(0, min(blk_len, b_glob - loc_s)))
                         b_over_vec = b_over_list
+                    step0 = global_step - 1
+                    eff_rcd_eta = float(rcd_eta) if step0 >= int(rcd_floor_start_step) else 0.0
+                    eff_rcd_floor_mode = str(rcd_floor_mode) if eff_rcd_eta > 0.0 else "none"
                     rcd_out = select_rcd_positions_batch(
                         max_prob=conf_block,
                         sample_probs=sample_probs_gen[:, loc_s:loc_e],
@@ -740,9 +786,10 @@ def generate_llada_batch(
                         k_per_row=k_batch,
                         tau=float(rcd_tau),
                         lam=float(rcd_lam),
-                        eta=float(rcd_eta),
-                        floor_mode=str(rcd_floor_mode),
+                        eta=eff_rcd_eta,
+                        floor_mode=eff_rcd_floor_mode,
                         neighbor_bit=bool(rcd_neighbor_bit),
+                        leftmost_only=bool(rcd_leftmost_only),
                         boundary_pos_override=b_over_vec,
                         generator=position_rng,
                     )
@@ -773,7 +820,7 @@ def generate_llada_batch(
                     if active_role_table is None:
                         active_role_table = build_role_lookup_table(
                             tokenizer,
-                            gen_logits.shape[-1],
+                            vocab_size_gen,
                             stop_ids_tuple,
                             mask_token_id=mask_token_id,
                             device=x.device,
@@ -837,7 +884,7 @@ def generate_llada_batch(
                     if active_role_table is None:
                         active_role_table = build_role_lookup_table(
                             tokenizer,
-                            gen_logits.shape[-1],
+                            vocab_size_gen,
                             stop_ids_tuple,
                             mask_token_id=mask_token_id,
                             device=x.device,
@@ -1092,7 +1139,7 @@ def generate_llada_batch(
                     unmask_steps[:, loc_s:loc_e][tb_cpu] = global_step
                     unmask_probs[:, loc_s:loc_e][tb_cpu] = block_chosen_raw.detach().cpu()[tb_cpu]
 
-                del gen_logits, cand_stats, x0_gen, chosen_raw_gen, chosen_sample_gen, chosen_rank_gen, max_prob_gen, margin_gen, neg_ent_gen, tok_ent_gen, raw_probs_gen, sample_probs_gen
+                del cand_stats, x0_gen, chosen_raw_gen, chosen_sample_gen, chosen_rank_gen, max_prob_gen, margin_gen, neg_ent_gen, tok_ent_gen, raw_probs_gen, sample_probs_gen
 
     gen_ids = x[:, prompt_len:].detach().cpu()
     if rcd_enable or rcd_v2_enable or pcd_enable or exclude_mask_logit:

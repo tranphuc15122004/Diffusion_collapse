@@ -441,3 +441,182 @@ def test_analyzer_uses_bge_encode_callable(tmp_path: Path, monkeypatch):
     summary = analyze_official(tmp_path, split_mode="dev", k=8, no_bge=False, device="cpu")
     assert called["n"] > 0
     assert "official_tlc" in summary["models"]["dream"]
+
+
+def test_phase_c_expansion_models_prompts_temps_and_policy():
+    cfg = load_baselines_config(DEFAULT_CONFIG_PATH)
+
+    # New proposed arms stay locked on phase_c by default
+    for prop in ("lfstart2", "lf_hnr"):
+        assert cfg["arms"][prop]["category"] == "proposed"
+        assert cfg["arms"][prop]["phase_c_allowed"] is False
+
+    common = dict(
+        root=ROOT,
+        cfg=cfg,
+        datasets_filter=None,
+        models_dir=ROOT / "nonexistent_models",
+        protocol_path=ROOT / "configs" / "r6_protocol.yaml",
+        out_root=ROOT / "tmp_out",
+        k=8,
+        top_p=0.95,
+        batch_size_qa=8,
+        batch_size_open=8,
+        max_items=None,
+        python_exe="python3",
+    )
+
+    # Base models use unified_fewshot on coverageqa only
+    base_jobs = build_jobs(
+        splits=["phase_c"],
+        allow_proposed_on_phase_c=False,
+        models=["dream_base", "llada_base", "qwen_base"],
+        arms=["ar_sample"],
+        seeds_override=[404],
+        temperature=0.6,
+        rank_temperature=0.6,
+        **{**common, "datasets_filter": ["coverageqa"]},
+    )
+    assert len(base_jobs) == 3
+    for j in base_jobs:
+        assert "--prompt-mode" in j["cmd"]
+        assert j["cmd"][j["cmd"].index("--prompt-mode") + 1] == "unified_fewshot"
+        assert j["cmd"][j["cmd"].index("--open-prompt-mode") + 1] == "unified_fewshot"
+
+    # Instruct AR uses chat_template
+    q_jobs = build_jobs(
+        splits=["phase_c"],
+        allow_proposed_on_phase_c=False,
+        models=["qwen_inst"],
+        arms=["ar_sample"],
+        seeds_override=[404],
+        temperature=0.6,
+        rank_temperature=0.6,
+        **common,
+    )
+    assert len(q_jobs) == 3
+    assert q_jobs[0]["cmd"][q_jobs[0]["cmd"].index("--prompt-mode") + 1] == "chat_template"
+
+    # T=1.0 preset carries temperature=1.0 and rank_temperature=1.0
+    p_t10 = cfg["presets"]["baselines_phase_c_t10"]
+    assert p_t10["temperature"] == 1.0
+    assert p_t10["rank_temperature"] == 1.0
+
+    # lfstart2 & lf_hnr blocked without unlock, allowed with unlock
+    for prop in ("lfstart2", "lf_hnr"):
+        with pytest.raises(PermissionError):
+            build_jobs(
+                splits=["phase_c"],
+                allow_proposed_on_phase_c=False,
+                models=["llada"],
+                arms=[prop],
+                seeds_override=[404],
+                temperature=0.6,
+                rank_temperature=0.6,
+                **common,
+            )
+    unlocked = build_jobs(
+        splits=["phase_c"],
+        allow_proposed_on_phase_c=True,
+        models=["dream", "llada"],
+        arms=["lfstart2", "lf_hnr"],
+        seeds_override=[404, 505],
+        temperature=0.6,
+        rank_temperature=0.6,
+        **common,
+    )
+    assert len(unlocked) == 2 * 3 * 2 * 2
+
+
+def test_analyzer_supports_base_ar_and_lf_hnr_contrasts(tmp_path: Path):
+    cov_lines = [json.loads(ln) for ln in (ROOT / "data" / "frozen" / "coverageqa.jsonl").read_text().splitlines() if ln.strip()][:2]
+    for model, arm in [("dream_base", "lf_hnr"), ("dream_base", "official_tlc"), ("qwen_inst", "ar_sample")]:
+        d = tmp_path / "rollout" / f"{model}_covqa_{arm}_s404"
+        d.mkdir(parents=True)
+        (d / "run_meta.json").write_text(json.dumps({"mean_nfe": 32.0, "peak_vram_gb": 18.0, "run_sec": 5.0}))
+        (d / "predictions.jsonl").write_text(
+            "\n".join(json.dumps({"id": c["id"], "dataset": "coverageqa", "predictions": ["wrong answer"] * 8}) for c in cov_lines) + "\n"
+        )
+    summary = analyze_official(tmp_path, split_mode="phase_c", k=8, no_bge=True, device="cpu")
+    assert "dream_base" in summary["models"]
+    assert "qwen_inst" in summary["models"]
+    assert "official_tlc" in summary["contrasts_lf_hnr_minus_arm"]["dream_base"]
+    report_txt = (tmp_path / "OFFICIAL_BASELINES_REPORT.md").read_text(encoding="utf-8")
+    assert "LF-HNR − Baseline" in report_txt
+    assert "—%" not in report_txt
+
+
+def test_b200_dual_model_dir_resolution_and_llama_presets(tmp_path: Path):
+    cfg = load_baselines_config(DEFAULT_CONFIG_PATH)
+
+    user_models = tmp_path / "user_models"
+    shared_models = tmp_path / "shared_models"
+    for name in ("Dream-v0-Instruct-7B", "LLaDA-8B-Instruct"):
+        (user_models / name).mkdir(parents=True)
+    for name in ("Qwen2.5-7B-Instruct", "Llama-3.1-8B-Instruct"):
+        (shared_models / name).mkdir(parents=True)
+
+    jobs = build_jobs(
+        root=ROOT,
+        cfg=cfg,
+        splits=["phase_c"],
+        allow_proposed_on_phase_c=False,
+        models=["dream", "llada", "qwen_inst", "llama_inst"],
+        arms=["ar_sample"],
+        datasets_filter=["coverageqa"],
+        seeds_override=[404],
+        models_dir=user_models,
+        extra_models_dirs=[shared_models],
+        protocol_path=ROOT / "configs" / "r6_protocol.yaml",
+        out_root=tmp_path / "out",
+        k=8,
+        temperature=0.6,
+        top_p=0.95,
+        rank_temperature=0.6,
+        batch_size_qa=8,
+        batch_size_open=8,
+        max_items=None,
+        python_exe="python3",
+    )
+    by_model = {j["model"]: j for j in jobs}
+    assert by_model["dream"]["cmd"][by_model["dream"]["cmd"].index("--model") + 1] == str(user_models / "Dream-v0-Instruct-7B")
+    assert by_model["llada"]["cmd"][by_model["llada"]["cmd"].index("--model") + 1] == str(user_models / "LLaDA-8B-Instruct")
+    assert by_model["qwen_inst"]["cmd"][by_model["qwen_inst"]["cmd"].index("--model") + 1] == str(shared_models / "Qwen2.5-7B-Instruct")
+    assert by_model["llama_inst"]["cmd"][by_model["llama_inst"]["cmd"].index("--model") + 1] == str(shared_models / "Llama-3.1-8B-Instruct")
+    for j in jobs:
+        assert "--revision" not in j["cmd"]
+
+    for pname, exp_models, exp_pmode in [
+        ("phase_c_ar_ref_b200", ["qwen_inst", "llama_inst"], "chat_template"),
+        ("phase_c_base_ar_covqa_b200", ["qwen_base", "llama_base"], "unified_fewshot"),
+    ]:
+        assert pname in cfg["presets"]
+        preset = cfg["presets"][pname]
+        assert preset["models"] == exp_models
+        for arm in preset["arms"]:
+            assert cfg["arms"][arm]["phase_c_allowed"] is True
+        pjobs = build_jobs(
+            root=ROOT,
+            cfg=cfg,
+            splits=preset["splits"],
+            allow_proposed_on_phase_c=False,
+            models=preset["models"],
+            arms=preset["arms"],
+            datasets_filter=preset.get("datasets"),
+            seeds_override=preset["seeds"],
+            models_dir=user_models,
+            extra_models_dirs=[shared_models],
+            protocol_path=ROOT / "configs" / "r6_protocol.yaml",
+            out_root=tmp_path / "out_p",
+            k=8,
+            temperature=0.6,
+            top_p=0.95,
+            rank_temperature=0.6,
+            batch_size_qa=8,
+            batch_size_open=8,
+            max_items=None,
+            python_exe="python3",
+        )
+        for j in pjobs:
+            assert j["cmd"][j["cmd"].index("--prompt-mode") + 1] == exp_pmode
+            assert j["cmd"][j["cmd"].index("--open-prompt-mode") + 1] == exp_pmode

@@ -82,11 +82,18 @@ def _resolve_protocol_path(root: Path, explicit: Path | None) -> Path:
     return root / "configs" / "r6_protocol.yaml"
 
 
-def _resolve_model_arg(model_key: str, model_spec: dict[str, Any], models_dir: Path) -> tuple[str, str | None, str]:
-    local_dir = models_dir / model_spec["local_subdir"]
-    if local_dir.exists() and local_dir.is_dir():
-        return str(local_dir), None, str(model_spec["arch"])
-    return str(model_spec["hf_id"]), str(model_spec["revision"]), str(model_spec["arch"])
+def _resolve_model_arg(
+    model_key: str,
+    model_spec: dict[str, Any],
+    models_dir: Path,
+    extra_models_dirs: tuple[Path, ...] | list[Path] = (),
+) -> tuple[str, str | None, str]:
+    for base_dir in (models_dir, *extra_models_dirs):
+        local_dir = base_dir / model_spec["local_subdir"]
+        if local_dir.exists() and local_dir.is_dir():
+            return str(local_dir), None, str(model_spec["arch"])
+    rev = model_spec.get("revision")
+    return str(model_spec["hf_id"]), (str(rev) if rev is not None else None), str(model_spec["arch"])
 
 
 def _is_job_complete(out_dir: Path, expected_items: int, expected_k: int) -> bool:
@@ -112,7 +119,7 @@ def _is_job_complete(out_dir: Path, expected_items: int, expected_k: int) -> boo
 
 def _arm_provenance(arm: str, arm_spec: dict[str, Any]) -> dict[str, Any]:
     flags = list(arm_spec["flags"])
-    alg = flags[flags.index("--alg") + 1]
+    alg = flags[flags.index("--alg") + 1] if "--alg" in flags else "ar"
     if alg in OFFICIAL_BASELINE_ALGS:
         prov = get_official_baseline_provenance(alg)
         prov["arm"] = arm
@@ -147,13 +154,16 @@ def build_jobs(
     batch_size_open: int,
     max_items: int | None,
     python_exe: str,
+    prompt_mode_override: str | None = None,
+    open_prompt_mode_override: str | None = None,
+    extra_models_dirs: tuple[Path, ...] | list[Path] = (),
 ) -> list[dict[str, Any]]:
     splits_cfg = cfg["splits"]
     models_cfg = cfg["models"]
     arms_cfg = cfg["arms"]
     precision = str(cfg["defaults"].get("precision", "bf16"))
-    prompt_mode = str(cfg["defaults"].get("prompt_mode", "chat_template"))
-    open_prompt_mode = str(cfg["defaults"].get("open_prompt_mode", "chat_template"))
+    default_prompt_mode = str(cfg["defaults"].get("prompt_mode", "chat_template"))
+    default_open_prompt_mode = str(cfg["defaults"].get("open_prompt_mode", "chat_template"))
 
     # Validate splits, models, arms, and Phase C policy upfront
     for sp in splits:
@@ -186,7 +196,14 @@ def build_jobs(
                 raise ValueError(f"No datasets in split {sp!r} matched filter: {datasets_filter}")
 
         for model_key in models:
-            model_arg, rev, arch = _resolve_model_arg(model_key, models_cfg[model_key], models_dir)
+            model_arg, rev, arch = _resolve_model_arg(
+                model_key,
+                models_cfg[model_key],
+                models_dir,
+                extra_models_dirs=extra_models_dirs,
+            )
+            prompt_mode = prompt_mode_override or str(models_cfg[model_key].get("prompt_mode") or default_prompt_mode)
+            open_prompt_mode = open_prompt_mode_override or str(models_cfg[model_key].get("open_prompt_mode") or default_open_prompt_mode)
             for ds in ds_entries:
                 ds_name = str(ds["name"])
                 ds_short = str(ds["short_name"])
@@ -299,18 +316,22 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--datasets", default=None, help="Optional comma-separated dataset filter (e.g., coverageqa,infinity_chat100).")
     ap.add_argument("--seeds", default=None, help="Optional comma-separated seed override.")
     ap.add_argument("--models-dir", default=None)
+    ap.add_argument("--shared-models-dir", default=None, help="Optional secondary local models directory (e.g. B200 /workspace/storage-shared/models).")
     ap.add_argument("--protocol", default=None)
     ap.add_argument("--out-root", default=None)
     ap.add_argument("--k", type=int, default=None)
     ap.add_argument("--temperature", type=float, default=None)
     ap.add_argument("--top-p", type=float, default=None)
     ap.add_argument("--rank-temperature", type=float, default=None)
+    ap.add_argument("--prompt-mode", choices=["unified_fewshot", "chat_template"], default=None)
+    ap.add_argument("--open-prompt-mode", choices=["unified_fewshot", "chat_template"], default=None)
     ap.add_argument("--batch-size-qa", type=int, default=None)
     ap.add_argument("--batch-size-open", type=int, default=None)
     ap.add_argument("--max-items", type=int, default=None)
     ap.add_argument("--gpus", default="0", help="Comma-separated CUDA device IDs for parallel dispatch (e.g., 0 or 0,1).")
     ap.add_argument("--smoke", action="store_true", help="Fast verification: max_items=2, seed=101, k=4.")
     ap.add_argument("--dry-run", action="store_true", help="Print planned jobs and exit without launching.")
+    ap.add_argument("--status-tag", default=None, help="Optional tag writing manifest_<tag>.json & run_status_<tag>.json for concurrent multi-GPU workers.")
     ap.add_argument("--python", default=sys.executable)
     args = ap.parse_args(argv)
 
@@ -344,7 +365,12 @@ def main(argv: list[str] | None = None) -> int:
 
     models = [m.strip() for m in args.models.split(",") if m.strip()] if args.models else [str(m) for m in preset["models"]]
     arms = [a.strip() for a in args.arms.split(",") if a.strip()] if args.arms else [str(a) for a in preset["arms"]]
-    ds_filter = [d.strip() for d in args.datasets.split(",") if d.strip()] if args.datasets else None
+    if args.datasets:
+        ds_filter = [d.strip() for d in args.datasets.split(",") if d.strip()]
+    elif preset.get("datasets"):
+        ds_filter = [str(d) for d in preset["datasets"]]
+    else:
+        ds_filter = None
 
     if args.smoke:
         seeds_override: list[int] | None = [101]
@@ -364,9 +390,24 @@ def main(argv: list[str] | None = None) -> int:
 
     out_root = Path(args.out_root) if args.out_root else default_out
     models_dir = Path(args.models_dir) if args.models_dir else Path(defaults["models_dir"])
-    temperature = float(args.temperature) if args.temperature is not None else float(defaults["temperature"])
+    shared_models_dir_val = (
+        args.shared_models_dir
+        if args.shared_models_dir is not None
+        else defaults.get("shared_models_dir")
+    )
+    shared_models_dir = Path(shared_models_dir_val) if shared_models_dir_val else None
+    extra_models_dirs: tuple[Path, ...] = (shared_models_dir,) if shared_models_dir is not None else ()
+    temperature = (
+        float(args.temperature)
+        if args.temperature is not None
+        else float(preset.get("temperature", defaults["temperature"]))
+    )
     top_p = float(args.top_p) if args.top_p is not None else float(defaults["top_p"])
-    rank_temperature = float(args.rank_temperature) if args.rank_temperature is not None else float(defaults["rank_temperature"])
+    rank_temperature = (
+        float(args.rank_temperature)
+        if args.rank_temperature is not None
+        else float(preset.get("rank_temperature", defaults["rank_temperature"]))
+    )
     batch_size_qa = int(args.batch_size_qa) if args.batch_size_qa is not None else int(defaults["batch_size_qa"])
     batch_size_open = int(args.batch_size_open) if args.batch_size_open is not None else int(defaults["batch_size_open"])
     proto_p = _resolve_protocol_path(ROOT, Path(args.protocol) if args.protocol else None)
@@ -391,6 +432,9 @@ def main(argv: list[str] | None = None) -> int:
         batch_size_open=batch_size_open,
         max_items=max_items,
         python_exe=args.python,
+        prompt_mode_override=args.prompt_mode,
+        open_prompt_mode_override=args.open_prompt_mode,
+        extra_models_dirs=extra_models_dirs,
     )
 
     gpus = [g.strip() for g in args.gpus.split(",") if g.strip()] or ["0"]
@@ -402,6 +446,7 @@ def main(argv: list[str] | None = None) -> int:
         "allow_proposed_on_phase_c": bool(args.allow_proposed_on_phase_c),
         "protocol": str(proto_p),
         "models_dir": str(models_dir),
+        "shared_models_dir": str(shared_models_dir) if shared_models_dir is not None else None,
         "out_root": str(out_root),
         "gpus": gpus,
         "k": k,
@@ -425,7 +470,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     out_root.mkdir(parents=True, exist_ok=True)
-    (out_root / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    tag_suffix = f"_{args.status_tag}" if args.status_tag else ""
+    (out_root / f"manifest{tag_suffix}.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
     print(f"[OFFICIAL_BASELINES] preset={preset_name} splits={splits} jobs={len(jobs)} gpus={gpus} -> {out_root}")
     gpu_q: queue.Queue[str] = queue.Queue()
@@ -463,7 +509,7 @@ def main(argv: list[str] | None = None) -> int:
         "failed": n_fail,
         "results": sorted(results, key=lambda x: (x["split_mode"], x["job_id"])),
     }
-    (out_root / "run_status.json").write_text(json.dumps(status_summary, indent=2) + "\n", encoding="utf-8")
+    (out_root / f"run_status{tag_suffix}.json").write_text(json.dumps(status_summary, indent=2) + "\n", encoding="utf-8")
     print(f"[OFFICIAL_BASELINES] Complete: done={status_summary['done']} skipped={status_summary['skipped_complete']} failed={n_fail}")
     return 0 if n_fail == 0 else 1
 

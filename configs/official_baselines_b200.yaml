@@ -12,6 +12,7 @@ schema_version: "1.0"
 
 defaults:
   models_dir: "/workspace/storage-shared/nlp/users/phuctd8/models"
+  shared_models_dir: "/workspace/storage-shared/models"
   k: 8
   temperature: 0.6
   top_p: 0.95
@@ -33,6 +34,48 @@ models:
     revision: "08b83a6feb34df1a6011b80c3c00c7563e963b07"
     local_subdir: "LLaDA-8B-Instruct"
     arch: "llada"
+  dream_base:
+    hf_id: "Dream-org/Dream-v0-Base-7B"
+    revision: "6572adb5535263e4d1a337b56942ba48b6dee2a9"
+    local_subdir: "Dream-v0-Base-7B"
+    arch: "dream"
+    prompt_mode: "unified_fewshot"
+    open_prompt_mode: "unified_fewshot"
+  llada_base:
+    hf_id: "GSAI-ML/LLaDA-8B-Base"
+    revision: "0f2787f2d87eac5eed8a087d5ecd24277e6255b2"
+    local_subdir: "LLaDA-8B-Base"
+    arch: "llada"
+    prompt_mode: "unified_fewshot"
+    open_prompt_mode: "unified_fewshot"
+  qwen_inst:
+    hf_id: "Qwen/Qwen2.5-7B-Instruct"
+    revision: "a09a35458c702b33eeacc393d103063234e8bc28"
+    local_subdir: "Qwen2.5-7B-Instruct"
+    arch: "ar"
+    prompt_mode: "chat_template"
+    open_prompt_mode: "chat_template"
+  qwen_base:
+    hf_id: "Qwen/Qwen2.5-7B"
+    revision: "d149729398750b98c0af14eb82c78cfe92750796"
+    local_subdir: "Qwen2.5-7B"
+    arch: "ar"
+    prompt_mode: "unified_fewshot"
+    open_prompt_mode: "unified_fewshot"
+  llama_inst:
+    hf_id: "meta-llama/Meta-Llama-3.1-8B-Instruct"
+    revision: null
+    local_subdir: "Llama-3.1-8B-Instruct"
+    arch: "ar"
+    prompt_mode: "chat_template"
+    open_prompt_mode: "chat_template"
+  llama_base:
+    hf_id: "meta-llama/Meta-Llama-3.1-8B"
+    revision: null
+    local_subdir: "Llama-3.1-8B"
+    arch: "ar"
+    prompt_mode: "unified_fewshot"
+    open_prompt_mode: "unified_fewshot"
 
 splits:
   dev:
@@ -200,6 +243,12 @@ arms:
     description: "Stochastic Strict TPP Plackett-Luce prior reference (PL15, no risk penalty)"
     flags: ["--alg", "strict_tpp", "--rac-enable", "--rac-prior", "pl15", "--rac-alpha", "0.0", "--rac-gamma", "0.0", "--rac-eta-h", "0.0", "--rac-risk-mode", "all", "--rac-u-mode", "visible", "--rac-interaction-mode", "joint", "--rac-kl-cap", "0.0", "--exclude-mask-logit"]
 
+  ar_sample:
+    category: "reference"
+    phase_c_allowed: true
+    description: "Twin AR reference sampling (uses global --temperature and --top-p)"
+    flags: []
+
   # --- Proposed Methods (STRICTLY DEV/VAL only until --allow-proposed-on-phase-c) ---
   m3_rac318:
     category: "proposed"
@@ -212,6 +261,18 @@ arms:
     phase_c_allowed: false
     description: "Proposed Stage II-F RCD-05 (DEV/VAL only by default)"
     flags: ["--alg", "strict_tpp", "--rcd-enable", "--rcd-tau", "0.15", "--rcd-lam", "18.0", "--rcd-eta", "0.05", "--rcd-floor-mode", "squared", "--exclude-mask-logit"]
+
+  lfstart2:
+    category: "proposed"
+    phase_c_allowed: false
+    description: "Proposed RCD-05 leftmost-only floor starting at step 2 (LFstart2, DEV/VAL only by default)"
+    flags: ["--alg", "strict_tpp", "--rcd-enable", "--rcd-tau", "0.15", "--rcd-lam", "18.0", "--rcd-eta", "0.05", "--rcd-floor-mode", "squared", "--rcd-leftmost-only", "--rcd-floor-start-step", "2", "--exclude-mask-logit"]
+
+  lf_hnr:
+    category: "proposed"
+    phase_c_allowed: false
+    description: "Proposed LFstart2 + Head-only Nucleus Repulsion (HNR, DEV/VAL only by default)"
+    flags: ["--alg", "strict_tpp", "--rcd-enable", "--rcd-tau", "0.15", "--rcd-lam", "18.0", "--rcd-eta", "0.05", "--rcd-floor-mode", "squared", "--rcd-leftmost-only", "--rcd-floor-start-step", "2", "--hnr-enable", "--exclude-mask-logit"]
 
   rcd_v2:
     category: "proposed"
@@ -296,3 +357,50 @@ presets:
       - "rcd05"
       - "rcd_v2"
     seeds: [101, 202]
+
+  phase_c_ar_ref:
+    description: "Phase C twin AR reference (Qwen2.5-7B-Instruct, chat_template, T=0.6)"
+    splits: ["phase_c"]
+    models: ["qwen_inst"]
+    arms: ["ar_sample"]
+    seeds: [404, 505]
+
+  baselines_phase_c_t10:
+    description: "Phase C Instruct T=1.0 expansion for 5 core official baselines/ref"
+    splits: ["phase_c"]
+    models: ["dream", "llada"]
+    arms: ["official_tlc", "egi_paper", "official_taps", "official_eoser", "b0_det"]
+    seeds: [404, 505]
+    temperature: 1.0
+    rank_temperature: 1.0
+
+  baselines_phase_c_base_covqa:
+    description: "Phase C Base models on CoverageQA test_unseen (unified_fewshot, 5 core baselines/ref)"
+    splits: ["phase_c"]
+    models: ["dream_base", "llada_base"]
+    datasets: ["coverageqa"]
+    arms: ["official_tlc", "egi_paper", "official_taps", "official_eoser", "b0_det"]
+    seeds: [404, 505]
+
+  phase_c_base_ar_covqa:
+    description: "Phase C Base AR reference on CoverageQA test_unseen (Qwen2.5-7B, unified_fewshot)"
+    splits: ["phase_c"]
+    models: ["qwen_base"]
+    datasets: ["coverageqa"]
+    arms: ["ar_sample"]
+    seeds: [404, 505]
+
+  phase_c_ar_ref_b200:
+    description: "Phase C dual-twin AR reference on B200 (Qwen2.5-7B-Instruct + Llama-3.1-8B-Instruct, chat_template)"
+    splits: ["phase_c"]
+    models: ["qwen_inst", "llama_inst"]
+    arms: ["ar_sample"]
+    seeds: [404, 505]
+
+  phase_c_base_ar_covqa_b200:
+    description: "Phase C Base dual-twin AR reference on CoverageQA test_unseen on B200 (Qwen2.5-7B + Llama-3.1-8B, unified_fewshot)"
+    splits: ["phase_c"]
+    models: ["qwen_base", "llama_base"]
+    datasets: ["coverageqa"]
+    arms: ["ar_sample"]
+    seeds: [404, 505]

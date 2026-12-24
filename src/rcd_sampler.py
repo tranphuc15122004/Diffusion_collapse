@@ -695,6 +695,7 @@ def select_rcd_positions_batch(
     eta: float = 0.02,
     floor_mode: str = "squared",
     neighbor_bit: bool = False,
+    leftmost_only: bool = False,
     boundary_pos_override: torch.Tensor | Sequence[int] | None = None,
     generator: torch.Generator | None = None,
     tau_ref: float = 0.15,
@@ -770,6 +771,9 @@ def select_rcd_positions_batch(
 
         u_g = m_g / float(tau) - float(lam) * r_g
         a_g = torch.where(mask_pos < b_g.unsqueeze(1), ell_g, torch.zeros_like(ell_g))
+        if leftmost_only and a_g.shape[1] > 1:
+            a_g = a_g.clone()
+            a_g[:, 1:] = 0.0
 
         solved = _solve_uniform_k_batch(
             u_rows=u_g,
@@ -843,6 +847,69 @@ def select_rcd_positions_batch(
         "D_l_raw": exp["D_l_raw"],
         "metrics": metrics,
     }
+
+
+def apply_hnr_head_repulsion(
+    cand_stats: dict[str, torch.Tensor],
+    gen_tokens: torch.Tensor,
+    gen_mask: torch.Tensor,
+    *,
+    mask_token_id: int,
+    gamma: float = 64.0 / 7.0,
+    temp: float = 0.6,
+    predict: bool = False,
+    per_step: int = 2,
+    generator: torch.Generator | None = None,
+) -> dict[str, torch.Tensor]:
+    """Apply Head-only Nucleus Repulsion (HNR) to generation position 0.
+
+    Re-samples position 0 strictly inside each draw's own nucleus (`sample_probs[:, 0] > 0`)
+    weighted by `q_k(v) * exp(-(gamma / temp) * count_k(v))`, where `count_k(v)` counts other
+    draws whose committed head token equals `v`. Positions `>= 1` are left untouched.
+    """
+    if gen_tokens.shape[1] == 0:
+        return cand_stats
+    masked = gen_mask.bool()
+    if not bool(masked[:, 0].any()):
+        return cand_stats
+
+    q0 = cand_stats["sample_probs"][:, 0].float()
+    vocab_size = int(q0.shape[1])
+    heads = gen_tokens[:, 0].clone()
+    x0 = cand_stats["x0"].clone()
+    mask_id_i = int(mask_token_id)
+    coeff = float(gamma) / max(float(temp), 1e-6)
+
+    picks: torch.Tensor | None = None
+    if predict:
+        k_pick = max(1, min(int(per_step), int(masked.shape[1])))
+        picks = cand_stats["max_prob"].masked_fill(~masked, -torch.inf).topk(k_pick, dim=-1).indices
+
+    for k in range(int(gen_tokens.shape[0])):
+        if not bool(masked[k, 0]):
+            continue
+        others = torch.cat([heads[:k], heads[k + 1 :]])
+        others = others[others != mask_id_i]
+        if others.numel() > 0:
+            counts = torch.bincount(others.clamp(0, vocab_size - 1), minlength=vocab_size).float()[:vocab_size]
+            w = q0[k] * torch.exp(-coeff * counts)
+        else:
+            w = q0[k]
+        w_sum = w.sum()
+        if not bool(torch.isfinite(w_sum)) or float(w_sum.item()) <= 0.0:
+            w = q0[k]
+            w_sum = w.sum().clamp_min(1e-12)
+        probs = w / w_sum
+        x0[k, 0] = torch.multinomial(probs, 1, generator=generator)[0]
+        if picks is not None and bool((picks[k] == 0).any()):
+            heads[k] = x0[k, 0]
+
+    out = dict(cand_stats)
+    out["x0"] = x0
+    idx = x0.unsqueeze(-1)
+    for name in ("raw", "sample", "rank"):
+        out[f"chosen_{name}_probs"] = out[f"{name}_probs"].gather(-1, idx).squeeze(-1)
+    return out
 
 
 def _phase_name(step_idx: int, total_steps: int) -> str:

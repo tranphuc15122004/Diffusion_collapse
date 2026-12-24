@@ -59,14 +59,29 @@ def _even_transfer_schedule(remaining_masks: int, remaining_steps: int) -> list[
     return [base + (1 if s < rem else 0) for s in range(remaining_steps)]
 
 
-def _forward_logits(model: Any, x: torch.Tensor, *, arch: str, device: torch.device) -> torch.Tensor:
+def _forward_logits(
+    model: Any,
+    x: torch.Tensor,
+    *,
+    arch: str,
+    device: torch.device,
+    prompt_len: int | None = None,
+) -> torch.Tensor:
     if arch == "dream":
         out = model(x, attention_mask="full", tok_idx=None) if _accepts_tok_idx(model) else model(x)
         logits = out.logits
-        logits = torch.cat([logits[:, :1], logits[:, :-1]], dim=1)
-        return logits.float()
+        if prompt_len is not None and prompt_len > 0:
+            # Exact equivalent of torch.cat([logits[:, :1], logits[:, :-1]], dim=1)[:, prompt_len:]
+            gen_logits = logits[:, prompt_len - 1 : -1].float()
+        else:
+            gen_logits = torch.cat([logits[:, :1], logits[:, :-1]], dim=1).float()
+        del out, logits
+        return gen_logits
     out = model(x)
-    return out.logits.float()
+    logits = out.logits
+    gen_logits = logits[:, prompt_len:].float() if (prompt_len is not None and prompt_len > 0) else logits.float()
+    del out, logits
+    return gen_logits
 
 
 def _accepts_tok_idx(model: Any) -> bool:
@@ -144,16 +159,15 @@ def generate_egi_paper_batch(
         if k_eff <= 0:
             continue
 
-        logits_full = _forward_logits(model, x, arch=arch, device=device)
+        gen_logits = _forward_logits(model, x, arch=arch, device=device, prompt_len=prompt_len)
         nfe += 1
-        gen_logits = logits_full[:, prompt_len:]
         if exclude_mask_logit and 0 <= int(mask_token_id) < gen_logits.shape[-1]:
-            gen_logits = gen_logits.clone()
             gen_logits[..., int(mask_token_id)] = float("-inf")
 
         # Log mask entropy for diagnostics (at egi_entropy_temp)
         ent_probs = F.softmax(gen_logits / max(float(egi_entropy_temp), 1e-6), dim=-1)
         pos_ent = -(torch.special.xlogy(ent_probs, ent_probs)).sum(dim=-1)
+        del ent_probs
         row_ent = []
         for b in range(bsz):
             mb = gen_mask[b]
@@ -186,6 +200,7 @@ def generate_egi_paper_batch(
             # Steps 2..T: deterministic Strict TPP (rank by max_prob pre-top-p, independent token sample)
             rank_probs = F.softmax(gen_logits / max(float(rank_temperature), 1e-6), dim=-1)
             max_prob = rank_probs.max(dim=-1).values
+            del rank_probs
             scores = max_prob.masked_fill(~gen_mask, float("-inf"))
             for b in range(bsz):
                 m_cnt = int(gen_mask[b].sum().item())
@@ -205,6 +220,7 @@ def generate_egi_paper_batch(
                     x[b, prompt_len + p_loc] = int(toks_b[j].item())
                     unmask_steps[b, p_loc] = s_idx + 1
                     unmask_probs[b, p_loc] = float(probs_b[j].item())
+        del gen_logits
 
     gen_ids = x[:, prompt_len:].detach().cpu()
     texts = [tokenizer.decode(gen_ids[b].tolist(), skip_special_tokens=False) for b in range(bsz)]

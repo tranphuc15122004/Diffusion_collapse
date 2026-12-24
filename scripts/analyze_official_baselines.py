@@ -27,7 +27,7 @@ from src.metrics.knowledge import classify_open_outcome_symmetric, is_short_outp
 from src.metrics.short_answer import evaluate_short_answer_compliance
 from src.metrics.stats import bootstrap_ci, paired_permutation_test
 
-RUN_DIR_RE = re.compile(r"^(dream|llada)_(covqa|infchat|short24|short30)_(.+)_s(\d+)$")
+RUN_DIR_RE = re.compile(r"^(dream_base|llada_base|dream|llada|qwen_inst|qwen_base|llama_inst|llama_base)_(covqa|infchat|short24|short30)_(.+)_s(\d+)$")
 
 
 def _discover_runs(roots: list[Path]) -> dict[tuple[str, str, str], dict[int, Path]]:
@@ -227,6 +227,12 @@ def _fmt(v: float | None, fmt: str = ".4f") -> str:
     return format(v, fmt)
 
 
+def _fmt_pct(v: float | None, fmt: str = ".2f") -> str:
+    if v is None or not np.isfinite(v):
+        return "—"
+    return f"{format(v * 100.0, fmt)}%"
+
+
 def analyze(
     results_dir: Path,
     *,
@@ -287,6 +293,7 @@ def analyze(
         "ref_dir": str(ref_dir) if ref_dir else None,
         "models": {},
         "contrasts_m3_minus_arm": {},
+        "contrasts_lf_hnr_minus_arm": {},
     }
 
     for model in models:
@@ -341,6 +348,18 @@ def analyze(
                 }
             summary["contrasts_m3_minus_arm"][model] = ct
 
+        if "lf_hnr" in model_rows:
+            ct_hnr: dict[str, Any] = {}
+            for arm in arms:
+                if arm == "lf_hnr":
+                    continue
+                ct_hnr[arm] = {
+                    "inf_svp": _paired_contrast(scored_inf.get((model, "lf_hnr"), {}), scored_inf.get((model, arm), {}), "svp") if not no_bge else None,
+                    "cov_recall": _paired_contrast(scored_cov.get((model, "lf_hnr"), {}), scored_cov.get((model, arm), {}), "recall"),
+                    "cov_acc": _paired_contrast(scored_cov.get((model, "lf_hnr"), {}), scored_cov.get((model, arm), {}), "acc"),
+                }
+            summary["contrasts_lf_hnr_minus_arm"][model] = ct_hnr
+
     # Build Markdown report
     lines = [
         f"# Official Upstream Baselines Report (`{split_mode}`)",
@@ -360,10 +379,10 @@ def analyze(
         for arm, r in rows.items():
             lines.append(
                 f"| `{arm}` | `{r['source_commit']}` | {_fmt(r['inf_svp'])} | {_fmt(r['inf_p_both'])} | {_fmt(r['inf_cond_dissim'])} | "
-                f"{_fmt(r['inf_dk_greedy'], '.2f')} | {_fmt(r['inf_clean'], '.3f')} | {_fmt(r['inf_rep4']*100 if r['inf_rep4'] is not None else None, '.2f')}% | "
-                f"{_fmt(r['cov_recall']*100 if r['cov_recall'] is not None else None, '.2f')}% | "
-                f"{_fmt(r['cov_acc']*100 if r['cov_acc'] is not None else None, '.2f')}% | {_fmt(r['cov_groups'], '.2f')} | "
-                f"{_fmt(r['short_compliance']*100 if r['short_compliance'] is not None else None, '.2f')}% | "
+                f"{_fmt(r['inf_dk_greedy'], '.2f')} | {_fmt(r['inf_clean'], '.3f')} | {_fmt_pct(r['inf_rep4'])} | "
+                f"{_fmt_pct(r['cov_recall'])} | "
+                f"{_fmt_pct(r['cov_acc'])} | {_fmt(r['cov_groups'], '.2f')} | "
+                f"{_fmt_pct(r['short_compliance'])} | "
                 f"{_fmt(r['mean_nfe'], '.1f')} | {_fmt(r['peak_vram_gb'], '.2f')} | {_fmt(r['mean_wall_sec'], '.1f')} |"
             )
         lines.append("")
@@ -382,6 +401,23 @@ def analyze(
                     return f"{d['delta']*scale:+{fmt}} [{d['ci_low']*scale:+{fmt}}, {d['ci_high']*scale:+{fmt}}] (p={d['p_value']:.4f})"
                 lines.append(
                     f"| `{arm}` | {_fc(c['inf_svp'], 1.0, '.4f')} | {_fc(c['cov_recall'], 100.0, '.2f')} | {_fc(c['cov_acc'], 100.0, '.2f')} |"
+                )
+            lines.append("")
+        ct_hnr = summary["contrasts_lf_hnr_minus_arm"].get(model, {})
+        if ct_hnr:
+            lines.extend([
+                f"### Paired Contrasts (`LF-HNR − Baseline`, {model})",
+                "",
+                "| Baseline | `ΔInf SVP [95% CI] (p)` | `ΔCov Recall@8 pp [95% CI] (p)` | `ΔCov Acc pp [95% CI] (p)` |",
+                "| :--- | :--- | :--- | :--- |",
+            ])
+            for arm, c in ct_hnr.items():
+                def _fc_h(d: dict[str, Any] | None, scale: float = 1.0, fmt: str = ".4f") -> str:
+                    if d is None:
+                        return "—"
+                    return f"{d['delta']*scale:+{fmt}} [{d['ci_low']*scale:+{fmt}}, {d['ci_high']*scale:+{fmt}}] (p={d['p_value']:.4f})"
+                lines.append(
+                    f"| `{arm}` | {_fc_h(c['inf_svp'], 1.0, '.4f')} | {_fc_h(c['cov_recall'], 100.0, '.2f')} | {_fc_h(c['cov_acc'], 100.0, '.2f')} |"
                 )
             lines.append("")
 
