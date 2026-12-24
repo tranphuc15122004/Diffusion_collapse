@@ -130,6 +130,7 @@ run_preflight() {
         "data/frozen/coverageqa.jsonl"
         "data/frozen/infinity_chat100.jsonl"
         "data/short_answer_suite.jsonl"
+        "data/short_test_30.jsonl"
     )
     local f
     for f in "${req_files[@]}"; do
