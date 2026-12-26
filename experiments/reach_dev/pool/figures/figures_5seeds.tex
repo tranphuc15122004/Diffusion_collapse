@@ -32,7 +32,7 @@
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{fig_first_token.pdf}
-\caption{Two interventions on the first token (CoverageQA test, two seeds, Tables~\ref{tab:when} and~\ref{tab:hot}). Left: Det with the step of the first token set by hand. Any step up to 24 gives 1.43 to 1.54 different correct answers, the last step 1.06 and 0.98. Det writes the first token in its last two steps on every question whose drafts start with different tokens. Right: temperature 4 at one position, among its eight likeliest tokens, and the usual distribution elsewhere. Lines are 95\% intervals over questions. Only the first position adds correct answers.}
+\caption{Two interventions on the first token (CoverageQA test, two seeds, Tables~\ref{tab:when} and~\ref{tab:hot}). Left: Det with the step of the first token set by hand. Any step up to 24 gives 1.43 to 1.54 different correct answers, the last step 1.06 and 0.98. On the questions whose drafts start with different tokens, Det writes the first token in the last two steps in 99.6\% (LLaDA) and 100\% (Dream) of the drafts (three other seeds, Table~\ref{tab:late}). Right: temperature 4 at one position, among its eight likeliest tokens, and the usual distribution elsewhere. Lines are 95\% intervals over questions. Only the first position adds correct answers.}
 \label{fig:first}
 \end{figure*}
 

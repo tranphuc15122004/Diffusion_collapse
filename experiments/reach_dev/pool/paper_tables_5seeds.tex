@@ -318,7 +318,7 @@ Confidence order (Det) & 3.7 & 4.6 & 5.5 & 6.4 & 7.1 & 7.5 & 7.8 \\
 \bottomrule
 \end{tabular}
 \end{adjustbox}
-\caption{Recall@$K$ for $K$ independent drafts, computed from the same 40 drafts per question.}
+\caption{Recall@$K$ for $K$ independent drafts (CoverageQA test), averaged over all ways to choose $K$ of the 40 drafts of a question, so the column $K=8$ differs slightly from Table~\ref{tab:main}.}
 \label{tab:curve}
 \end{table*}
 
@@ -389,7 +389,7 @@ T7 \#Ans at equal hits above the earlier variant and Det, lower end $>0$ & yes &
 \bottomrule
 \end{tabular}
 \end{adjustbox}
-\caption{Criteria fixed before the test run. The earlier variant is a decoder of ours that was tried before \ours{} and is in no other table. Highest: highest mean among all methods; lower end: of the 95\% interval.}
+\caption{Criteria fixed before the test run. The earlier variant is a decoder of ours that was tried before \ours{} and is in no other table. Highest: highest mean among all methods; lower end: of the 95\% interval. The two-seed columns of LLaDA and Dream use the baseline numbers available at that time, the first run in Table~\ref{tab:phasec} included: on Dream, SRD reached an Acc of 67.37 there, above the 66.51 of \ours{}, so T1 does not hold. The other columns use the runs of Tables~\ref{tab:main} and~\ref{tab:base}; with the first run counted as well, T1 to T3 still hold with five seeds on LLaDA and Dream.}
 \label{tab:criteria}
 \end{table*}
 

@@ -51,7 +51,7 @@ Hai bản cách nhau từ 0,15 trở xuống được coi là cùng một ý. Đ
 
 ### Đọc SVP thế nào
 
-SVP bằng 0 khi các bản nháp giống hệt nhau, hoặc khi chỉ còn không quá một bản dùng được. SVP tăng khi có thêm bản dùng được, hoặc khi các bản dùng được khác nghĩa nhau hơn. Ví dụ sáu trong tám bản dùng được thì có 15 cặp dùng được. Nếu các cặp đó cách nhau trung bình 0,20 thì SVP = 15 × 0,20 / 28 = 0,107. Khi cả tám bản đều dùng được, SVP lên đúng 0,20.
+SVP bằng 0 khi các bản nháp giống hệt nhau, hoặc khi chỉ còn không quá một bản dùng được. SVP tăng khi có thêm bản dùng được, hoặc khi các bản dùng được khác nghĩa nhau hơn. Ví dụ sáu trong tám bản dùng được thì có 15 cặp dùng được. Nếu các cặp đó cách nhau trung bình 0,20 thì SVP = 15 × 0,20 / 28 = 0,107. Khi cả tám bản đều dùng được và khoảng cách trung bình vẫn vậy, SVP lên đúng 0,20.
 
 Cặp hỏng được giữ lại và tính 0. Nếu bỏ chúng ra, một phương pháp hỏng gần hết vẫn có thể được điểm cao nhờ vài bản còn lại. Vì vậy SVP của một lượt tám bản nháp đúng bằng tỉ lệ cặp dùng được nhân với khoảng cách trung bình trong các cặp đó, và nên đọc cả hai phần. Bảng dưới là trung bình trên mọi lượt, nên nhân hai cột cuối với nhau sẽ lệch cột SVP một chút:
 

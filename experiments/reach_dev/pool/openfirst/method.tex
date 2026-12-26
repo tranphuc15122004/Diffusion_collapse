@@ -132,7 +132,7 @@ In the first two, the model fills one masked position that is followed by an end
   u_i=c_i/0.15-18\,r_i.
   \label{eq:order}
 \end{equation}
-Here $c_i$ is the probability of the likeliest token at position $i$ (at temperature $0.6$), and $r_i$ is the share of the text that writing position $i$ is expected to cut off: the probability of an end-of-text token there times the share of the words expected behind it. From the third step on, the leftmost open position gets a chance of at least $0.05\,b$, where $b$ is the probability that it holds a word; if the pairs would give it less, they are reweighted.
+Here $c_i$ is the probability of the likeliest token at position $i$ (at temperature $0.6$, before the top-$p$ cut), and $r_i$ is the share of the text that writing position $i$ is expected to cut off: the probability of an end-of-text token there times the share of the words expected behind it. From the third step on, the leftmost open position gets a chance of at least $0.05\,b$, where $b$ is the probability that it holds a word; if the pairs would give it less, they are reweighted.
 
 \paragraph{Drafts that end at once.} If the usual sampler ends a draft at its first token, the draft keeps that end. This happened in 39 of 7{,}600 test drafts.
 
