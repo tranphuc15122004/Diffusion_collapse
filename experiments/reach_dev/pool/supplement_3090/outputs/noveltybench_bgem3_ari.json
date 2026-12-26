@@ -1,0 +1,139 @@
+{
+  "n_prompts": 100,
+  "model_path": "/home/tuantb/.cache/huggingface/hub/models--BAAI--bge-m3/snapshots/5617a9f61b028005a4858fdac845db406aefb181",
+  "device": "cuda",
+  "results": {
+    "bge_m3_greedy_0.75": {
+      "ari": 0.584384683451723,
+      "nmi": 0.9135974105243858,
+      "spearman_count": 0.48482579966067696,
+      "pearson_count": 0.5913204755985758,
+      "mae_count": 0.88,
+      "mean_pred_distinct": 6.88,
+      "mean_gold_distinct": 6.58
+    },
+    "bge_m3_cc_0.75": {
+      "ari": 0.5754971962326367,
+      "nmi": 0.9019307785974883,
+      "spearman_count": 0.4880266874299788,
+      "pearson_count": 0.5958850721433275,
+      "mae_count": 0.93,
+      "mean_pred_distinct": 6.79,
+      "mean_gold_distinct": 6.58
+    },
+    "bge_m3_greedy_0.80": {
+      "ari": 0.6385744096434689,
+      "nmi": 0.9460911479085751,
+      "spearman_count": 0.45433317599379686,
+      "pearson_count": 0.6056052195856392,
+      "mae_count": 0.77,
+      "mean_pred_distinct": 7.15,
+      "mean_gold_distinct": 6.58
+    },
+    "bge_m3_cc_0.80": {
+      "ari": 0.6147244096434689,
+      "nmi": 0.9250911382694944,
+      "spearman_count": 0.456385628819947,
+      "pearson_count": 0.6192010754204924,
+      "mae_count": 0.79,
+      "mean_pred_distinct": 7.11,
+      "mean_gold_distinct": 6.58
+    },
+    "bge_m3_greedy_0.85": {
+      "ari": 0.6347601852077971,
+      "nmi": 0.9448841516221094,
+      "spearman_count": 0.46158802792820547,
+      "pearson_count": 0.6074896221359108,
+      "mae_count": 0.79,
+      "mean_pred_distinct": 7.25,
+      "mean_gold_distinct": 6.58
+    },
+    "bge_m3_cc_0.85": {
+      "ari": 0.6199471650110681,
+      "nmi": 0.9270904854428467,
+      "spearman_count": 0.4570770391727234,
+      "pearson_count": 0.61398700723315,
+      "mae_count": 0.8,
+      "mean_pred_distinct": 7.2,
+      "mean_gold_distinct": 6.58
+    },
+    "bge_m3_greedy_0.90": {
+      "ari": 0.6218678155147446,
+      "nmi": 0.9386787781370418,
+      "spearman_count": 0.41092068818169647,
+      "pearson_count": 0.520080901786638,
+      "mae_count": 0.9,
+      "mean_pred_distinct": 7.38,
+      "mean_gold_distinct": 6.58
+    },
+    "bge_m3_cc_0.90": {
+      "ari": 0.6254233710703001,
+      "nmi": 0.9407129213720477,
+      "spearman_count": 0.4109352504131666,
+      "pearson_count": 0.5310969512131599,
+      "mae_count": 0.89,
+      "mean_pred_distinct": 7.37,
+      "mean_gold_distinct": 6.58
+    },
+    "ref_deberta_nb_0102": {
+      "ari": 0.2713553023929901,
+      "nmi": 0.39603233259776993,
+      "spearman_count": 0.08042801460861307,
+      "pearson_count": 0.14384543498693214,
+      "mae_count": 3.56,
+      "mean_pred_distinct": 3.02,
+      "mean_gold_distinct": 6.58,
+      "n": 100
+    },
+    "ref_deberta_nb_0500": {
+      "ari": 0.5477572347229863,
+      "nmi": 0.9304910537399542,
+      "spearman_count": 0.4283078594680699,
+      "pearson_count": 0.5311058567115358,
+      "mae_count": 1.03,
+      "mean_pred_distinct": 7.61,
+      "mean_gold_distinct": 6.58,
+      "n": 100
+    },
+    "ref_deberta_nli_060": {
+      "ari": 0.5559776364903919,
+      "nmi": 0.9221735873028294,
+      "spearman_count": 0.4606315835026106,
+      "pearson_count": 0.5232677265284164,
+      "mae_count": 0.95,
+      "mean_pred_distinct": 7.05,
+      "mean_gold_distinct": 6.58,
+      "n": 100
+    },
+    "ref_deberta_nli_070": {
+      "ari": 0.5678506206981307,
+      "nmi": 0.9259249004452363,
+      "spearman_count": 0.4530558992843497,
+      "pearson_count": 0.5237160871809107,
+      "mae_count": 0.94,
+      "mean_pred_distinct": 7.1,
+      "mean_gold_distinct": 6.58,
+      "n": 100
+    },
+    "ref_mistral_listwise": {
+      "ari": 0.23718703545147854,
+      "nmi": 0.8298800204744144,
+      "spearman_count": 0.41335449368831884,
+      "pearson_count": 0.4738722152947792,
+      "mae_count": 1.2333333333333334,
+      "mean_pred_distinct": 6.4,
+      "mean_gold_distinct": 6.5,
+      "n": 30
+    },
+    "ref_mistral_pairwise": {
+      "ari": 0.45013436963365644,
+      "nmi": 0.8646363177694688,
+      "spearman_count": 0.41022716297390294,
+      "pearson_count": 0.46662949956486655,
+      "mae_count": 1.21,
+      "mean_pred_distinct": 6.27,
+      "mean_gold_distinct": 6.58,
+      "n": 100
+    }
+  }
+}

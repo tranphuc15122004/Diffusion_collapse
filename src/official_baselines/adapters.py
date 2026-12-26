@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 import importlib.util
 import json
 import math
 from pathlib import Path
 import sys
 from types import ModuleType
-from typing import Any, Sequence
+from typing import Any, Iterator, Sequence
 
 import torch
 
@@ -257,6 +258,55 @@ def _pack_standard_output(
     return out
 
 
+def _nucleus_filter_logits(
+    logits: torch.Tensor,
+    temperature: float,
+    top_p: float,
+) -> torch.Tensor:
+    """Apply top-p nucleus masking at `temperature` before upstream Gumbel-max sampling."""
+    temp = float(temperature)
+    p_cut = float(top_p)
+    if temp <= 0.0 or not (0.0 < p_cut < 1.0):
+        return logits
+    logits_f = logits.float()
+    scaled = logits_f / temp
+    sorted_scaled, sorted_idx = torch.sort(scaled, dim=-1, descending=True)
+    probs = torch.softmax(sorted_scaled, dim=-1)
+    cum_before = probs.cumsum(dim=-1) - probs
+    keep_sorted = cum_before < p_cut
+    keep_sorted[..., 0] = True
+    keep = torch.zeros_like(keep_sorted).scatter(-1, sorted_idx, keep_sorted)
+    row_max = logits_f.masked_fill(~keep, -torch.inf).amax(dim=-1, keepdim=True)
+    return (logits_f - row_max).masked_fill(~keep, -torch.inf)
+
+
+@contextmanager
+def _enforce_top_p_guard(
+    upstream_module: Any | None,
+    top_p: float,
+    enabled: bool,
+) -> Iterator[None]:
+    """Optionally enforce nucleus top-p inside unmodified upstream `add_gumbel_noise`."""
+    p_cut = float(top_p)
+    if not enabled or not (0.0 < p_cut < 1.0) or upstream_module is None or not hasattr(upstream_module, "add_gumbel_noise"):
+        yield
+        return
+    orig_fn = getattr(upstream_module, "add_gumbel_noise")
+
+    def _wrapped_add_gumbel_noise(logits: torch.Tensor, temperature: float) -> torch.Tensor:
+        if float(temperature) <= 0.0:
+            return orig_fn(logits, temperature)
+        filtered = _nucleus_filter_logits(logits, temperature, p_cut)
+        out = orig_fn(filtered, temperature)
+        return out.masked_fill(filtered == -torch.inf, -torch.inf)
+
+    setattr(upstream_module, "add_gumbel_noise", _wrapped_add_gumbel_noise)
+    try:
+        yield
+    finally:
+        setattr(upstream_module, "add_gumbel_noise", orig_fn)
+
+
 @torch.no_grad()
 def generate_official_baseline_batch(
     model: Any,
@@ -269,6 +319,7 @@ def generate_official_baseline_batch(
     steps: int,
     temperature: float = 0.6,
     top_p: float = 0.95,
+    enforce_top_p: bool = False,
     rank_temperature: float = 0.6,
     block_length: int | None = None,
     tlc_tpos: float = 1.0,
@@ -340,7 +391,7 @@ def generate_official_baseline_batch(
             model_type="Dream" if arch == "dream" else "LLaDA",
             attention_mask=None,
         )
-        with official_runtime_guards(mod, device):
+        with official_runtime_guards(mod, device), _enforce_top_p_guard(mod, top_p, enforce_top_p):
             res = mod.generate_unified(**kwargs)
         gen_ids_cpu = res.sequences[:, prompt_len : prompt_len + max_new_tokens].detach().cpu()
         return _pack_standard_output(
@@ -354,6 +405,7 @@ def generate_official_baseline_batch(
                 "block_length": int(eff_block),
                 "temperature_pos": float(tlc_tpos),
                 "thres": float(official_thres) if alg == "official_tct" else None,
+                "enforce_top_p": bool(enforce_top_p),
                 "upstream_steps_taken": [int(v) for v in res.steps_taken.detach().cpu().tolist()],
                 "nfe": int(proxy.nfe),
             },
@@ -404,7 +456,7 @@ def generate_official_baseline_batch(
         )
         init_len = min(64, int(max_new_tokens))
         eos_chk = min(32, init_len)
-        with official_runtime_guards(mod, device):
+        with official_runtime_guards(mod, device), _enforce_top_p_guard(mod, top_p, enforce_top_p):
             outputs = mod.generate(
                 proxy,
                 prompt=input_ids,
@@ -438,6 +490,7 @@ def generate_official_baseline_batch(
                 "max_gen_length": int(max_new_tokens),
                 "block_length": int(min(32, max_new_tokens)),
                 "eos_check_tokens": int(eos_chk),
+                "enforce_top_p": bool(enforce_top_p),
                 "nfe": int(proxy.nfe),
             },
         )
@@ -454,7 +507,7 @@ def generate_official_baseline_batch(
         )
         raw_sigma = float(taps_sigma) if float(taps_sigma) > 0.0 else 0.15
         eff_sigma, taps_scale, taps_emb_std = _resolve_taps_effective_sigma(model, arch, raw_sigma)
-        with official_runtime_guards(mod, device):
+        with official_runtime_guards(mod, device), _enforce_top_p_guard(mod, top_p, enforce_top_p):
             seq = mod.generate(
                 proxy,
                 prompt_ids=input_ids,
@@ -494,6 +547,7 @@ def generate_official_baseline_batch(
                 "cond_noise_start": float(taps_start),
                 "cond_noise_until": float(taps_until),
                 "ban_chat_special_tokens": bool(taps_ban_special),
+                "enforce_top_p": bool(enforce_top_p),
                 "nfe": int(proxy.nfe),
             },
         )
@@ -509,7 +563,7 @@ def generate_official_baseline_batch(
             dream_attention=(arch == "dream"),
         )
         eff_gamma = float(eoser_min_gamma) if float(eoser_min_gamma) < 1.0 else 0.4
-        with official_runtime_guards(mod, device):
+        with official_runtime_guards(mod, device), _enforce_top_p_guard(mod, top_p, enforce_top_p):
             seq = mod.eoser_generate(
                 proxy,
                 prompt=input_ids,
@@ -534,6 +588,7 @@ def generate_official_baseline_batch(
                 "block_length": int(eff_block),
                 "eos_min_gamma": eff_gamma,
                 "eos_max_gamma": 1.0,
+                "enforce_top_p": bool(enforce_top_p),
                 "nfe": int(proxy.nfe),
             },
         )
