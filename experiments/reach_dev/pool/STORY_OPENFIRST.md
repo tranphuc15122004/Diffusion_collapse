@@ -1,6 +1,6 @@
 # Đáp án nào còn tiếp cận được khi đổi decoder? (bản đề xuất khi OpenFirst là method chính)
 
-> Bản ngắn, số 5 seed: [OPENFIRST.md](OPENFIRST.md). Bài dưới đây là bản dài với số 2 seed, giữ lại để tra cứu.
+> Bản ngắn, số 5 seed: [OPENFIRST.md](OPENFIRST.md). Bài dưới đây là bản dài với số 2 seed, giữ lại để tra cứu. M3 và LFstart2 ở đây là các bản chạy thử, không phải baseline, và không còn trong bảng của bài.
 
 Viết ngày 24/12/2026, theo khung của [doc 01 v3.4.3](../../../docs/v3.4.3_sw_vcd_acl2027/01_PROBLEM_SCOPE_AND_PAPER_STORY.md). Giữ tên bài, cách đo và ba đóng góp của partner; đổi RQ3 và phần phương pháp. Chưa sửa file nào của partner.
 
@@ -64,7 +64,7 @@ Trong các baseline này, không cách nào thay độ tự tin bằng một tí
 1. **Nhìn.** Chạy mô hình một lần trên canvas trống. Lấy các token nội dung khả dĩ nhất ở ô đầu (nhiệt độ 1, trong top-p 0,95), tối đa 16, bỏ các dấu kết thúc. Gọi xác suất của chúng là p. Nếu chỉ có một token thì không lập bảng, ô đầu giữ luật gốc.
 2. **Viết nốt.** Với mỗi token, điền phần còn lại của 16 ô bằng hai lượt chọn token khả dĩ nhất (lượt đầu điền ô thứ hai, lượt sau điền hết). Làm 8 token đầu bảng trước; nếu chưa tới một nửa trong số đó kết thúc trong 12 token thì đây là yêu cầu mở: giữ 8 token này, bỏ bước 3.
 3. **Tự chấm.** Mô hình trả lời Yes/No về từng câu trả lời theo ba cách: có thoả mọi điều kiện của câu hỏi không; trong hội thoại, câu trả lời vừa rồi có đúng không; và trong danh sách tất cả câu trả lời (đọc xuôi và ngược, lấy trung bình). Mỗi cách cho log-odds, cắt ở ±6,9 (xác suất 0,999). s là trung bình ba cách.
-4. **Lập bảng.** q ∝ p^(1/4) · exp(2,5·s). Yêu cầu mở: q ∝ p^(1/4).
+4. **Lập bảng.** q = softmax(z/4 + 2,5·s), với z là logit của token đầu. Viết theo xác suất thì đó là q ∝ p^(1/4) · exp(2,5·s). Yêu cầu mở: s = 0.
 5. **Viết.** Tám bản nháp độc lập, mỗi bước ghi hai ô. Bước đầu ghi ô đầu: bản nào mà bộ lấy mẫu gốc cho dấu kết thúc thì giữ dấu đó, bản khác rút từ q. Khi câu trả lời chưa kết thúc, 16 ô đầu được ghi lần lượt từ trái sang, ô thứ hai của mỗi bước lấy từ phía sau 16 ô này. Sau đó là LFstart2. Mọi token sau ô đầu: nhiệt độ 0,6, top-p 0,95.
 6. **Trả chi phí.** Bước 1 tới 3 dùng R chuỗi (từ 1 tới 67; câu ngắn thường là 67, văn bản mở thường là 17) thì số bước viết là phần nguyên của (B − R)/8, canvas dài gấp đôi số bước. Tổng số chuỗi không vượt B.
 
@@ -103,7 +103,7 @@ Tự chấm nâng Acc đúng khi trọng số của nó đi cùng chiều với 
 
 **Bảng này đoán trước được kết quả.** Dự đoán cho ba bản `lead`, `nocheck`, `beta0` được ghi lại trước khi chúng chạy ([PREDICT_ABLATION.md](lfcode/PREDICT_ABLATION.md)). Cả 12 ô đều nằm trong khoảng tin cậy 95% của số thật, lệch trung bình 2,1 điểm Acc và 0,08 đáp án. Đọc chặt hơn, so theo từng câu, thì 8 trên 12 ô không lệch rõ. Bốn ô lệch đều ở Dream và bảng đều đoán thấp: Acc của ba bản thấp hơn thật 2,0 tới 4,5 điểm, số đáp án của `beta0` thấp hơn 0,18.
 
-Vậy với câu trả lời ngắn và token đầu viết trước, kết quả của tám bản nháp gần như đã nằm trong bảng của token đầu. Đây là phần cơ chế của bài, mạnh hơn một bảng điểm. Hình: `figures/fig_laws`.
+Vậy với câu trả lời ngắn và token đầu viết trước, kết quả của tám bản nháp gần như đã nằm trong bảng của token đầu. Đây là phần cơ chế của bài, mạnh hơn một bảng điểm. Hình: `figures/fig_predicted`.
 
 ## 6. Kết quả chính
 
@@ -287,12 +287,12 @@ Bài liên quan phải trích và nói rõ chỗ khác: OSE, EGI, TLC/TCT, DAEDA
 
 ## 13. Bố cục 8 trang
 
-1. **Mở bài** (1 trang). Ví dụ kim loại chuyển tiếp, ba vai của độ tự tin, ba đóng góp. Hình 1: cùng một câu hỏi, tám bản nháp của từng bộ giải mã (`figures/example_table.tex`).
+1. **Mở bài** (1 trang). Ví dụ kim loại chuyển tiếp, ba vai của độ tự tin, ba đóng góp. Hình 1: cùng một câu hỏi, tám bản nháp của Det và của OpenFirst (`figures/fig_teaser`; bảng có thêm bộ giải mã khác: `figures/example_table.tex`).
 2. **Công trình liên quan** (0,75).
 3. **Đo độ phủ** (0,75). Mục 3 của partner, thêm công thức hiệp phương sai.
-4. **Ba vai của độ tự tin** (2). RQ1, rồi RQ2 theo thứ tự: khi nào ghi, lựa chọn nào, tin lựa chọn nào. Hình 2: ba luật của token đầu, dự đoán từ bảng và kết quả thật (`figures/fig_laws`). Hình 3: ép bước ghi token đầu từ 1 tới 32 (B200).
+4. **Ba vai của độ tự tin** (2). RQ1, rồi RQ2 theo thứ tự: khi nào ghi, lựa chọn nào, tin lựa chọn nào. Hình 2: dự đoán từ danh sách token đầu và kết quả thật (`figures/fig_predicted`). Hình 3: ép bước ghi token đầu từ 1 tới 32 (`figures/fig_first_token`).
 5. **OpenFirst** (1). Thuật toán, bảng của token đầu, chi phí, bốn chỗ lệch khoá.
-6. **Kết quả** (2). Bảng 1 kết quả chính. Hình 4: mặt phẳng Acc và Recall@8 (`figures/fig_plane`) và số đáp án đúng theo số bản nháp (`figures/fig_drafts`). Bảng 2 bỏ từng phần. Văn bản mở. Mô hình Base. Mọi bảng ở dạng LaTeX: [paper_tables.tex](paper_tables.tex).
+6. **Kết quả** (2). Bảng 1 kết quả chính. Hình 4: mặt phẳng Acc và Recall@8 (`figures/fig_plane_5seeds`) và số đáp án đúng theo số bản nháp (`figures/fig_more_drafts`). Bảng 2 bỏ từng phần. Văn bản mở. Mô hình Base. Mọi bảng ở dạng LaTeX: [paper_tables_5seeds.tex](paper_tables_5seeds.tex).
 7. **Giới hạn và kết luận** (0,5).
 8. **Phụ lục.** Dấu kết thúc làm mất lựa chọn của token đầu thế nào (`figures/fig_first`, Bảng 6), RCD, chi phí, chấm mù.
 

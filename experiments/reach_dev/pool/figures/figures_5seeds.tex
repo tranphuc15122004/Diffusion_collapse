@@ -1,0 +1,65 @@
+% Figures of the paper with their captions, five seeds. Drawn by lfcode/figures_5seeds.py from the same numbers as paper_tables_5seeds.tex.
+% The method figure is in openfirst/method.tex. Needs \usepackage{graphicx}; \ours and the table labels come from paper_tables_5seeds.tex.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_teaser.pdf}
+\caption{Eight independent drafts for one test question, Dream Instruct. Confidence order, the usual decoder, writes iron eight times. \ours{} names five different metals, and every draft is correct. Right: averages over the 95 test questions and five seeds. On LLaDA Instruct they are 59.3\% and 1.06 for confidence order, 63.5\% and 1.87 for \ours{}. The question is the first one, by id, on which confidence order repeats one correct answer in all eight drafts on both models (seed 404). With the other four seeds confidence order again writes only iron, and \ours{} names two to four metals.}
+\label{fig:teaser}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_story.pdf}
+\caption{From confidence order (Det) to \ours{} on four models (CoverageQA test; five seeds, two for LLaDA Base). \ours{} gives 1.5 to 2.3 times as many different correct answers. Its gain in accuracy is certain on Dream Instruct only ($+16.6$ points, 95\% interval $[10.2, 23.4]$); on the other three models the interval contains zero (Table~\ref{tab:paired}).}
+\label{fig:story}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_plane_5seeds.pdf}
+\caption{Accuracy against Recall@8 for every method of Table~\ref{tab:main}. A method in the shaded corner would be better than \ours{} on both. EGI is close in recall on LLaDA (\ours{} is $0.37$ points higher, interval $[-1.42, 2.27]$), with an accuracy 9.6 points lower. SRD is deterministic and has one run.}
+\label{fig:plane}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_path.pdf}
+\caption{What each part of \ours{} does (CoverageQA test, five seeds, Table~\ref{tab:factors}). Writing the first token first adds correct answers and keeps the accuracy. Temperature 4 on this token adds more answers, but many of the new drafts are wrong. The check brings the accuracy back at the price of some answers. The first two decoders write on the full canvas, the last two on the shorter canvas of \ours{}.}
+\label{fig:path}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_first_token.pdf}
+\caption{Two interventions on the first token (CoverageQA test, two seeds, Tables~\ref{tab:when} and~\ref{tab:hot}). Left: Det with the step of the first token set by hand. Any step up to 24 gives 1.43 to 1.54 different correct answers, the last step 1.06 and 0.98. Det writes the first token in its last two steps on every question whose drafts start with different tokens. Right: temperature 4 at one position, among its eight likeliest tokens, and the usual distribution elsewhere. Lines are 95\% intervals over questions. Only the first position adds correct answers.}
+\label{fig:first}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_predicted.pdf}
+\caption{The list of first tokens predicts the result of eight drafts (CoverageQA test, two seeds). Each mark is one distribution of the first token on one model: \ours{} with up to five settings of $T$ and $\beta$ (the larger marks are the setting we use) and up to three temperatures without the check. The prediction adds up the probabilities of the tokens whose completed answer is right. Vertical lines are 95\% intervals of the measured values, the diagonal is a perfect prediction. Table~\ref{tab:laws} gives the numbers and says which predictions were recorded before the runs.}
+\label{fig:predicted}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_more_drafts.pdf}
+\caption{Different correct answers in $K$ independent drafts (CoverageQA test, averaged over all ways to choose $K$ of the 40 drafts of a question, Table~\ref{tab:answers}). Eight drafts of \ours{} hold more different correct answers than 40 drafts of Det. EGI catches up when many drafts are drawn: at $K=40$ it reaches 3.24 against 3.14 on LLaDA and 3.78 against 3.81 on Dream.}
+\label{fig:drafts}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_sweep.pdf}
+\caption{Other settings of the decoders (CoverageQA test, Table~\ref{tab:trade}). From right to left: Det and TLC at temperatures 0.6, 0.9, 1.2 and 1.5, EGI with an initial temperature of 0.9, 1.5 and 3. A higher temperature adds at most 0.5 different correct answers to a baseline and costs it accuracy each time. No setting of a baseline reaches both values of \ours{}. All settings of the main table were fixed before this run.}
+\label{fig:sweep}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_open.pdf}
+\caption{Open requests (Infinity-Chat test, 50 prompts, Table~\ref{tab:open}). Left: SVP, the mean of one minus the cosine similarity over all pairs of drafts, where a pair with a broken draft counts as zero. Right: share of drafts that are empty, a refusal or repetitive. \ours{} has the most diverse drafts and the fewest broken ones on both models. SRD is deterministic, so its eight drafts are the same.}
+\label{fig:open}
+\end{figure*}

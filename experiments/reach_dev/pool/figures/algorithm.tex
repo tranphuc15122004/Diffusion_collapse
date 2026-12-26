@@ -1,33 +1,25 @@
 % OpenFirst, as in pool/lfcode/openfirst.py (locked 2026-12-24). needs \usepackage{algorithm,algpseudocode,amsmath}
 \begin{algorithm}[t]
-\caption{\textsc{OpenFirst}. Lines 1--13 run once per question and read only the question.}
+\caption{OpenFirst. Lines 1--11 run once per question and see only the prompt.}
 \label{alg:openfirst}
 \begin{algorithmic}[1]
-\Require question $x$, model $f_\theta$, drafts $K{=}8$, budget $B$ sequences (256; 512 for long outputs)
-\State $p \gets$ law of cell 0 on the empty canvas, temperature 1 \Comment{look: 1 sequence}
-\State $O \gets$ likeliest content tokens of $p$ inside top-$p$ $0.95$, at most 16
-\If{$|O| \ge 2$}
-  \For{$o \in O$, the 8 likeliest first} \Comment{finish: 2 sequences each}
-    \State $a_o \gets$ $o$ completed on 16 cells by two greedy passes, cut at the first stop token
-  \EndFor
-  \If{fewer than half of the first 8 answers end within 12 tokens}
-    \State $O \gets$ the 8 likeliest; \quad $q_o \propto p_o^{1/4}$ \Comment{open-ended request: no check}
+\Require a question, $K{=}8$ drafts, $B$ sequences (256; 512 for long outputs)
+\State $z \gets$ logits of the first token on the empty canvas
+\State $V \gets$ likeliest content tokens of $\operatorname{softmax}(z)$ inside top-$p$ $0.95$, at most 16
+\If{$|V|\ge 2$}
+  \State complete the 8 likeliest to answers with two greedy passes on 16 positions
+  \If{fewer than half of these answers end within 12 tokens}
+    \State $V \gets$ these 8 tokens; \quad $s \gets 0$
   \Else
-    \State $\ell_o^{(j)} \gets \log P_\theta(\text{Yes}) - \log P_\theta(\text{No})$ for three wordings $j$, cut at $\pm 6.9$ \Comment{check}
-    \State $s_o \gets \tfrac13 \sum_j \ell_o^{(j)}$; \quad $q_o \propto p_o^{1/4} \exp(2.5\, s_o)$
+    \State complete the other tokens of $V$ in the same way
+    \State $s(v) \gets$ mean of $\log P(\text{Yes})-\log P(\text{No})$ over three ways of asking, each cut at $\pm 6.9$
   \EndIf
 \EndIf
-\State $R \gets$ sequences used so far; \quad $T \gets \lfloor (B-R)/K \rfloor$ steps on a canvas of $2T$ cells
-\For{each draft $k=1,\dots,K$ independently}
-  \State draw cell 0 from the reference sampler; unless it is a stop token (or $|O|<2$), redraw it from $q$
-  \For{$t=1,\dots,T$} \Comment{two cells per step}
-    \If{the answer has not ended inside its first 16 cells}
-      \State write the leftmost open cell, and one cell from behind the first 16
-    \Else
-      \State write the two cells chosen by \textsc{LFstart}
-    \EndIf
-    \Statex \hspace{\algorithmicindent}\hspace{\algorithmicindent} every token after cell 0: temperature $0.6$, top-$p$ $0.95$, as in the reference decoder
-  \EndFor
+\State $N \gets \lfloor (B-R)/K \rfloor$, where $R$ sequences have been used so far
+\For{each draft, independently}
+  \State draw the first token from the usual sampler
+  \State unless it ends the draft or $|V|<2$, redraw it from $\operatorname{softmax}(z/T+\beta s)$ over $V$
+  \State fill a canvas of $2N$ positions in $N$ steps, the first 16 from left to right
 \EndFor
 \end{algorithmic}
 \end{algorithm}

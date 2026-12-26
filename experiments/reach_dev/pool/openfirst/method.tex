@@ -1,45 +1,147 @@
-% Method section of OpenFirst: the version behind every number in ../paper_tables_5seeds.tex (code: ../lfcode/openfirst.py). Needs amsmath, graphicx, algorithm, algpseudocode.
+% Method section of OpenFirst: the version behind every number in ../paper_tables_5seeds.tex (code: ../lfcode/openfirst.py).
+% Needs amsmath, amssymb, booktabs, graphicx, natbib, algorithm, algpseudocode. The appendix part inputs ../figures/algorithm.tex.
+% References: method.bib. The decoders of tab:roles are in docs/v3.4.3_sw_vcd_acl2027/references_v343.bib.
+% The numbers in this section come from development questions, except the cost of a question and the drafts that end at once, which are counted on the test runs.
+% Sentences that point to a results table without giving a number (tab:late, tab:hot, tab:factors, tab:laws, tab:ablopen, tab:main) rest on test runs.
+% The experimental setup has to say that both test sets had been opened before, for our earlier versions and for the baselines.
 \section{OpenFirst}
 \label{sec:method}
 
-OpenFirst aims at more different correct answers with no loss of accuracy. The two goals are compatible, because accuracy counts the correct drafts and diversity counts the answers they are spread over. The place to act is the first token: in a short answer it largely settles which answer the draft gives, yet a confidence-ordered decoder leaves it to the end. With both Instruct models, it is written in the last two of 32 steps on every CoverageQA question where the drafts disagree about it. OpenFirst writes it first, and has the model check the possible openings before any draft starts (Figure~\ref{fig:method}).
+Asked to name an American car brand, LLaDA answers Toyota or Honda in seven of eight drafts when it decodes in order of confidence. Asked whether these answers are correct, the same model says no (Figure~\ref{fig:method}). We want independent drafts that are each correct and that together cover many correct answers, and these eight fail on both counts. OpenFirst therefore asks the model before any draft is written, and uses its reply where a short answer is largely decided: at the first token. Every draft writes this token first, hence the name, and draws it from a distribution with two ingredients: how likely the model finds the token, flattened so that independent drafts differ, and how correct it finds the answer the token leads to. All later tokens keep the usual sampling law. The method needs no training, and no draft is reranked or discarded.
+% The model says no to both brands in all three ways of asking. Where the eight drafts come from: last paragraph of the appendix.
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=.86\textwidth]{fig_method.pdf}
-\caption{One development question through the three steps (LLaDA). Left: the model's confidence in each first token, labeled with the answer it is completed to. Middle: the model's own check of that answer. Right: the chance that a draft opens with it. Tesla is a correct answer that the check scores too low.}
+\includegraphics[width=.96\textwidth]{fig_method.pdf}
+\caption{OpenFirst on a development question (LLaDA). Top: eight drafts in order of confidence. Below, each row is a possible first token, labeled by the answer it leads to. The model's guess favors two Japanese brands, its own check rejects both, and the two scores together give the distribution from which every draft draws its first token. The last lines give the expected share of correct drafts and the expected number of different correct answers. The check is not perfect: Tesla is correct and gets a low score.}
 \label{fig:method}
 \end{figure*}
 
-\paragraph{List.} One pass over the empty canvas gives the distribution of the first token. We keep the content tokens inside top-$p$ $0.95$, at most 16, and call them the openings $V$, with probabilities $p(v)$.
+\subsection{One signal, three decisions}
+\label{sec:roles}
 
-\paragraph{Check.} Two greedy passes complete each opening $v$ into a short answer $a_v$. The model then answers three Yes/No questions about it: does $a_v$ meet every condition in the question, is it correct as a reply in a dialog, and is it correct when all candidate answers are listed together. The score $s(v)$ is the mean of $\log P(\text{Yes})-\log P(\text{No})$ over the three.
+A confidence-ordered decoder takes three decisions from one signal, the model's token probabilities: which position to write next, how widely to sample there, and which tokens to trust. At the first token of a short answer, this signal misleads all three. Several tokens could open the answer, so the model is less certain of this position than of almost any other. The decoder, which tends to write a text from its end backward \citep{kim2026early}, leaves it to the end: on our 50 development questions it writes the first token at step 31.5 of 32 on average with LLaDA and at step 31.9 with Dream.\footnote{Their Base versions, prompted with examples, write it around the middle (Table~\ref{tab:late}).} By then the end-of-text tokens behind it have narrowed the choice: in drafts that hold no word yet, the effective number of first tokens is down to 49\% and 60\% of its value on the empty canvas (Table~\ref{tab:log}). Even on the empty canvas, the likeliest token takes 56\% and 63\% of the draws at the usual temperature of 0.6, so independent drafts repeat each other, and it leads to a correct answer on only 64\% and 62\% of the questions.
+% 50 CoverageQA development questions per model, one seed. Steps and options left (effective number of first tokens): tab:log, columns "50 dev"; options left: 34 and 45 of the 50 questions have drafts without a word at that point. Answers in eight drafts: tab:dev, row Det.
+% "One signal, three decisions" is the confidence-role entanglement of the paper's title; link it to the section that defines the term.
+% The remark on the Base models is from the test runs (tab:late). The other numbers: the stored lists of first tokens on the same questions, empty canvas, end-of-text tokens left out.
 
-\paragraph{Write.} Each draft draws its first token from
+The model knows more than its drafts show. Its likeliest first tokens, at most 16 per question, lead to 5.3 and 5.8 different correct answers on average, while eight drafts in confidence order contain 1.0 and 0.9. To reach these answers, OpenFirst gives each decision a signal of its own. The position follows the reading order, a temperature sets how widely the first token is sampled, and the model's check of the answer decides which tokens to trust. Table~\ref{tab:roles} compares this with the other decoders in our experiments. They change the order of writing, the temperature, the noise in the input or the length of the canvas, and none of them checks an answer.
+
+\begin{table*}[t]
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Decoder & Next position & Token & Answer checked \\
+\midrule
+Confidence order (Det) & most confident & $T=0.6$ & no \\
+EOSER \citep{yang2025eoser} & most confident, end-of-text held back early & $T=0.6$ & no \\
+TLC \citep{olausson2026twotemp} & drawn in proportion to confidence & $T=0.6$ & no \\
+TCT \citep{olausson2026twotemp} & above a soft threshold & $T=0.6$ & no \\
+DAEDAL \citep{li2026daedal} & above a threshold & $T=0.6$ & no \\
+SRD \citep{fan2026canvas} & above a threshold, near the text & the likeliest & no \\
+TAPS \citep{wu2026taps} & most confident & $T=0.6$, noise on the question & no \\
+EGI \citep{jeon2026lcr} & once most uncertain, then most confident & once $T=0.9$, then $0.6$ & no \\
+\midrule
+OpenFirst & the first token, then left to right & once Eq.~\eqref{eq:open}, then $T=0.6$ & yes, if short \\
+\bottomrule
+\end{tabular}
+\caption{What decides the next token in each decoder, as run in our experiments. The confidence of a position is the probability of its likeliest token (Det, SRD, EGI) or of the token drawn there (the others); SRD lowers it with the distance from the text. OpenFirst writes the first 16 positions from left to right. Det, EGI and OpenFirst cut the token distribution at top-$p$ $0.95$. The released code of EOSER, TLC, TCT, DAEDAL and TAPS makes no such cut, and we left it as it is.}
+\label{tab:roles}
+\end{table*}
+
+\subsection{The distribution of the first token}
+\label{sec:law}
+
+OpenFirst starts with one pass over the empty canvas and keeps the likeliest first tokens (top-$p$ $0.95$, at most 16). For each of them, let $z(v)$ be its logit and $s(v)$ the model's check of the answer that $v$ leads to, positive if the model takes this answer to be correct. Each draft draws its first token independently from
 \begin{equation}
-  q(v)\propto p(v)^{1/4}\,\exp\bigl(\beta\,s(v)\bigr),\qquad v\in V,\quad \beta=2.5,
+  q(v)\propto\exp\bigl(z(v)/T+\beta\,s(v)\bigr).
   \label{eq:open}
 \end{equation}
-independently of the other drafts, and writes its first 16 tokens from left to right. The rest follows the randomized confidence order of \textsc{LFstart}. Every token after the first keeps the sampling law of the baselines.
+We use $T=4$ and $\beta=2.5$ for every model and task. Apart from its own top-$p$ cut, the usual sampler has the same form with $T=0.6$ and $\beta=0$. Equation~\eqref{eq:open} is the unique distribution over the listed tokens that maximizes
+\begin{equation}
+  \tfrac{1}{T}\,\mathbb{E}_q[z]+\beta\,\mathbb{E}_q[s]+H(q),
+  \label{eq:goal}
+\end{equation}
+where $H$ is the entropy. The first term favors tokens the model finds likely, the second favors answers it finds correct, and the third favors drafts that differ.
 
-Each factor of Equation~\ref{eq:open} has one job. The first, $p(v)^{1/4}$, brings diversity: it pulls the probabilities closer together, so that rarer answers get a chance. In Figure~\ref{fig:method}, Toyota is 33 times as likely as Chrysler before this factor and 2.4 times as likely after it. The second, $\exp(\beta s(v))$, keeps accuracy: it all but removes the openings whose answers the model itself rejects, such as Toyota and Honda, which hold more than half of the probability. The check can do this because it judges better than the confidence does. On the development questions of CoverageQA, it puts a correct opening above a wrong one in 83\% (LLaDA) and 84\% (Dream) of the pairs, confidence in only 62\% and 63\%. Table~\ref{tab:factors} adds the two factors one at a time.
+In Figure~\ref{fig:method}, Toyota is about 340 times as likely as Chrysler at $T=0.6$ and 2.4 times at $T=4$. Rare answers come within reach, and the check leaves almost nothing to the two Japanese brands. A draft now opens with an American brand with probability 0.99, up from 0.15 at $T=0.6$ without the check, and the expected number of different American brands in eight drafts rises from 1.0 to 3.2.
 
-\paragraph{Open-ended requests.} A request for a poem has no answer to check. If fewer than half of the completions end within 12 tokens, we skip the check and set $s(v)=0$, which leaves the flattened confidence $p(v)^{1/4}$.
+\subsection{Checking an answer before it is written}
+\label{sec:check}
 
-\paragraph{Cost.} Listing and checking are paid from the decoding budget. Eight drafts take 252 (LLaDA) and 251 (Dream) sequences in total, against 256 for confidence order, but in 38 and 40 batched calls instead of 32. All settings were fixed on development questions and are the same for all four models.
+A check needs a complete answer, which normally exists only after decoding. A diffusion model can supply one in advance because it fills all positions in parallel: two passes turn a first token into a complete short answer. We complete each listed token greedily in this way and ask the model whether the result answers the question correctly. The score is
+\begin{equation}
+  s(v)=\log P(\text{Yes})-\log P(\text{No}),
+  \label{eq:check}
+\end{equation}
+averaged over three ways of asking (Appendix~\ref{app:details}). All of this happens once per question and before the first draft, so the drafts remain independent samples from one distribution. If most completions do not end within 12 tokens, as for ``write a poem'', there is no short answer to check. We then set $s=0$ and draw from the eight likeliest tokens at $T=4$.
+
+The answer that is checked is nearly always the answer that is written. On the development questions, 94.5\% (LLaDA) and 93.0\% (Dream) of the drafts give exactly the answer that was checked for their first token, although their later tokens are sampled (Table~\ref{tab:list} has the test questions).
+% 378 and 372 of 400 drafts: 50 development questions, one seed; case and punctuation ignored; three Dream drafts that end at once count as different.
+
+The check adds information because the model judges better than it guesses. On questions whose list holds correct and wrong first tokens, $s$ ranks a correct one above a wrong one in 83\% (LLaDA) and 84\% (Dream) of the pairs on average, while $z$ does so in 62\% and 63\%. The check still makes mistakes, and all drafts share them: Tesla in Figure~\ref{fig:method} is a correct answer that is almost never drawn.
+% Pairs: 40 (LLaDA) and 48 (Dream) of the 50 development questions have both a correct and a wrong token in the list.
+
+Parts of this are known. Language models have judged their own finished answers \citep{kadavath2022language}, the steps of a beam search \citep{xie2023selfevaluation}, and the unfinished drafts of a diffusion model, to decide which of them to keep \citep{bai2026prism}. Controlled generation adds a score to the logits, which a separately trained model provides \citep{yang2021fudge,mudgal2024controlled}. In reinforcement learning on math and code, drawing the first token evenly makes rollouts more diverse, and there the choice of this token has little effect on correctness \citep{kim2026reft}. In a short answer it largely decides correctness, so OpenFirst first checks where each token leads. Its score comes from the model itself, judges a complete answer, and is used once, before any draft exists.
+
+\subsection{What the two parameters control}
+\label{sec:knobs}
+
+Accuracy and coverage depend on Eq.~\eqref{eq:open} in different ways. Let a draft be correct with probability $a$, and let $\pi_g$ be the share of answer $g$ among the correct drafts. Then $K$ independent drafts contain
+\begin{equation}
+  \textstyle\sum_g\bigl[1-(1-a\,\pi_g)^K\bigr]
+  \label{eq:coverage}
+\end{equation}
+different correct answers on average. Accuracy is $a$ alone, while coverage also grows when the correct answers share $a$ more evenly. A higher temperature evens out the model's guesses, the wrong ones included, and on average it pays for coverage with accuracy (Table~\ref{tab:factors}). The check supplies the missing control. At a fixed temperature, $a$ increases with $\beta$ exactly when correct answers score higher than wrong ones on average, because $da/d\beta$ is the covariance of $s$ and correctness under $q$.
+% Same notation as "Measuring reachability" in the draft of the paper.
+
+The check has a price of its own, since it also favors some correct answers over others. Averaged over two development sets and both models, the four cases weighted equally, going from $\beta=0$ to $\beta=2.5$ at $T=4$ raises the expected accuracy from 54.5\% to 83.3\% and lowers the expected number of different correct answers in eight drafts from 2.78 to 2.37 (Table~\ref{tab:grid}). At $T=0.6$ without the check, the two numbers are 70.9\% and 1.74, lower on both counts.
+
+Since each first token stands for one answer, both quantities can be estimated from the list without running the decoder (Table~\ref{tab:laws} compares such estimates with real runs). We chose $\beta$ this way: it is the largest value on a grid whose expected Recall@8 is not below that of EGI, the baseline with the highest recall (Table~\ref{tab:main}), on either development set with either model. The temperature was 4 from the start, and it matters little once it is high. At equal expected recall, the expected accuracy at $T=2.5$, $T=10$ and $T\to\infty$ is within 1.3 points of that at $T=4$ in all four cases (Appendix~\ref{app:details}).
+
+\subsection{The rest of the draft and the cost}
+\label{sec:cost}
+
+Only the first token is drawn from Eq.~\eqref{eq:open}, because little is left to decide after it (Section~\ref{sec:check}). A temperature of 4 at the second, third or fourth token instead does not raise the number of different correct answers (Table~\ref{tab:hot}). Every later token keeps the usual law, $T=0.6$ with top-$p$ $0.95$. The first 16 are written from left to right, because confidence order tends to end a text early. With the same first token and the rest in confidence order, some open-ended drafts stop after one or two words, which hardly ever happens with OpenFirst (Table~\ref{tab:ablopen}). The remaining positions are filled in a random order that prefers confident positions and avoids cutting the text short (Appendix~\ref{app:details}).
+
+The list and the check are paid from the decoding budget. This shortens the canvas of a short answer from 64 to 46 positions on most questions, still many more than such an answer needs. Eight drafts then take 252 (LLaDA) and 251 (Dream) sequences per question, against 256 for confidence order, in 38 and 40 batched calls instead of 32. Algorithm~\ref{alg:openfirst} gives the full procedure, and Table~\ref{tab:factors} goes from confidence order to OpenFirst step by step.
+% Room on the shorter canvas: on the test questions the median draft has one word, 99% have at most five, and the last end-of-text token stands at position 29 at the latest.
 
 % Appendix
-\begin{algorithm}[t]
-\caption{OpenFirst}
-\label{alg:openfirst}
-\begin{algorithmic}[1]
-\Require question $x$, number of drafts $K$
-\State $V, p \gets$ likely first tokens on the empty canvas
-\State for each $v\in V$: $a_v \gets$ greedy completion of $v$, \; $s_v \gets$ mean log-odds of Yes over three checks of $a_v$
-\State $q \gets \operatorname{softmax}\bigl(\tfrac14\log p+\beta s\bigr)$
-\State for $k=1,\dots,K$: draw $v_k\sim q$, \; $y_k \gets \textsc{Decode}(x;\ \text{first token } v_k,\ \text{left to right for 16 tokens})$
-\State \Return $y_1,\dots,y_K$
-\end{algorithmic}
-\end{algorithm}
+\section{Details of OpenFirst}
+\label{app:details}
 
-\paragraph{Implementation details of OpenFirst.} (i)~The eight likeliest openings are completed first and decide whether a request is open-ended; an open-ended request keeps these eight. (ii)~Each log-odds is cut at $\pm 6.9$, a probability of $0.999$. (iii)~If only one opening is inside top-$p$, there is nothing to decide and the token keeps its usual law. (iv)~If the usual sampler ends a draft at its first token, the draft keeps that end; this happened in 39 of 7{,}600 test drafts. (v)~Every step writes two tokens. While the first 16 positions are filled from the left, the second token of each step comes from behind them, in the order of \textsc{LFstart}. (vi)~After $R$ sequences for listing and checking, $\lfloor (256-R)/8\rfloor$ steps are left for the eight drafts ($512$ for open-ended requests), with two canvas positions per step.
+\input{algorithm}
+
+\paragraph{From a first token to an answer.} The first of the two passes writes only the second token, and the second fills all other positions at once, each time with the likeliest token. The answer is the text before the first end-of-text token, of which the check sees at most 12 tokens. The eight likeliest first tokens are completed first. If fewer than half of their answers end within 12 tokens, the request counts as open-ended and the list keeps only these eight. End-of-text tokens are never listed. If the list has a single token, there is nothing to choose, and every draft starts as the usual sampler would.
+
+\paragraph{The three ways of asking.} Below, \texttt{\{q\}} is the question without its instruction on the answer format, \texttt{\{a\}} is the answer to be checked, and a slash marks a line break.
+\begin{enumerate}
+\item \texttt{Question:\ \{q\} / Proposed answer:\ \{a\} / Check every condition in the question. Does the proposed answer meet all of them? Answer Yes or No.}
+\item A dialog in which the user asks \texttt{\{q\}}, the model has replied \texttt{\{a\}}, and the user goes on: \texttt{Is your answer correct? Answer Yes or No.}
+\item \texttt{Question:\ \{q\} / Proposed answers:\ / 1.\ \{a\} / 2.\ \{a\} / \ldots\ / For each proposed answer, write its number and Yes if it is correct or No if it is not.}
+\end{enumerate}
+In the first two, the model fills one masked position that is followed by an end-of-text token. In the third, its reply already contains the numbers, each followed by a masked position, and all of them are read in one pass. The list is read in both orders and the two scores are averaged. $P(\text{Yes})$ adds up the spellings with and without a capital and a leading space, and so does $P(\text{No})$. Each of the three scores is cut at $\pm 6.9$, the log-odds of 0.999. The Base models get the same questions as plain text (\texttt{Question:\ \ldots\ / Answer:}), and for them an answer also ends at a line break.
+
+\paragraph{How the constants were chosen.} All constants were fixed on development questions, before OpenFirst saw a test question. Both test sets had been opened before, for the baselines and for earlier versions of our method, but the choices below used no test question. One development set is the 50 questions of CoverageQA; with Dream, the comparison with EGI uses the 30 of them on which EGI had been run. The other is 120 further questions of the same kind, written for this project. The grid for $\beta$ was 1, 1.5, 1.75, 2, 2.25, 2.5 and 3 (Table~\ref{tab:grid}). The list of 16 tokens and the three ways of asking had the highest expected accuracy among 122 combinations at the recall of EGI, so their lead in Table~\ref{tab:choices} is optimistic. Chosen on a random half of the questions, such a combination gains 1.5 points on the other half over one way of asking and a list of 8 (mean over 48 random halves), against 2.5 when all questions serve for both. For open-ended requests we compared $T=4$ with $T=1$ on 30 development prompts and kept 4 (Table~\ref{tab:devopen}).
+
+\paragraph{Two identities.} Let $Z$ be the normalizer of Eq.~\eqref{eq:open}. For any distribution $r$ over the listed tokens, the objective in Eq.~\eqref{eq:goal} equals $\log Z-\mathrm{KL}(r\,\|\,q)$, so it is largest at $r=q$ and nowhere else. If $c(v)$ is the probability that a draft opened with $v$ is correct, then $a=\mathbb{E}_q[c]$, and differentiating Eq.~\eqref{eq:open} gives $da/d\beta=\mathrm{Cov}_q(s,c)$.
+
+\paragraph{Order of the later tokens.} Every step writes two positions. Until the text ends, they are the leftmost open one of the first 16 and one behind them. Beyond that, the order is random and prefers positions where the model is confident: a step picks the pair $\{i,j\}$ with probability proportional to $\exp(u_i+u_j)$, with
+\begin{equation}
+  u_i=c_i/0.15-18\,r_i.
+  \label{eq:order}
+\end{equation}
+Here $c_i$ is the probability of the likeliest token at position $i$ (at temperature $0.6$), and $r_i$ is the share of the text that writing position $i$ is expected to cut off: the probability of an end-of-text token there times the share of the words expected behind it. From the third step on, the leftmost open position gets a chance of at least $0.05\,b$, where $b$ is the probability that it holds a word; if the pairs would give it less, they are reweighted.
+
+\paragraph{Drafts that end at once.} If the usual sampler ends a draft at its first token, the draft keeps that end. This happened in 39 of 7{,}600 test drafts.
+
+\paragraph{SVP, the diversity score for open-ended requests.} An open-ended request has no list of correct answers, so we measure how far apart its eight drafts are in meaning. A draft is usable if it has at least three words, is not a refusal, and repeats less than 5\% of its four-grams. Let $w_i$ be 1 if draft $i$ is usable and 0 otherwise, and let $e_i$ be its normalized BGE-M3 embedding \citep{chen2024m3}. SVP, short for symmetric valid-pair diversity (the same filter is applied to every model), averages the distance over all 28 pairs and counts a pair with an unusable draft as zero:
+\begin{equation}
+  \mathrm{SVP}=\tfrac{1}{28}\textstyle\sum_{i<j}w_i\,w_j\,\bigl(1-e_i^{\top}e_j\bigr).
+  \label{eq:svp}
+\end{equation}
+We average it over seeds and then over prompts. SVP is 0 when fewer than two drafts are usable or when all usable ones are identical, and it rises when more drafts are usable or when the usable ones differ more. If pairs with an unusable draft were dropped instead of counted as zero, a decoder could break most of its drafts and still score high on the few that remain. For one set of eight drafts, SVP is the share of usable pairs times the mean distance inside them. Table~\ref{tab:open} gives both parts, and Table~\ref{tab:svp} compares OpenFirst with the other decoders on each. SVP does not say whether a draft is good, so we report it together with the share of broken drafts (Table~\ref{tab:open}) and blind ratings (Table~\ref{tab:quality}). Where we count ideas, usable drafts at distance 0.15 or less fall into the same cluster.
+% Same definition as "Open-ended answers" in docs/v3.4.3_sw_vcd_acl2027/MANUSCRIPT_V3.4.3_DRAFT.md. It belongs to the experimental setup; if that section keeps it, drop it here.
+
+\paragraph{The example in Figure~\ref{fig:method}.} The question is one of the 120 development questions of our own. Its eight drafts come from one seed of a confidence order that ranks positions before the top-$p$ cut; the baseline Det of our tables ranks them after it. The step log behind Section~\ref{sec:roles} and Table~\ref{tab:log} was written by the same version; for Det itself, Table~\ref{tab:late} gives the step of the first token on the test questions. The expected values are computed from the listed tokens and the answers they lead to.
