@@ -1,8 +1,50 @@
 # Pool: OpenFirst và các method khác cho dLLM
 
-## Đọc nhanh cho partner (24/12/2026, 23h30, đủ kết quả A30)
+## Đọc nhanh cho partner (26/12/2026, đã có kết quả B200)
 
-**Method chính bây giờ là OpenFirst.** Trước khi viết bản nháp nào, nó lập một bảng cho token đầu: viết nốt từng cách mở đầu, để mô hình tự chấm từng câu trả lời, làm phẳng xác suất rồi nhân với điểm tự chấm. Tám bản nháp rút token đầu từ bảng đó, độc lập với nhau, rồi viết tiếp bằng LFstart2. Không huấn luyện, không nhãn, không chấm lại sau khi viết. Một cấu hình cho cả LLaDA và Dream, khoá trước rồi mới chạy tập test, và chỉ chạy một lần.
+**Đọc [OPENFIRST.md](OPENFIRST.md) là đủ** (có [bản PDF](OPENFIRST.pdf), 5 trang): story, method ba bước, kết quả, và các thí nghiệm của partner làm bằng chứng cho từng câu của story.
+
+Story: OpenFirst giữ Acc và tăng số đáp án đúng khác nhau trong tám bản nháp.
+
+| Det → OpenFirst | Acc, % | Số đáp án đúng khác nhau | SVP, văn bản mở |
+|---|---|---|---|
+| LLaDA Instruct | 59,34 → 63,50 | 1,06 → 1,87 | 0,085 → 0,163 |
+| Dream Instruct | 51,24 → 67,84 | 0,99 → 2,27 | 0,089 → 0,181 |
+| Dream Base | 66,74 → 66,76 | 1,57 → 2,37 | 0,155 → 0,211 |
+| LLaDA Base | 59,54 → 59,61 | 1,54 → 2,69 | 0,172 → 0,203 |
+
+CoverageQA test (95 câu) và InfChat test (50 prompt), năm seed, riêng LLaDA Base hai seed. Trên hai mô hình Instruct, OpenFirst có trung bình cao nhất ở Acc, Recall@8, số đáp án và SVP. Chỗ chưa chắc: Acc hơn DAEDAL, TCT và SRD nhưng khoảng tin cậy còn chứa 0; Recall@8 trên LLaDA chỉ ngang EGI; Acc trên hai mô hình Base chỉ ngang Det.
+
+Dùng cho bài: [phần method tiếng Anh](openfirst/method.tex) ([xem PDF](openfirst/method.pdf)), [bảng LaTeX](paper_tables_5seeds.tex), [mọi bảng kèm khoảng tin cậy](BANG_CUOI_2026-12-26.md).
+
+### Cần partner quyết
+1. **Bốn chỗ OpenFirst lệch khoá Phase II**: luật của token đầu, thứ tự của 16 ô đầu, lượt chạy thêm để tự kiểm tra, canvas ngắn hơn. Đồng ý thì cần một phiên bản khoá mới; không đồng ý thì bản đúng khoá là LFstart2. Chỗ thứ hai nên giữ: bỏ nó thì bản nháp hỏng ở văn bản mở tăng từ 5,1% lên 11,2% (LLaDA) và từ 6,4% lên 17,1% (Dream).
+2. **RQ3 và đóng góp thứ ba** đổi từ RCD sang OpenFirst, RCD xuống phụ lục ghi là kết quả âm.
+
+### B200: phần nào đã có số
+Gói [b200/](b200/) đã chạy xong. Một số phần của `scripts/run_phase_c_expansion_b200.sh` vì vậy đã có số, không cần chạy lại:
+
+| Phần trong script của partner | Đã có từ gói này, trên CoverageQA test và InfChat test | Chưa có |
+|---|---|---|
+| Wave 1A: Instruct, nhiệt độ 0,6 | M3 và LFstart2, 5 seed | RCD, `lf_hnr`; bộ 30 câu ngắn |
+| Wave 1B: Qwen2.5 và Llama-3.1 Instruct, 0,6 | cả hai, 5 seed | bộ 30 câu ngắn |
+| Wave 2: nhiệt độ 1,0 | Qwen2.5 và Llama-3.1 Instruct, 5 seed | mô hình khuếch tán ở 1,0 (gói này có Det, TLC và LFstart2 ở 0,9, 1,2 và 1,5, chỉ trên CoverageQA, 2 seed); bộ 30 câu ngắn |
+| Wave 3: mô hình Base | ở 0,6: Det, EGI, TLC, TAPS, EOSER và M3 (Dream Base 5 seed, LLaDA Base 2 seed); Qwen2.5 và Llama-3.1 Base ở 0,6 và 1,0, 5 seed | RCD, `lf_hnr`; mô hình khuếch tán ở 1,0 |
+
+- `lf_hnr`: HNR cho các bản nháp nhìn nhau. Bên mình đã chốt tám bản nháp phải độc lập, nên HNR không còn là ứng viên. Nếu B200 chật thì bỏ bản này trước.
+- `lfstart2` trong bộ chạy của partner cùng luật với bản ở đây (đã đối chiếu mã: τ 0,15; λ 18; η 0,05; sàn từ bước 2, chỉ ở ô trái nhất).
+
+### Nếu chạy mã ở đây với `src/` mới
+Mọi số ở trên chạy với `src/` của commit `4a7f3c2`, và gói B200 mang sẵn bản đó. Từ `88c5279`, bộ lấy mẫu không còn trả `sample_probs`, `raw_probs` khi thứ tự là Det. OpenFirst, `beta0`, `nocheck` và `lead` dựng trên LFstart2 nên vẫn nhận đủ hai bảng này. Đối chứng `opendet` thì hỏng, trừ khi truyền `keep_full_probs=True`. Đã thử bằng một mô hình giả nhỏ: với thứ tự Det, bản cũ có bảng ở 8/8 bước, bản mới 0/8.
+
+### Chưa có trong repo
+- Kết quả từng câu. Repo này công khai nên chỉ đưa bảng tổng.
+- Script xếp hàng đợi trên máy chủ A30 (`go_*.sh`, `pull.sh`): chỉ chạy được trên máy đó.
+- 63 câu cuối của `newq2/newq2.jsonl` và 60 prompt mở (`newopen`) chưa mở lần nào, để dành cho lần kiểm sau. Xin đừng chạy trên chúng.
+
+## Lần đọc trước (24/12/2026, hai seed, chạy trên A30)
+
+Trước khi viết bản nháp nào, OpenFirst lập một bảng cho token đầu: viết nốt từng cách mở đầu, để mô hình tự chấm từng câu trả lời, làm phẳng xác suất rồi nhân với điểm tự chấm. Tám bản nháp rút token đầu từ bảng đó, độc lập với nhau, rồi viết tiếp bằng LFstart2. Không huấn luyện, không nhãn, không chấm lại sau khi viết. Một cấu hình cho cả LLaDA và Dream, khoá trước rồi mới chạy tập test, và chỉ chạy một lần.
 
 | Tập test, seed 404 và 505 | LLaDA Acc | LLaDA Recall@8 | LLaDA SVP | Dream Acc | Dream Recall@8 | Dream SVP |
 |---|---|---|---|---|---|---|
@@ -26,41 +68,16 @@ Acc và Recall@8: CoverageQA, 95 câu. SVP: InfChat, 50 prompt. † là trung b�
 | Luật riêng của token đầu nâng Recall@8 | +1,2 [−1,4; 3,9], không đạt | **+4,4** [1,5; 7,7] |
 | Thứ tự của phần còn lại nâng Acc | +0,4 [−0,7; 1,7], không đạt | +0,8 [−0,9; 2,5], không đạt |
 
-Hai điều rút ra. Với câu trả lời ngắn, viết token đầu trước là đủ, phần còn lại theo thứ tự nào cũng gần như nhau. Với văn bản mở, chỉ đổi thứ tự (LFstart2) thì SVP ngang EGI và M3; phần hơn của OpenFirst đến từ những gì nó thêm vào, chưa tách được là phần nào.
+Hai điều rút ra. Với câu trả lời ngắn, viết token đầu trước là đủ, phần còn lại theo thứ tự nào cũng gần như nhau. Với văn bản mở, chỉ đổi thứ tự (LFstart2) thì SVP ngang EGI và M3; phần hơn của OpenFirst đến từ những gì nó thêm vào. Lượt B200 đã tách được: viết 16 ô đầu từ trái sang làm giảm bản nháp hỏng.
 
-### Đọc theo thứ tự
+### Đọc thêm, theo thứ tự
 1. [BANG_CUOI_2026-12-24.md](BANG_CUOI_2026-12-24.md): kết luận, tiêu chí khoá trước và chín bảng cho bài. Bản LaTeX: [paper_tables.tex](paper_tables.tex).
 2. [STORY_OPENFIRST.md](STORY_OPENFIRST.md): story khi OpenFirst là method chính, theo khung của doc 01. Ít thời gian thì đọc mục 3 (ba việc của độ tự tin), 6 (kết quả), 8 (giữ gì, đổi gì) và 9 (bốn chỗ lệch khoá).
 3. [lfcode/PREREG_FIRST.md](lfcode/PREREG_FIRST.md): phương pháp, cách chọn hằng số và tiêu chí, khoá lúc 16:31.
 4. [lfcode/openfirst.py](lfcode/openfirst.py): mã của phương pháp. Bản LaTeX: [figures/algorithm.tex](figures/algorithm.tex).
 5. [lfcode/PREDICT_ABLATION.md](lfcode/PREDICT_ABLATION.md): dự đoán cho các bản bỏ từng phần, ghi lại trước khi chúng chạy, và kết quả đối chiếu. Hình: `figures/fig_laws`.
-6. [b200/HUONG_DAN.md](b200/HUONG_DAN.md) và [lfcode/PREREG_B200.md](lfcode/PREREG_B200.md): những phép chạy còn thiếu cho bài, gói trong một lệnh.
+6. [b200/HUONG_DAN.md](b200/HUONG_DAN.md) và [lfcode/PREREG_B200.md](lfcode/PREREG_B200.md): những phép chạy trên B200, đã chạy xong ngày 26/12.
 7. Đọc thêm, không bắt buộc. Phân tích trên 50 câu dev, viết trước khi khoá, nên có lẫn số của bản thử trước (`ftl`): [vai trò của token đầu](../reports/OpenFirst%20-%20vai%20trò%20của%20token%20đầu%20trên%20DEV50.md) (giữ nguyên token đầu rồi sinh lại phần sau), [quyết định sau phản biện](../reports/OpenFirst%20-%20quyết%20định%20sau%20phản%20biện%20với%20Research.md) (có công thức và chi phí), [phản biện](../reports/Phản%20biện%20OpenFirst%20với%20Opus%205.6.md), [kế hoạch đối chứng](../reports/OpenFirst%20-%20kế%20hoạch%20đối%20chứng%20F3%20DEV.md). Các liên kết tới `results/research_exchange_20261224/` trong đó không mở được, vì là kết quả từng câu.
-
-### Cần partner quyết
-1. **Bốn chỗ OpenFirst lệch khoá Phase II**: luật của token đầu, thứ tự của 16 ô đầu, lượt chạy thêm để tự chấm, canvas ngắn hơn. Đồng ý thì cần một phiên bản khoá mới; không đồng ý thì bản đúng khoá là LFstart2. Chỗ thứ hai không cho thấy tác dụng với câu trả lời ngắn, nên có thể bỏ để gần khoá hơn; khi đó phải chọn lại trên câu dev và khoá lại.
-2. **RQ3 và đóng góp thứ ba** đổi từ RCD sang OpenFirst, RCD xuống phụ lục ghi là kết quả âm.
-3. **Ai chạy phần nào trên B200**, vì hai kế hoạch đang trùng một phần.
-
-### B200: hai kế hoạch trùng ở đâu
-| Phần | `scripts/run_phase_c_expansion_b200.sh` | Gói [b200/](b200/) | Trùng |
-|---|---|---|---|
-| Dream Base, LLaDA Base | CoverageQA, nhiệt độ 0,6 và 1,0; seed 404, 505 | CoverageQA và InfChat, nhiệt độ 0,6; thêm OpenFirst, LFstart2, DAEDAL, TCT, SRD; Dream Base 5 seed, LLaDA Base 2 seed | Det, EGI, TLC, TAPS, EOSER, M3 ở nhiệt độ 0,6, CoverageQA, seed 404 và 505 |
-| Qwen2.5, Llama-3.1 | nhiệt độ 0,6 và 1,0; seed 404, 505 | như vậy, 5 seed | toàn bộ phần CoverageQA; phần InfChat của bản Instruct |
-| LLaDA, Dream Instruct | M3, RCD, LFstart2, LF-HNR ở seed 404, 505; tám bản ở nhiệt độ 1,0 | seed 606, 707, 808; bỏ từng phần; nhiệt độ 0,9, 1,2 và 1,5 | gần như không |
-
-- **Gợi ý:** để gói này chạy phần Base và phần trái sang phải, vì có thêm OpenFirst, InfChat và nhiều seed hơn. Partner giữ phần Instruct (Wave 1A và Wave 2 của hai mô hình khuếch tán). M3 và LFstart2 trên cả hai tập test, seed 404 và 505, đã có số từ A30 ở bảng trên, nên Wave 1A bỏ được hai bản này trên CoverageQA và InfChat.
-- Chạy chung một card thì thêm `WORKERS=4` trước lệnh của gói này để chừa bộ nhớ.
-- `lf_hnr`: HNR cho các bản nháp nhìn nhau. Bên mình đã chốt tám bản nháp phải độc lập, nên HNR không còn là ứng viên. Nếu B200 chật thì bỏ bản này trước.
-- `lfstart2` trong bộ chạy của partner cùng luật với bản ở đây (đã đối chiếu mã: τ 0,15; λ 18; η 0,05; sàn từ bước 2, chỉ ở ô trái nhất).
-
-### Nếu chạy mã ở đây với `src/` mới
-Mọi số ở trên chạy với `src/` của commit `4a7f3c2`, và gói B200 mang sẵn bản đó. Từ `88c5279`, bộ lấy mẫu không còn trả `sample_probs`, `raw_probs` khi thứ tự là Det. OpenFirst, `beta0`, `nocheck` và `lead` dựng trên LFstart2 nên vẫn nhận đủ hai bảng này. Đối chứng `opendet` thì hỏng, trừ khi truyền `keep_full_probs=True`. Đã thử bằng một mô hình giả nhỏ: với thứ tự Det, bản cũ có bảng ở 8/8 bước, bản mới 0/8.
-
-### Chưa có trong repo
-- Các bản bỏ từng phần trên InfChat, seed 606 tới 808, mô hình Base, đường nhiệt độ và gấp đôi số bước: nằm trong gói B200, chưa chạy.
-- Kết quả từng câu. Repo này công khai nên chỉ đưa bảng tổng.
-- 63 câu cuối của `newq2/newq2.jsonl` và 60 prompt mở (`newopen`) chưa mở lần nào, để dành cho lần kiểm sau. Xin đừng chạy trên chúng.
 
 ---
 
@@ -89,7 +106,7 @@ Phần dưới ghi lại các method đã thử trước OpenFirst. Thẻ chi ti
 | M3 + sàn của LFstart2 (`m3_lf`) | Few-shot: chỉ ngang LFstart2 (Acc −1,25, Recall −0,03). Văn bản mở dev: SVP cao nhất nhưng chưa tách khỏi M3 (p = 0,108) | **bỏ theo yêu cầu**, nửa chat chưa chấm |
 | **LFstart2 có phần mở đầu (`open`)** | 120 câu mới chưa model nào thấy, tiêu chí khóa trước. LLaDA gộp hai prompt: Acc 84,7, Recall 32,7. So với LFstart2: Acc −0,99 [−3,91, 1,88], Recall +10,4 [8,3, 12,5]. So với EGI: Acc +10,1, Recall +10,5. So với M3: Acc −1,51 [−4,69, 1,56], Recall +11,9. Dream (prompt chat): Acc 85,0, Recall 33,2, so với LFstart2 Recall +10,7, so với EGI +7,3 và Acc +17,6 | **đạt tiêu chí cải tiến LFstart2 trên câu hỏi đóng, cả hai model**; Recall hơn mọi baseline; chưa chứng minh được Acc không kém M3 quá 3 điểm trên LLaDA. Đổi luật của token mở đầu và 8 lượt không còn độc lập. Tập test, cả hai model: T1, T3 đạt, T2 (biên Acc) trượt |
 | LFstart2 + chia ngân sách (`budget`), method chính tới trưa 24/12 | Tập test CoverageQA, LLaDA, 95 câu × 2 seed, tiêu chí khoá trước: Acc 63,95, Recall 13,84. So với EGI: Acc +10,0 [6,1, 14,1], Recall +1,97 [0,19, 3,67]. So với M3: Acc +3,9 [−0,3, 8,1], Recall +4,8 [3,4, 6,4]. Dream, cùng 95 câu: Acc 64,54, Recall 14,90; so với EGI: Acc +17,1 [12,7, 21,8], Recall +2,76 [1,57, 4,03]; so với M3: Acc +3,4 [−0,5, 7,5], Recall +4,4 [2,3, 7,2] | **LLaDA đạt cả T1–T6** (InfChat test: SVP 0,165, hơn EGI 0,023 [0,006; 0,041], hơn M3 0,024 [0,009; 0,041]); **Dream đạt cả T1–T6** (SVP 0,186, hơn EGI 0,035 [0,016; 0,053], hơn M3 0,046 [0,026; 0,066]; T2 kiểm so với cả M3 và Det). **Đã thay bằng OpenFirst**: các bản nháp của `budget` chia nhau token đầu, nên không độc lập |
-| **OpenFirst (`openfirst`), method chính từ 16:31 ngày 24/12** | Xem bảng ở đầu trang và [bảng cuối](BANG_CUOI_2026-12-24.md) | **Mỗi mô hình trượt một tiêu chí chính** (LLaDA: Recall@8 hơn EGI; Dream: Acc hơn SRD), năm tiêu chí còn lại đạt trên cả hai. Bỏ từng phần: tự chấm cần thật trên cả hai; luật riêng của token đầu chỉ rõ trên Dream; thứ tự phần còn lại không cho thấy tác dụng |
+| **OpenFirst (`openfirst`), method chính từ 16:31 ngày 24/12** | Xem bảng ở đầu trang và [bảng cuối với 5 seed](BANG_CUOI_2026-12-26.md) | **Với 5 seed, Dream đạt cả bảy tiêu chí khoá trước, LLaDA đạt sáu** (trượt Recall@8 hơn EGI một cách chắc chắn). Với 2 seed, Dream còn trượt Acc hơn SRD. Bỏ từng phần: tự chấm giữ Acc trên cả hai; bỏ luật riêng của token đầu thì số đáp án đúng giảm; bỏ viết 16 ô đầu từ trái sang thì bản nháp hỏng ở văn bản mở tăng |
 
 ## Thứ tự kiểm chứng tiếp (lập ngày 23/12, trước OpenFirst; chưa xếp lại)
 | Hạng | Method | Giữ luật token / độc lập | Bằng chứng hiện có | Chi phí thử | Trạng thái |

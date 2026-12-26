@@ -1,0 +1,45 @@
+% Method section of OpenFirst: the version behind every number in ../paper_tables_5seeds.tex (code: ../lfcode/openfirst.py). Needs amsmath, graphicx, algorithm, algpseudocode.
+\section{OpenFirst}
+\label{sec:method}
+
+OpenFirst aims at more different correct answers with no loss of accuracy. The two goals are compatible, because accuracy counts the correct drafts and diversity counts the answers they are spread over. The place to act is the first token: in a short answer it largely settles which answer the draft gives, yet a confidence-ordered decoder leaves it to the end. With both Instruct models, it is written in the last two of 32 steps on every CoverageQA question where the drafts disagree about it. OpenFirst writes it first, and has the model check the possible openings before any draft starts (Figure~\ref{fig:method}).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=.86\textwidth]{fig_method.pdf}
+\caption{One development question through the three steps (LLaDA). Left: the model's confidence in each first token, labeled with the answer it is completed to. Middle: the model's own check of that answer. Right: the chance that a draft opens with it. Tesla is a correct answer that the check scores too low.}
+\label{fig:method}
+\end{figure*}
+
+\paragraph{List.} One pass over the empty canvas gives the distribution of the first token. We keep the content tokens inside top-$p$ $0.95$, at most 16, and call them the openings $V$, with probabilities $p(v)$.
+
+\paragraph{Check.} Two greedy passes complete each opening $v$ into a short answer $a_v$. The model then answers three Yes/No questions about it: does $a_v$ meet every condition in the question, is it correct as a reply in a dialog, and is it correct when all candidate answers are listed together. The score $s(v)$ is the mean of $\log P(\text{Yes})-\log P(\text{No})$ over the three.
+
+\paragraph{Write.} Each draft draws its first token from
+\begin{equation}
+  q(v)\propto p(v)^{1/4}\,\exp\bigl(\beta\,s(v)\bigr),\qquad v\in V,\quad \beta=2.5,
+  \label{eq:open}
+\end{equation}
+independently of the other drafts, and writes its first 16 tokens from left to right. The rest follows the randomized confidence order of \textsc{LFstart}. Every token after the first keeps the sampling law of the baselines.
+
+Each factor of Equation~\ref{eq:open} has one job. The first, $p(v)^{1/4}$, brings diversity: it pulls the probabilities closer together, so that rarer answers get a chance. In Figure~\ref{fig:method}, Toyota is 33 times as likely as Chrysler before this factor and 2.4 times as likely after it. The second, $\exp(\beta s(v))$, keeps accuracy: it all but removes the openings whose answers the model itself rejects, such as Toyota and Honda, which hold more than half of the probability. The check can do this because it judges better than the confidence does. On the development questions of CoverageQA, it puts a correct opening above a wrong one in 83\% (LLaDA) and 84\% (Dream) of the pairs, confidence in only 62\% and 63\%. Table~\ref{tab:factors} adds the two factors one at a time.
+
+\paragraph{Open-ended requests.} A request for a poem has no answer to check. If fewer than half of the completions end within 12 tokens, we skip the check and set $s(v)=0$, which leaves the flattened confidence $p(v)^{1/4}$.
+
+\paragraph{Cost.} Listing and checking are paid from the decoding budget. Eight drafts take 252 (LLaDA) and 251 (Dream) sequences in total, against 256 for confidence order, but in 38 and 40 batched calls instead of 32. All settings were fixed on development questions and are the same for all four models.
+
+% Appendix
+\begin{algorithm}[t]
+\caption{OpenFirst}
+\label{alg:openfirst}
+\begin{algorithmic}[1]
+\Require question $x$, number of drafts $K$
+\State $V, p \gets$ likely first tokens on the empty canvas
+\State for each $v\in V$: $a_v \gets$ greedy completion of $v$, \; $s_v \gets$ mean log-odds of Yes over three checks of $a_v$
+\State $q \gets \operatorname{softmax}\bigl(\tfrac14\log p+\beta s\bigr)$
+\State for $k=1,\dots,K$: draw $v_k\sim q$, \; $y_k \gets \textsc{Decode}(x;\ \text{first token } v_k,\ \text{left to right for 16 tokens})$
+\State \Return $y_1,\dots,y_K$
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Implementation details of OpenFirst.} (i)~The eight likeliest openings are completed first and decide whether a request is open-ended; an open-ended request keeps these eight. (ii)~Each log-odds is cut at $\pm 6.9$, a probability of $0.999$. (iii)~If only one opening is inside top-$p$, there is nothing to decide and the token keeps its usual law. (iv)~If the usual sampler ends a draft at its first token, the draft keeps that end; this happened in 39 of 7{,}600 test drafts. (v)~Every step writes two tokens. While the first 16 positions are filled from the left, the second token of each step comes from behind them, in the order of \textsc{LFstart}. (vi)~After $R$ sequences for listing and checking, $\lfloor (256-R)/8\rfloor$ steps are left for the eight drafts ($512$ for open-ended requests), with two canvas positions per step.

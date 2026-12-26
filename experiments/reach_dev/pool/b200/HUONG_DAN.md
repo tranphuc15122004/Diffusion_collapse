@@ -1,5 +1,7 @@
 # Chạy trên B200: một lệnh
 
+> Gói này đã chạy xong ngày 26/12/2026, kết quả ở [BANG_CUOI_2026-12-26.md](../BANG_CUOI_2026-12-26.md). Hướng dẫn dưới đây giữ lại để dựng lại khi cần.
+
 Đặt `openfirst_b200.tar.gz` lên máy B200, vào thư mục chứa nó rồi gõ:
 
 ```bash

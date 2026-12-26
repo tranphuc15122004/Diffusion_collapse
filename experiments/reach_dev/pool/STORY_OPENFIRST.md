@@ -1,5 +1,7 @@
 # Đáp án nào còn tiếp cận được khi đổi decoder? (bản đề xuất khi OpenFirst là method chính)
 
+> Bản ngắn, số 5 seed: [OPENFIRST.md](OPENFIRST.md). Bài dưới đây là bản dài với số 2 seed, giữ lại để tra cứu.
+
 Viết ngày 24/12/2026, theo khung của [doc 01 v3.4.3](../../../docs/v3.4.3_sw_vcd_acl2027/01_PROBLEM_SCOPE_AND_PAPER_STORY.md). Giữ tên bài, cách đo và ba đóng góp của partner; đổi RQ3 và phần phương pháp. Chưa sửa file nào của partner.
 
 Số trong bài này là số trên tập test (CoverageQA 95 câu, InfChat 50 prompt, seed 404 và 505, tám bản nháp), trừ chỗ ghi "dev". Khoảng trong ngoặc vuông là khoảng tin cậy 95% theo cặp.
