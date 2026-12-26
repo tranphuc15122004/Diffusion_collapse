@@ -42,7 +42,7 @@ Mọi số ở trên chạy với `src/` của commit `4a7f3c2`, và gói B200 m
 ### Chưa có trong repo
 - Kết quả từng câu. Repo này công khai nên chỉ đưa bảng tổng.
 - Script xếp hàng đợi trên máy chủ A30 (`go_*.sh`, `pull.sh`): chỉ chạy được trên máy đó.
-- 63 câu cuối của `newq2/newq2.jsonl` và 60 prompt mở (`newopen`) chưa mở lần nào, để dành cho lần kiểm sau. Xin đừng chạy trên chúng.
+- Hai tập để dành cho lần kiểm cuối. 63 câu cuối của `newq2/newq2.jsonl` chưa chạy lần nào. 60 prompt mở (`newopen`) thì đã chạy một phần: đêm 23/12 sinh bản nháp cho 41 prompt, trên LLaDA, một seed, với EGI, TLC và ba bản thử có trước OpenFirst. Chưa ai chấm hay đọc các bản nháp đó ([PREREG.md](lfcode/PREREG.md), tiêu chí N4). 19 prompt còn lại chưa chạy.
 
 ## Lần đọc trước (24/12/2026, hai seed, chạy trên A30)
 
@@ -87,6 +87,7 @@ Phần dưới ghi lại các method đã thử trước OpenFirst, kể cả M3
 
 - Kết quả tập test của `budget`, method chính cho tới trưa 24/12: [TONG_HOP_2026-12-24.md](TONG_HOP_2026-12-24.md).
 - Phân tích từ gốc: [THINKING.md](THINKING.md). Story viết cho `budget`, kèm phần đo tường stop và danh sách bài liên quan: [STORY_UPGRADE.md](STORY_UPGRADE.md). Báo cáo khảo cứu: [Pool method mới cho dLLM](../reports/Pool%20method%20mới%20cho%20dLLM.md).
+- Thêm ngày 25/12: mã phân tích phát lại trên log có sẵn ([offline/](offline/README.md)), [nhật ký chạy đêm 24/12](NIGHT_2026-12-24.md) và ghi chú gốc của các đợt khảo cứu: [pool method mới](../research_notes/Pool%20method%20mới%20cho%20dLLM/), [LF065 và phân tầng](../research_notes/Cải%20tiến%20LF065%20với%20phân%20tầng/), [PCD](../research_notes/Hoàn%20thiện%20phương%20pháp%20PCD/).
 - Nhánh chính theo thời gian: ghép với M3 (bỏ 22:32 ngày 23/12), cải tiến LFstart2 thành `open` rồi `budget` (tới trưa 24/12), rồi OpenFirst, vẫn dựng trên LFstart2 nhưng các bản nháp độc lập.
 
 ## Đã có kết quả
