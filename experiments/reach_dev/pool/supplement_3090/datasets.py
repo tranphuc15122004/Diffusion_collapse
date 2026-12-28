@@ -17,6 +17,7 @@ HERE = Path(__file__).resolve().parent
 SPLIT_MANIFEST = ROOT / "configs" / "split_manifest.json"
 NEWQ2_PATH = ROOT / "experiments" / "reach_dev" / "pool" / "newq2" / "newq2.jsonl"
 DEFAULT_NEWOPEN_PATH = ROOT / "experiments" / "reach_dev" / "pool" / "newopen" / "newopen.jsonl"
+NOVELTYBENCH_OPEN_PATH = HERE / "data" / "noveltybench_open_60.jsonl"
 SHARED_PREFIX_PATH = HERE / "data" / "shared_prefix_40.jsonl"
 SHORT_24_PATH = ROOT / "data" / "short_answer_suite.jsonl"
 SHORT_30_PATH = ROOT / "data" / "short_test_30.jsonl"
@@ -48,7 +49,9 @@ def resolve_newopen_path() -> Path:
     env_p = os.environ.get("NEWOPEN_PATH")
     if env_p:
         return Path(env_p)
-    return DEFAULT_NEWOPEN_PATH
+    if DEFAULT_NEWOPEN_PATH.exists():
+        return DEFAULT_NEWOPEN_PATH
+    return NOVELTYBENCH_OPEN_PATH
 
 
 def load_dataset(name: str) -> list[dict[str, Any]]:

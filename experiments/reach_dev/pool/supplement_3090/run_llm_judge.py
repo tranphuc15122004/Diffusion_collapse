@@ -8,6 +8,7 @@ Supported providers (stdlib urllib only, no extra SDK required):
   - openai:    Chat Completions API (also supports any OpenAI-compatible `--base-url`)
   - gemini:    Google Generative Language API (`generateContent`)
   - anthropic: Anthropic Messages API (`v1/messages`)
+  - codex_cli: Local `codex exec` CLI (no API key needed, e.g. `--model gpt-6-luna`)
 """
 
 from __future__ import annotations
@@ -17,6 +18,8 @@ import concurrent.futures
 import json
 import os
 import re
+import subprocess
+import tempfile
 import threading
 import time
 import urllib.error
@@ -28,6 +31,16 @@ DEFAULT_API_KEY_ENV = {
     "openai": "OPENAI_API_KEY",
     "gemini": "GEMINI_API_KEY",
     "anthropic": "ANTHROPIC_API_KEY",
+}
+
+CODEX_JUDGE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "score": {"type": "integer", "minimum": 1, "maximum": 5},
+        "reason": {"type": "string"},
+    },
+    "required": ["score", "reason"],
+    "additionalProperties": False,
 }
 
 
@@ -113,6 +126,58 @@ def _extract_response_text(provider: str, data: dict[str, Any]) -> str:
     raise ValueError(f"Unsupported provider '{provider}'")
 
 
+def call_codex_cli(
+    model: str,
+    prompt: str,
+    *,
+    timeout: float = 90.0,
+    max_retries: int = 3,
+) -> tuple[int, str]:
+    """Invoke local `codex exec` non-interactively in an isolated read-only /tmp sandbox."""
+    last_err: Exception | None = None
+    for attempt in range(max_retries):
+        try:
+            with tempfile.TemporaryDirectory(prefix="codex_judge_") as tmpdir:
+                schema_p = Path(tmpdir) / "schema.json"
+                out_p = Path(tmpdir) / "out.txt"
+                schema_p.write_text(json.dumps(CODEX_JUDGE_SCHEMA), encoding="utf-8")
+                cmd = [
+                    "codex", "exec",
+                    "-m", model,
+                    "--ephemeral",
+                    "--ignore-user-config",
+                    "--ignore-rules",
+                    "-s", "read-only",
+                    "-C", "/tmp",
+                    "--skip-git-repo-check",
+                    "--output-schema", str(schema_p),
+                    "-o", str(out_p),
+                    "-",
+                ]
+                proc = subprocess.run(
+                    cmd,
+                    input=prompt,
+                    text=True,
+                    capture_output=True,
+                    timeout=timeout,
+                    check=False,
+                )
+                if proc.returncode == 0 and out_p.exists():
+                    raw = out_p.read_text(encoding="utf-8").strip()
+                    if raw:
+                        return parse_score_json(raw)
+                detail = (proc.stderr or proc.stdout or "").strip()[:240]
+                raise RuntimeError(f"codex exec failed (rc={proc.returncode}): {detail}")
+        except Exception as exc:
+            last_err = exc
+            if attempt < max_retries - 1:
+                time.sleep(min(20.0, 2.0 ** (attempt + 1)))
+                continue
+            raise
+    assert last_err is not None
+    raise last_err
+
+
 def call_judge(
     provider: str,
     model: str,
@@ -123,6 +188,8 @@ def call_judge(
     timeout: float = 60.0,
     max_retries: int = 4,
 ) -> tuple[int, str]:
+    if provider == "codex_cli":
+        return call_codex_cli(model, prompt, timeout=max(timeout, 90.0), max_retries=min(max_retries, 3))
     url, headers, payload = _build_request(provider, model, api_key, prompt, base_url=base_url)
     body = json.dumps(payload).encode("utf-8")
     last_err: Exception | None = None
@@ -190,10 +257,13 @@ def run_judge(
         print(f"Dry run: total={len(tasks)}, already_done={len(done)}, pending={len(pending)}, provider={provider}, model={model}")
         return {"total": len(tasks), "already_done": len(done), "pending": len(pending), "written": 0, "failed": 0}
 
-    key_var = api_key_env or DEFAULT_API_KEY_ENV[provider]
-    key = api_key if api_key is not None else os.environ.get(key_var, "")
-    if not key:
-        raise RuntimeError(f"Missing API key. Set environment variable {key_var} (or pass --api-key-env).")
+    if provider == "codex_cli":
+        key = ""
+    else:
+        key_var = api_key_env or DEFAULT_API_KEY_ENV[provider]
+        key = api_key if api_key is not None else os.environ.get(key_var, "")
+        if not key:
+            raise RuntimeError(f"Missing API key. Set environment variable {key_var} (or pass --api-key-env).")
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     lock = threading.Lock()
@@ -227,7 +297,7 @@ def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description="Multi-provider blind LLM judge runner (Group A5)")
     ap.add_argument("--tasks", required=True, help="llm_judge_tasks.jsonl from blind_judge_prep.py prepare")
     ap.add_argument("--out", required=True, help="Output JSONL ratings path")
-    ap.add_argument("--provider", choices=("openai", "gemini", "anthropic"), required=True)
+    ap.add_argument("--provider", choices=("openai", "gemini", "anthropic", "codex_cli"), required=True)
     ap.add_argument("--model", required=True)
     ap.add_argument("--base-url", default=None, help="Optional API base URL (e.g. OpenAI-compatible endpoint)")
     ap.add_argument("--api-key-env", default=None, help="Override API key environment variable name")

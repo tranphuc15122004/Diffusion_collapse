@@ -107,6 +107,22 @@ STAGES: dict[str, tuple[str, bool, list[tuple[tuple[str, ...], tuple[str, ...], 
             (("llada2_mini",), ("covtest",), ("llada2_det", "llada2_ord20", "llada2_openfirst"), (404, 505)),
         ],
     ),
+    "ref_local": (
+        "Local 2-seed reference (covtest 7 arms seeds 404/505 + inftest 5 arms seed 404 & openfirst 505) for A1/A2/A3b-d/A5/B1/B3 without merged/",
+        False,
+        [
+            (TWO, ("covtest",), ("openfirst", "beta0", "det_post", "egi_paper", "daedal", "tct", "tlc_off32"), (404, 505)),
+            (TWO, ("inftest",), ("openfirst", "det_post", "egi_paper", "tlc_off32", "daedal"), (404,)),
+            (TWO, ("inftest",), ("openfirst",), (505,)),
+        ],
+    ),
+    "ref_hot": (
+        "Local 1-seed hot0..3 + lead reference on covtest (seed 404) for A3a length-stratified audit",
+        False,
+        [
+            (TWO, ("covtest",), ("lead", "hot0", "hot1", "hot2", "hot3"), (404,)),
+        ],
+    ),
 }
 
 
@@ -117,7 +133,7 @@ def est_seconds_3090(model: str, data: str, arm: str) -> float:
         return 11.0 if arm == "ar_openfirst" else 2.5
     if model == "llada2_mini":
         return 18.0
-    if arm in ("daedal", "daedal_topp", "tct_topp"):
+    if arm in ("daedal", "daedal_topp", "tct", "tct_topp"):
         return base * 0.45
     if arm == "srd":
         return base * 0.25

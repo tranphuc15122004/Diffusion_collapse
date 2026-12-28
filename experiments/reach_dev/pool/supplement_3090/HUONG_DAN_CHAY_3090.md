@@ -107,6 +107,9 @@ bash experiments/reach_dev/pool/supplement_3090/run_3090.sh B4
 # Rất nên chạy (~4h tổng): C1 (AR+OpenFirst) + C3 (heuristic sensitivity) + C2a_abl (LLaDA Base ablation)
 bash experiments/reach_dev/pool/supplement_3090/run_3090.sh C1,C3,C2a_abl
 
+# Tự chủ 100% không cần đợi merged/ từ coauthor (B2c mặc định dùng NB-WildChat noveltybench_open_60.jsonl):
+bash experiments/reach_dev/pool/supplement_3090/run_3090.sh B2c,ref_local,ref_hot
+
 # Tùy chọn chạy thêm (~3–4h trên 3090+A4000 gộp): C2b (LLaDA2.0-mini block-diffusion)
 bash experiments/reach_dev/pool/supplement_3090/run_3090.sh C2b
 

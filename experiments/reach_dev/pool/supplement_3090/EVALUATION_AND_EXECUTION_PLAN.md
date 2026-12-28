@@ -90,6 +90,6 @@ Ngày lập: 2026-12-26
 
 ---
 
-## 6. Hai tệp cần xin riêng từ Coauthor (không có trên repo công khai)
-1. **`merged/`** (`cells_slim.jsonl.gz`, `sims.json`, `bang_gop.json`) → dùng cho A1, A2 (`equal-hit` / loại `covqa_016`), A3, A5 và ghép report.
-2. **`newopen.jsonl`** (60 prompt mở chưa mở) → dùng cho B2c.
+## 6. Tự chủ 100% khi chưa có tệp riêng từ Coauthor (cập nhật 2026-12-27)
+1. **`B2c` mặc định dùng `noveltybench_open_60.jsonl`** (trích tất định từ **`NB-WildChat`** của `yimingzhang/novelty-bench`, 60 prompt thuần văn bản mở; không dùng `NB-Curated` vì `56/100` câu trả lời người thật chỉ `1–2` từ). Vẫn ưu tiên `NEWOPEN_PATH` nếu sau này nhận `newopen.jsonl`.
+2. **`ref_local` (`3.260` ô) & `ref_hot` (`950` ô)** tự tạo dữ liệu tham chiếu 2 seed (`404, 505`) / 1 seed (`404`) cho A1, A2, A3, chuẩn bị A5 và ghép hiệu cặp B1/B3 mà không cần đợi `merged/`. Nếu sau này nhận `merged/` 5 seed từ coauthor thì chạy lại `group_a --merged` (~1 phút) để khớp đúng `BANG_CUOI_2026-12-26.md`.

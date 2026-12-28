@@ -324,9 +324,24 @@ def test_configurable_table_force_kind() -> None:
 
 
 def test_plan_3090_stages_expand() -> None:
-    for st in ("smoke", "B1", "B2a", "B2b", "B3", "B4", "C1", "C3", "C2a_abl", "C2b"):
+    for st in ("smoke", "B1", "B2a", "B2b", "B2c", "B3", "B4", "C1", "C3", "C2a_abl", "C2b", "ref_local", "ref_hot"):
         cells, _ = plan_3090.expand_stage(st, skip_missing=True)
         assert len(cells) > 0, f"Stage {st} expanded to 0 cells"
+
+
+def test_noveltybench_open_60_schema_and_no_overlap() -> None:
+    rows = datasets.load_dataset("newopen")
+    assert len(rows) == 60
+    ids = [r["id"] for r in rows]
+    assert len(ids) == len(set(ids))
+    assert all(i.startswith("nbwc_") for i in ids)
+    inf_set = {r["query"].lower().strip() for r in datasets.load_dataset("inftest") + datasets.load_dataset("infdev")}
+    for r in rows:
+        q = r["query"]
+        assert r["dataset"] == "infinity_chat"
+        assert r["split"] == "unopened"
+        assert "\n" not in q and q.isascii() and len(q.split()) >= 6
+        assert q.lower().strip() not in inf_set
 
 
 def test_run_llm_judge_parse_and_resume_roundtrip(tmp_path: Path) -> None:
@@ -352,4 +367,26 @@ def test_run_llm_judge_parse_and_resume_roundtrip(tmp_path: Path) -> None:
     assert mock_open.call_count == 2
     saved = [json.loads(l) for l in out_p.read_text().splitlines() if l.strip()]
     assert {r["blind_id"]: r["score"] for r in saved} == {"b_0000": 5, "b_0001": 3, "b_0002": 3}
+
+
+def test_run_llm_judge_codex_cli_mock(tmp_path: Path) -> None:
+    from experiments.reach_dev.pool.supplement_3090 import run_llm_judge
+
+    tasks_p = tmp_path / "tasks.jsonl"
+    out_p = tmp_path / "codex_ratings.jsonl"
+    tasks_p.write_text(json.dumps({"blind_id": "b_0000", "judge_prompt": "rate this"}) + "\n")
+
+    def _fake_run(cmd, **kw):
+        out_file = Path(cmd[cmd.index("-o") + 1])
+        out_file.write_text('{"score": 4, "reason": "clear"}', encoding="utf-8")
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    with patch("experiments.reach_dev.pool.supplement_3090.run_llm_judge.subprocess.run", side_effect=_fake_run) as mock_run:
+        stats = run_llm_judge.run_judge(tasks_p, out_p, "codex_cli", "gpt-6-luna", workers=1)
+    assert stats["written"] == 1 and stats["failed"] == 0
+    assert mock_run.call_count == 1
+    cmd_used = mock_run.call_args[0][0]
+    assert "codex" in cmd_used and "gpt-6-luna" in cmd_used and "--ephemeral" in cmd_used
+    saved = json.loads(out_p.read_text().strip())
+    assert saved["score"] == 4 and saved["provider"] == "codex_cli" and saved["model"] == "gpt-6-luna"
 
