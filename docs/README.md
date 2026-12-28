@@ -1,6 +1,15 @@
-# Tài liệu nghiên cứu hiện hành · v3.4.3
+# Tài liệu nghiên cứu hiện hành · Kế hoạch Nâng cấp ACL Main `4.5/5` (`2026-12-28`)
 
-[Điểm bắt đầu](v3.4.3_sw_vcd_acl2027/README.md) · [Manuscript](v3.4.3_sw_vcd_acl2027/MANUSCRIPT_V3.4.3_DRAFT.md) · [Giao thức F0–F3](v3.4.3_sw_vcd_acl2027/03_EXPERIMENTAL_PROTOCOL.md) · [Lộ trình](MASTER_EXECUTION_ROADMAP.md)
+> **★ Điểm bắt đầu mới nhất (Active Plan):** **[`acl_45_upgrade_plan_2026-12-28/README.md`](acl_45_upgrade_plan_2026-12-28/README.md)** — Bộ kế hoạch đầy đủ, thống nhất (`01 → 05`) từ **Paper Story / Core Insight (`REFT+EGI+FFS`)**, **Thuật toán `v2` (`UPGRADE-PROBE`)**, **Thực nghiệm `#0–#6` + Ma trận Dataset/Model (`2× B200`)**, **Lịch chạy 3 Batch** cho tới **Blueprint 8 trang ACL & Verification Gate** để viết lại và nộp bài.
+> - **Hồ sơ phản biện & biểu quyết 3 bên gốc:** [`acl2027_final_execution_plan_2026-12-28/README.md`](acl2027_final_execution_plan_2026-12-28/README.md)
+> - **Phản biện mù Vòng 1 / Vòng 2:** [`peer_review_2026-12-28/00_AREA_CHAIR_META_REVIEW.md`](peer_review_2026-12-28/00_AREA_CHAIR_META_REVIEW.md) · [`peer_review_round2_2026-12-28/00_AREA_CHAIR_META_REVIEW_ROUND2.md`](peer_review_round2_2026-12-28/00_AREA_CHAIR_META_REVIEW_ROUND2.md)
+> - **Hạ tầng server `2× B200`:** [`B200_SERVER_PATHS.md`](B200_SERVER_PATHS.md) · [`B200_SERVER_RUNBOOK.md`](B200_SERVER_RUNBOOK.md)
+
+---
+
+## Hồ sơ lịch sử · v3.4.3
+
+[Điểm bắt đầu v3.4.3](v3.4.3_sw_vcd_acl2027/README.md) · [Manuscript](v3.4.3_sw_vcd_acl2027/MANUSCRIPT_V3.4.3_DRAFT.md) · [Giao thức F0–F3](v3.4.3_sw_vcd_acl2027/03_EXPERIMENTAL_PROTOCOL.md) · [Lộ trình](MASTER_EXECUTION_ROADMAP.md)
 
 ## Hồ sơ lịch sử v3.3
 
