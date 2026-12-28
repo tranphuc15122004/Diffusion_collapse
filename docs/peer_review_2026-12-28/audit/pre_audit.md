@@ -1,0 +1,104 @@
+# Deterministic Pre-Audit Summary
+
+## 1. Active File Graph (`main.tex`)
+- Active `.tex` files (30):
+  - `main.tex` (53 lines)
+  - `sections/abstract.tex` (1 lines)
+  - `sections/introduction.tex` (21 lines)
+  - `sections/related.tex` (16 lines)
+  - `sections/coverage.tex` (22 lines)
+  - `sections/findings.tex` (55 lines)
+  - `sections/method.tex` (57 lines)
+  - `sections/experiments.tex` (80 lines)
+  - `tables/main.tex` (24 lines)
+  - `tables/steps.tex` (24 lines)
+  - `sections/conclusion.tex` (8 lines)
+  - `sections/limitations.tex` (14 lines)
+  - `sections/appendix.tex` (139 lines)
+  - `sections/details.tex` (60 lines)
+  - `sections/algorithm.tex` (25 lines)
+  - `tables/paired.tex` (53 lines)
+  - `tables/grid.tex` (38 lines)
+  - `tables/base.tex` (26 lines)
+  - `tables/factors.tex` (23 lines)
+  - `tables/open.tex` (24 lines)
+  - `tables/list.tex` (20 lines)
+  - `tables/position.tex` (35 lines)
+  - `tables/roles.tex` (21 lines)
+  - `tables/cost.tex` (26 lines)
+  - `tables/left.tex` (37 lines)
+  - `tables/criteria.tex` (23 lines)
+  - `tables/trade.tex` (35 lines)
+  - `tables/overlap.tex` (19 lines)
+  - `tables/partner.tex` (25 lines)
+  - `tables/items.tex` (54 lines)
+- Unused `.tex` files in repo (DO NOT treat as manuscript): ['acl_latex.tex', 'acl_lualatex.tex']
+- Missing `\input` targets: None
+- Graphics included (6): [('fig_teaser.pdf', 'sections/introduction.tex:8', 'OK'), ('fig_first_token.pdf', 'sections/findings.tex:3', 'OK'), ('fig_method.pdf', 'sections/method.tex:10', 'OK'), ('fig_story.pdf', 'sections/experiments.tex:27', 'OK'), ('fig_predicted.pdf', 'sections/appendix.tex:89', 'OK'), ('fig_more_drafts.pdf', 'sections/appendix.tex:113', 'OK')]
+- Missing graphics: None
+
+## 2. PDF Page Count & Key Section Boundaries
+- Total pages: 23 (A4 size from `pdfinfo`)
+- P8: `Limitations`
+- P9: `Ethical Considerations`
+- P9: `References`
+
+## 3. Cross-Reference, Citation & TODO Checks
+- Total defined `\label`s: 54; Duplicate labels: None
+- Missing `\ref`/`\eqref`/`\autoref` targets: None
+- Total BibTeX entries in `refs.bib`: 42 (42 unique); Duplicates: None
+- Unique cited keys: 42; Missing citation keys: None
+- Unused BibTeX entries (0): []
+- Malformed BibTeX entries (0):
+- `@misc`/`@unpublished`/arXiv/CoRR entries (42):
+  - `austin2021structured` (@inproceedings, 2021)
+  - `sahoo2024simple` (@inproceedings, 2024)
+  - `nie2025llada` (@inproceedings, 2025)
+  - `ye2025dream` (@misc, 2025)
+  - `holtzman2020curious` (@inproceedings, 2020)
+  - `yang2025eoser` (@misc, 2025)
+  - `fan2026canvas` (@inproceedings, 2027)
+  - `wu2026taps` (@misc, 2026)
+  - `olausson2026twotemp` (@inproceedings, 2026)
+  - `li2026daedal` (@misc, 2026)
+  - `jeon2026lcr` (@misc, 2026)
+  - `ni2026flexibility` (@misc, 2026)
+  - `kim2026early` (@inproceedings, 2026)
+  - `che2026whogetsunmasked` (@misc, 2026)
+  - `hashemzadeh2026order` (@inproceedings, 2027)
+  - `wu2026coverage` (@misc, 2026)
+  - `kim2025rainbow` (@misc, 2025)
+  - `liu2026voidpadding` (@misc, 2026)
+  - `wang2026unmaskedfirst` (@inproceedings, 2026)
+  - `lamont2026odd` (@misc, 2026)
+  - `lys2026d5p4` (@misc, 2026)
+  - `helcig2026selfrepulsive` (@misc, 2026)
+  - `lin2026repair` (@inproceedings, 2027)
+  - `jiang2025hivemind` (@inproceedings, 2025)
+  - `schaeffer2026evidence` (@misc, 2026)
+  - `zhang2025noveltybench` (@inproceedings, 2025)
+  - `wong2025simplestrat` (@inproceedings, 2025)
+  - `zhang2025verbalized` (@misc, 2025)
+  - `fortier2026convergence` (@inproceedings, 2026)
+  - `qiu2026homogeneity` (@misc, 2026)
+  - `bigelow2025forking` (@inproceedings, 2025)
+  - `wang2024cot` (@inproceedings, 2024)
+  - `kim2026reft` (@misc, 2026)
+  - `li2025samplesmart` (@misc, 2025)
+  - `kadavath2022language` (@misc, 2022)
+  - `xie2023selfevaluation` (@misc, 2023)
+  - `bai2026prism` (@inproceedings, 2026)
+  - `yang2021fudge` (@inproceedings, 2021)
+  - `mudgal2024controlled` (@misc, 2024)
+  - `grattafiori2024llama3` (@misc, 2024)
+  - `qwen2024qwen25` (@misc, 2024)
+  - `chen2024m3` (@inproceedings, 2024)
+- TODO/FIXME/TBD/placeholder hits (0):
+
+## 4. Overleaf LaTeX Build Log (`overleaf_build.log`)
+- Errors (0): []
+- Undefined / multiply-defined warnings (0):
+- Overfull `\hbox` >= 5pt (0):
+- Other package/float warnings (2):
+  - Underfull \vbox (badness 10000) has occurred while \output is active []
+  - Underfull \vbox (badness 10000) has occurred while \output is active []

@@ -8,6 +8,7 @@ Cùng checkpoint và ngân sách, hai decoder có thể đạt số lượt đú
 
 | Tài liệu | Dùng để làm gì |
 |---|---|
+| [16 · M3 RAC(3,18)](16_M3_RAC_METHOD.md) · [PDF](16_M3_RAC_METHOD.pdf) | Từ bằng chứng đến giả thiết, suy ra luật chọn cặp của M3, phân rã độ phủ qua nhiều bước, ví dụ tính tay và bản Method tiếng Anh. Kèm [mã kiểm tra](m3/verify_math.py) và [số liệu kiểm chứng](m3/eq_verified_numbers.json). |
 | [15 · PCD cho reviewer](15_PCD_REVIEWER_BRIEF.md) · [PDF](15_PCD_REVIEWER_BRIEF.pdf) | **Bản đọc nhanh.** Sáu trang trình bày chẩn đoán, ví dụ xuyên suốt, công thức và chứng minh chính. Một trang phụ lục về lấy mẫu và các điều kiện áp dụng. |
 | [14 · Precedence-Constrained Decoding](14_PCD_METHOD_SPEC.md) · [PDF](14_PCD_METHOD_SPEC.pdf) | **21/12/2026 · Đề xuất 0.1.** Ba chẩn đoán, giả thiết về độ nhạy có điều kiện, ước lượng từ lịch sử, nghiệm KL, chứng minh và kiểm chứng phản thực. Chưa triển khai hoặc đánh giá PCD. |
 | [13 · Tổng hợp thực nghiệm & insight từ nhánh `BienKieu1411` (`LLaDA / CoverageQA DEV`)](13_BIENKIEU_LLADA_DEV_SEARCH_SYNTHESIS.md) | **21/12/2026 · EXPLORATORY / DEV-ONLY.** Tổng hợp toàn bộ 2 commit `ba72c20` + `0b4e5c7` (`412` nhánh, `20.191` ô DEV, `val_unseen` `8/20`q dở dang): bảng `6` seed & `5` seed bỏ `404`, bằng chứng overfitting (`Spearman +0,042 / −0,073 / +0,170`), phản ví dụ `pair-collision` đảo dấu `ΔEH`, trần ghép nhiễu `1-U`, `2` lỗi khớp chuẩn (`covqa_048`, `covqa_096`), `18` nguồn prior-art và điểm chốt hướng paper. |

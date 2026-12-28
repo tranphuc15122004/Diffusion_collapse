@@ -1,0 +1,1511 @@
+=== FILE: main.tex (53 lines) ===
+   1: \documentclass[11pt]{article}
+   2: \usepackage[review]{acl}
+   3: \usepackage{times}
+   4: \usepackage{latexsym}
+   5: \usepackage[T1]{fontenc}
+   6: \usepackage[utf8]{inputenc}
+   7: \usepackage{microtype}
+   8: \usepackage{inconsolata}
+   9: \usepackage{graphicx}
+  10: \usepackage{amsmath}
+  11: \usepackage{amssymb}
+  12: \usepackage{array}
+  13: \usepackage{booktabs}
+  14: \usepackage{adjustbox}
+  15: \usepackage{algorithm}
+  16: \usepackage{algpseudocode}
+  17: \graphicspath{{figures/}}
+  18: 
+  19: \newcommand{\ours}{OpenFirst}
+  20: 
+  21: \title{Where Do the Other Answers Go?\\Tracing Answer Collapse in Masked Diffusion Language Models}
+  22: 
+  23: \author{Anonymous ACL submission}
+  24: 
+  25: \begin{document}
+  26: \maketitle
+  27: 
+  28: \begin{abstract}
+  29: \input{sections/abstract}
+  30: \end{abstract}
+  31: 
+  32: \input{sections/introduction}
+  33: \input{sections/related}
+  34: \input{sections/coverage}
+  35: \input{sections/findings}
+  36: \input{sections/method}
+  37: \input{sections/experiments}
+  38: \input{sections/conclusion}
+  39: \input{sections/limitations}
+  40: 
+  41: \bibliography{refs}
+  42: 
+  43: \appendix
+  44: 
+  45: \setcounter{dbltopnumber}{6}\setcounter{topnumber}{3}
+  46: \renewcommand{\topfraction}{.95}
+  47: \renewcommand{\dbltopfraction}{.95}
+  48: \renewcommand{\dblfloatpagefraction}{.8}
+  49: \renewcommand{\textfraction}{.05}
+  50: \makeatletter\setlength{\@dblfptop}{0pt}\setlength{\@dblfpsep}{22pt plus 6pt}\setlength{\@dblfpbot}{0pt plus 1fil}\makeatother
+  51: \input{sections/appendix}
+  52: 
+  53: \end{document}
+
+=== FILE: sections/abstract.tex (1 lines) ===
+   1: In a masked diffusion language model, the first token of an answer can be the last one chosen. Could this delay help explain why a model keeps giving the same correct answer when it can readily produce others? We investigate this question in LLaDA and Dream by varying which position we sample more broadly and when we fill it. We find that exploration helps most where correct answers first diverge. When answers share an opening, the benefit shifts to a later token. On CoverageQA, most answers diverge immediately, yet confidence-based decoding often leaves the first token until the very end. Choosing it just one step earlier recovers much of the lost coverage. Sampling more broadly also introduces errors, but both models distinguish correct from incorrect answers more reliably once they see a completion. We use this finding in \ours{}, which checks candidate completions before sampling the first token. On both models, eight draws from \ours{} cover more distinct correct answers per question on CoverageQA than forty under confidence-based decoding.
+
+=== FILE: sections/introduction.tex (21 lines) ===
+   1: \section{Introduction}
+   2: \label{sec:intro}
+   3: 
+   4: Asked to name a transition metal, Dream answers correctly on all 40 independent draws. Every answer is \emph{iron}. We change only the decoder and ask again. This time Dream names six different metals in 40 draws, all correct (Figure~\ref{fig:teaser}). What changes is \emph{coverage}, the number of distinct correct answers.
+   5: 
+   6: \begin{figure*}[t]
+   7: \centering
+   8: \includegraphics[width=.86\textwidth]{fig_teaser.pdf}
+   9: \caption{One batch of eight draws from each run. Dream names one metal under confidence order and five with \ours{}. We show seed 404 on the first CoverageQA question by ID for which both models repeat a correct answer eight times under confidence order. The right panel averages over 95 questions and five seeds.}
+  10: \label{fig:teaser}
+  11: \end{figure*}
+  12: 
+  13: We call the concentration of repeated draws on a small subset of valid answers \emph{answer collapse}. Such homogenization occurs both within and across language models \citep{zhang2025noveltybench,jiang2025hivemind}. Some similarities are already present in base models \citep{fortier2026convergence}, and training can further favor typical responses \citep{zhang2025verbalized}. We ask how much decoding alone can narrow the range of answers a user encounters.
+  14: 
+  15: Prior work shows that choosing certain tokens early can help a model find a correct solution \citep{ni2026flexibility,wu2026coverage,jeon2026lcr}. What helps it find a \emph{different} correct solution on the next draw? Our main contribution is an analysis of answer collapse that separates \emph{where} the decoder explores from \emph{when} it commits to a token. In masked diffusion models \citep{nie2025llada,ye2025dream}, we can vary each decision independently.
+  16: 
+  17: The first token distinguishes \emph{iron} from \emph{copper}. Ask instead for a US state beginning with \emph{New}, and the decoder can be certain of the first word with four choices still open. Does the first token matter because it comes first or because it separates answers? On 40 diagnostic questions, we broaden sampling at one position at a time. Moving exploration from the first position to the second reduces coverage when answers diverge immediately and increases it when they diverge one token later. The reversal persists when we match the number of correct draws.
+  18: 
+  19: How long can the decoder postpone this choice? On 87 of 88 CoverageQA questions with multiple answers, most answer pairs differ at the first token. We vary when the decoder fills that position, keeping the sampling rule fixed. On both LLaDA and Dream, it makes little difference to coverage whether we choose the opening at step 1 or step 24 of 32. The steepest drop comes between the last two steps.
+  20: 
+  21: The analysis suggests a practical test. \ours{} checks candidate completions before choosing the opening token at step one. On CoverageQA it recovers answers that confidence order misses. If the opening matters because it separates answers, this intervention should add little when they start alike. On those questions, ordinary prefix sampling achieves nearly the same mean coverage.
+
+=== FILE: sections/related.tex (16 lines) ===
+   1: \section{Related Work}
+   2: \label{sec:related}
+   3: 
+   4: \paragraph{What counts as coverage?}
+   5: Pass@$k$ gives the same credit for one correct answer repeated $k$ times as for $k$ different correct answers. Estimates of open-ended diversity depend on how semantic similarity is measured \citep{jiang2025hivemind,schaeffer2026evidence,qiu2026homogeneity}. We compare how many distinct answers remain after matching the number of correct draws.
+   6: 
+   7: Prompting can elicit alternatives \citep{zhang2025verbalized,wong2025simplestrat}. Other methods coordinate samples to discourage repeats \citep{lamont2026odd,helcig2026selfrepulsive,lys2026d5p4}. Since dependence itself can change coverage \citep{lin2026repair}, we study independent draws from a fixed prompt.
+   8: 
+   9: \paragraph{Which token carries the choice?}
+  10: Changing one token can redirect a continuation \citep{bigelow2025forking,wang2024cot}. \citet{kim2026reft} diversify reasoning paths by varying the first token. Yet different paths can lead to the same answer. \citet{che2026whogetsunmasked} show that diffusion samplers can amplify majority preferences and propose resolving a designated choice early. We locate the branch point from reference answers, even when every draw is identical. Section~\ref{sec:part} tests whether the best position to explore shifts with it.
+  11: 
+  12: \paragraph{Separating timing from selection.}
+  13: Unmasking order shapes diffusion trajectories \citep{ni2026flexibility,olausson2026twotemp,hashemzadeh2026order}. Prior work traces early commitments \citep{kim2026early}, entity order \citep{wang2026unmaskedfirst} and premature termination \citep{kim2025rainbow,liu2026voidpadding}. \citet{wu2026coverage} find that advancing selected tokens can improve Pass@32. Ranking positions by the probability of each sampled token can itself suppress rare draws \citep{jeon2026lcr}. We rank positions before sampling and vary the timing of one choice. Does delay still reduce coverage without this filter (Section~\ref{sec:late})?
+  14: 
+  15: \paragraph{Checking alternatives.}
+  16: We combine self-evaluation \citep{kadavath2022language,xie2023selfevaluation} with controlled decoding \citep{yang2021fudge,mudgal2024controlled,li2025samplesmart}. Prism scores intermediate completions to guide diffusion search \citep{bai2026prism}. \ours{} scores completions to reweight openings before sampling. Can the check prevent errors without concentrating draws on a few answers?
+
+=== FILE: sections/coverage.tex (22 lines) ===
+   1: \section{What does another draw add?}
+   2: \label{sec:coverage}
+   3: 
+   4: After \emph{iron}, another \emph{iron} earns as much credit for accuracy as \emph{copper}. Only \emph{copper} adds to coverage. Across questions, better coverage can come from fewer errors or fewer repeats among correct answers.
+   5: 
+   6: \paragraph{One question, many answers.}
+   7: CoverageQA \citep{wong2025simplestrat} asks for one member of a set. We use 50 development and 95 evaluation questions. The median evaluation question accepts 22 answers. We draw eight independent responses (drafts) per batch. Results are for LLaDA-8B-Instruct \citep{nie2025llada} and Dream-v0-Instruct-7B \citep{ye2025dream}, in that order unless stated otherwise. We also test their Base counterparts with few-shot prompts.
+   8: 
+   9: \paragraph{Accuracy and repetition.}
+  10: For a given question, let $a$ be the probability of a correct draft and $\pi_g$ the probability of answer group $g$ given correctness. Aliases count as one answer. The chance of missing $g$ in $K$ independent draws is $(1-a\pi_g)^K$, so expected coverage is
+  11: \begin{equation}
+  12:  D_K=\sum_g \bigl[1-(1-a\pi_g)^K\bigr].
+  13:  \label{eq:coverage}
+  14: \end{equation}
+  15: For one draw, $D_1=a$. Given two correct draws, the probability of a repeat is $\sum_g\pi_g^2$. This distinction matters in practice. On LLaDA, SRD and TLC both reach about 61\% accuracy, yet cover 0.61 and 1.25 answers per batch (Table~\ref{tab:main}).
+  16: 
+  17: To measure repetition, we match the number of correct drafts within each question. If one decoder gets five drafts right and another gets three, we average coverage over all ten triples from the five and compare it with coverage of the other three.
+  18: 
+  19: We report accuracy (Acc), distinct correct answers (\#Ans) and the percentage of accepted groups covered (R@8). We average over seeds within questions, then over questions. Brackets give 95\% bootstrap intervals, paired by question for differences (Appendix~\ref{app:baselines}).
+  20: 
+  21: \paragraph{Confidence order.}
+  22: Masked diffusion models predict all masked positions in parallel \citep{austin2021structured,sahoo2024simple}. Our reference decoder (Det) fills 64 positions in 32 steps. LLaDA fills two per step. Dream fills one at the first step, three at the last and two otherwise. Det ranks positions by the probability of their likeliest token, then samples at $T=0.6$ and top-$p$ 0.95 \citep{holtzman2020curious}. This deterministic ranking prevents rare draws from lowering their own chance of selection \citep{jeon2026lcr}.
+
+=== FILE: sections/findings.tex (55 lines) ===
+   1: \begin{figure*}[t]
+   2: \centering
+   3: \includegraphics[width=.98\textwidth]{fig_first_token.pdf}
+   4: \caption{\textbf{Where and when to explore.} \textbf{Left.} Rows group questions by branch point. Columns vary which position we sample more broadly. Cells give changes in distinct correct answers per eight drafts relative to the unmodified prefix sampler. We omit questions branching beyond position four. \textbf{Right.} We vary when Det fills position one on 95 CoverageQA questions. Shading marks the final two steps. Both experiments use two seeds.}
+   5: \label{fig:first}
+   6: \end{figure*}
+   7: 
+   8: \section{Tracing answer collapse}
+   9: \label{sec:why}
+  10: 
+  11: Under Det, the most frequent response accounts for 5.9 of eight drafts on LLaDA and 5.1 on Dream. Mean coverage is 1.06 and 0.99 answers per question. After 32 draws, eight more add just 0.05 and 0.03 new answers.
+  12: 
+  13: Starting from a fully masked response, we instead take up to 16 likely first tokens and greedily complete each one. The lists contain 4.4 and 5.6 distinct correct answers on average (Table~\ref{tab:list}). Enumeration gives rare openings a chance by construction. Would it help as much to explore elsewhere?
+  14: 
+  15: \subsection{Where should the decoder explore?}
+  16: \label{sec:part}
+  17: 
+  18: The two explanations in Section~\ref{sec:intro} make different predictions. One favors exploring the first position on every question. The other favors exploring the position where answers diverge.
+  19: 
+  20: For each pair of accepted answers, we tokenize their first listed spellings and record where they first differ. For each question and tokenizer, we call the most frequent position the \emph{branch point}. On CoverageQA, 98.3\% and 98.1\% of pairs diverge immediately, averaging over questions with multiple answers. The two predictions almost always coincide.
+  21: 
+  22: We test the predictions on 40 additional questions, half branching at position one and half later. We generate the prefix from left to right and broaden sampling at one of the first four positions. There we draw from up to eight likely content tokens at $T=4$, preserving the stop probability. Elsewhere $T=0.6$.
+  23: 
+  24: \paragraph{The advantage follows the branch point.}
+  25: Each row of Figure~\ref{fig:first} peaks on the diagonal. We prespecified two contrasts (Appendix~\ref{app:position}). When answers diverge immediately, the gain at position one exceeds the mean over positions two through four by 0.53 $[0.25,0.80]$ and 0.41 $[0.18,0.64]$ answers. For branches at positions two through four, exploring there instead of at position one adds 1.45 $[0.95,1.95]$ and 1.58 $[1.19,1.97]$. The gain holds on 16 of 19 questions for LLaDA and all 18 for Dream.
+  26: 
+  27: \paragraph{Could the gain just reflect fewer errors?}
+  28: Exploring the first position risks violating a constraint such as starting with \emph{New}. Yet exploring a later branch point adds 1.13 and 1.42 answers even over the unmodified sampler. At matched counts of correct drafts, it still yields 0.89 $[0.51,1.32]$ and 1.08 $[0.78,1.42]$ more answers than exploring position one.
+  29: 
+  30: \paragraph{One intervention, opposite effects.}
+  31: In an exploratory check we compare the same two positions in both groups. Moving exploration from token one to two costs 0.48 and 0.35 answers when questions branch at one (20 per model), but adds 1.29 and 1.42 when they branch at two (14 and 13). The difference between effects is 1.76 $[1.14,2.41]$ and 1.77 $[1.23,2.35]$. The reversal persists at matched counts (Appendix~\ref{app:position}).
+  32: 
+  33: \subsection{How late is too late?}
+  34: \label{sec:late}
+  35: 
+  36: We return to CoverageQA, where the first token usually separates answers. When Det produces multiple openings (64 questions for LLaDA and 70 for Dream), it fills position one in the final two steps in 99.6\% and 100\% of drafts. When all openings agree, the mean steps are 7.4 and 6.4.
+  37: 
+  38: This association could reflect differences between questions. We therefore force Det to fill position one at a specified step on every question, leaving the other positions in confidence order. Coverage ranges from 1.43 to 1.54 at the steps tested through step 24. Even at step 28 it reaches 1.41 and 1.40.
+  39: 
+  40: \paragraph{One more pass.}
+  41: The sharpest drop comes between steps 31 and 32, from 1.28 to 1.06 on LLaDA and from 1.39 to 0.98 on Dream. Choosing at step 31 recovers 61\% $[33,103]$ and 75\% $[50,107]$ of the gain from moving the choice all the way to step one.
+  42: 
+  43: At step 32 no other token can depend on the chosen opening. When we choose it at step 31, position two is still masked after that step in 53.6\% and 72.6\% of drafts. The next pass can then adapt the continuation to the opening. Moving the choice also changes the context in which the model makes it.
+  44: 
+  45: \paragraph{More correct draws or fewer repeats?}
+  46: On Dream, much of the last-step loss comes from errors. Choosing at step 31 raises accuracy from 46.6\% to 64.1\%. Matching correct draws leaves a gain of just 0.06 $[-0.01,0.13]$ answers, compared with 0.11 $[0.03,0.19]$ on LLaDA. Over the full range, delay also increases repetition on both models. At matched counts, step one yields 0.21 $[0.09,0.34]$ and 0.26 $[0.13,0.39]$ more answers than step 32 (Appendix~\ref{app:baselines}).
+  47: 
+  48: \subsection{Can the model recognize what it misses?}
+  49: \label{sec:judge}
+  50: 
+  51: Which openings should get more probability? On CoverageQA, sampling the first token more broadly (two seeds) adds 0.82 $[0.61,1.04]$ and 0.86 $[0.64,1.09]$ answers over the standard prefix sampler (five seeds), but accuracy falls by 8.6 and 7.3 points.
+  52: 
+  53: Asked for an American car brand, LLaDA gives Toyota or Honda in seven of eight drafts (Figure~\ref{fig:method}). Raising temperature can narrow the odds between Toyota and Chrysler but cannot reverse their ranking. Shown the completed names, LLaDA rejects Toyota and Honda and accepts Chrysler.
+  54: 
+  55: We revisit the lists of candidate openings. On each list with both correct and incorrect completions, we compare all correct--incorrect pairs. The first-token logits favor the correct answer in 67.1\% and 60.6\% of pairs, averaging over questions. Judging completed answers raises these rates to 76.2\% and 88.3\% (Table~\ref{tab:list}). Checking several completions before sampling the first token lets the decoder use this distinction while the choice is still open.
+
+=== FILE: sections/method.tex (57 lines) ===
+   1: \section{From branch points to \ours{}}
+   2: \label{sec:method}
+   3: 
+   4: We located branch points in Section~\ref{sec:part} using reference answers. Can a decoder recover alternatives without them? Most answer pairs on CoverageQA diverge at the first token. \ours{} uses that position as a proxy for the branch point and broadens sampling there alone. If exploration helps because it targets the branch point, we expect little gain over ordinary prefix sampling when answers share an opening.
+   5: 
+   6: Coverage changes little over a range of early steps (Section~\ref{sec:late}). We choose step one because all eight drafts still share the same context. We can then score openings once per question and draw independently for each draft (Algorithm~\ref{alg:openfirst}).
+   7: 
+   8: \begin{figure*}[t]
+   9: \centering
+  10: \includegraphics[width=.83\textwidth]{fig_method.pdf}
+  11: \caption{LLaDA on a development question. Each opening is labeled by its greedy completion. Verification shifts probability toward several American brands, though it also discounts Tesla, a valid answer. The bottom row gives expectations computed from the candidate list.}
+  12: \label{fig:method}
+  13: \end{figure*}
+  14: 
+  15: \subsection{Scoring an opening by its completion}
+  16: \label{sec:law}
+  17: 
+  18: The model distinguishes correct from incorrect answers more reliably after seeing a completion (Section~\ref{sec:judge}). We therefore score each opening by checking one greedy completion.
+  19: 
+  20: Let $z(v)$ be the first-position logit of token $v$ in a fully masked response. We scan the top 512 tokens in descending order and retain up to 16 non-stop tokens in the 0.95 nucleus at temperature one. With fewer than two candidates we keep the reference draw.
+  21: 
+  22: We first complete up to eight candidates in rank order. Given $v$ on a 16-position canvas, one greedy pass fills position two and another fills the remaining masks in parallel. If fewer than half the completions end within 12 positions, we keep only these candidates and set $s(v)=0$, so exploration can proceed without judging unfinished passages.
+  23: 
+  24: Otherwise we complete the rest of the list. We ask the model to check each answer against the question's constraints, reconsider it in a dialogue and evaluate it alongside the alternatives. For prompt $j$, let $\ell_j(v)=\log P_j(\text{Yes})-\log P_j(\text{No})$. Clipping limits the influence of any one judgment.
+  25: \begin{equation}
+  26:  s(v)=\tfrac{1}{3}\sum_{j=1}^3
+  27:  \operatorname{clip}(\ell_j(v),-6.9,6.9).
+  28:  \label{eq:check}
+  29: \end{equation}
+  30: We chose the list size and number of prompts on development data (Appendix~\ref{app:details}).
+  31: 
+  32: \subsection{Balancing exploration and verification}
+  33: \label{sec:knobs}
+  34: 
+  35: Always choosing the top candidate would give every draft the same opening. We use the scores to reweight the retained candidates $V$. Each draft keeps any immediate stop drawn by the reference sampler. Otherwise, for $|V|\ge 2$, we sample from
+  36: \begin{equation}
+  37:  q(v)=\frac{\exp(z(v)/T+\beta s(v))}
+  38:  {\sum_{u\in V}\exp(z(u)/T+\beta s(u))}.
+  39:  \label{eq:open}
+  40: \end{equation}
+  41: 
+  42: We broaden sampling with $T=4$ as in Section~\ref{sec:part}. In Figure~\ref{fig:method}, this narrows the odds favoring Toyota over Chrysler from about $340{:}1$ at $T=0.6$ to $2.4{:}1$. Verification makes Chrysler more likely than Toyota. Together the two changes raise the estimated probability of an American brand from 0.15 to 0.99 on this list.
+  43: 
+  44: \paragraph{How much weight should the check carry?}
+  45: Increasing $\beta$ locally improves accuracy when the score correlates positively with correctness (Appendix~\ref{app:details}), but can also concentrate probability on a few answers. Treating greedy completions as final, we sum $q(v)$ over openings yielding answer $g$ to estimate $a\pi_g$ in Eq.~\eqref{eq:coverage}.
+  46: 
+  47: At $T=4$, raising $\beta$ from 0 to 2.5 increases estimated accuracy from 54.5\% to 83.3\% while expected coverage falls from 2.78 to 2.37 answers, averaged over two models and two development sets. We therefore require expected R@8 to match or exceed that of the high-entropy decoder EGI \citep{jeon2026lcr} in each of the four groups. We use the largest qualifying grid value, $\beta=2.5$, across models and tasks (Table~\ref{tab:grid}).
+  48: 
+  49: \subsection{Completing the drafts}
+  50: \label{sec:cost}
+  51: 
+  52: After sampling the opening, we discard the greedy completions. To let each prefix token depend on its predecessor (Section~\ref{sec:late}), we extend the prefix one token per step and fill any additional positions farther back. Once the prefix ends or reaches 16 tokens, we favor confident positions and penalize premature stops (Appendix~\ref{app:details}). All tokens after the first use $T=0.6$ and top-$p$ 0.95. We keep all eight drafts.
+  53: 
+  54: With the same opening rule followed by confidence order, 6.3\% and 11.9\% of open-ended drafts contain at most two words, compared with 0.1\% on each model under \ours{} (two seeds).
+  55: 
+  56: \paragraph{Cost of checking.}
+  57: We count verification against the decoding budget. With 16 candidates, the initial prediction, 32 completion sequences, 32 individual checks and two list checks use 67 of 256 sequence evaluations. That leaves 23 full steps for eight drafts, or 46 positions per draft. Verification uses smaller batches, so we also report model calls and latency.
+
+=== FILE: sections/experiments.tex (80 lines) ===
+   1: \section{Testing the explanation}
+   2: \label{sec:experiments}
+   3: 
+   4: \input{tables/main}
+   5: 
+   6: \subsection{Comparisons and budget}
+   7: \label{sec:setup}
+   8: 
+   9: Alongside Det we test seven decoders (Table~\ref{tab:roles}). We implement EGI \citep{jeon2026lcr}, which starts at the highest-entropy position and then follows Det. We use released code for EOSER \citep{yang2025eoser}, SRD \citep{fan2026canvas}, TAPS \citep{wu2026taps}, TCT and TLC \citep{olausson2026twotemp}, and DAEDAL \citep{li2026daedal}. Det, EGI and \ours{} use top-$p$ 0.95. The five released stochastic decoders omit truncation. SRD is deterministic.
+  10: 
+  11: Det and \ours{} have 256 sequence evaluations per eight drafts on closed questions and 512 on open prompts. Adaptive decoders set their own step counts (Table~\ref{tab:cost}). Stochastic decoders use five seeds unless noted, with two for LLaDA Base. Appendix~\ref{app:details} covers model selection and evaluation history.
+  12: 
+  13: \subsection{What do eight more draws add?}
+  14: \label{sec:results}
+  15: 
+  16: Asked for a transition metal, Dream still answers \emph{iron} in 21 of 40 draws under \ours{}. The other 19 name five more metals. All draws are correct. Does reduced repetition also explain the gain across CoverageQA?
+  17: 
+  18: Eight \ours{} draws cover 1.87 and 2.27 distinct correct answers per question, more than the 1.47 and 1.21 in 40 Det draws (Table~\ref{tab:main}, Figure~\ref{fig:drafts}). The share of eight-draft batches covering at least three answers rises from 5.9\% to 32.8\% on LLaDA and from 7.4\% to 46.3\% on Dream.
+  19: 
+  20: To distinguish recovery from repetition, we pool 32 Det draws from four seeds and count new correct answers in the fifth, rotating through all five seeds. Continuing with Det adds 0.05 and 0.03 distinct answers. Switching to \ours{} adds 0.97 and 1.32.
+  21: 
+  22: \paragraph{Fewer errors or fewer repeats?}
+  23: Relative to Det, accuracy changes by $+4.2$ points $[-2.3,10.6]$ on LLaDA and $+16.6$ $[10.2,23.4]$ on Dream. Both lower bounds exceed our prespecified margin of $-3$ points (Table~\ref{tab:criteria}). At matched counts of correct draws, \ours{} covers 0.59 $[0.42,0.77]$ and 0.79 $[0.59,0.99]$ more answers (Table~\ref{tab:paired}). Counting only answers outside the pool leaves gains of 0.69 and 0.87 (exploratory, Appendix~\ref{app:baselines}). Even on Dream, fewer errors explain only part of the gain.
+  24: 
+  25: \begin{figure*}[t]
+  26: \centering
+  27: \includegraphics[width=.78\textwidth]{fig_story.pdf}
+  28: \caption{From Det to \ours{} on CoverageQA. The nearly vertical arrows on the Base models indicate coverage gains at similar mean accuracy.}
+  29: \label{fig:story}
+  30: \end{figure*}
+  31: 
+  32: On LLaDA Base and Dream Base, coverage rises from 1.54 to 2.69 and from 1.57 to 2.37 (Figure~\ref{fig:story}, Table~\ref{tab:base}). Mean accuracy changes by less than 0.1 point on each, though both intervals span the three-point margin.
+  33: 
+  34: \paragraph{What separates \ours{} from EGI?}
+  35: At matched counts the coverage gaps are $+0.02$ $[-0.11,0.14]$ and $+0.08$ $[-0.03,0.19]$. The clearest advantage for \ours{} is accuracy, up 9.6 $[4.5,14.8]$ and 20.9 $[16.2,25.9]$ points. Across eight draws, R@8 changes by $+0.4$ $[-1.4,2.3]$ and $+2.6$ $[1.1,4.0]$ points.
+  36: 
+  37: Over 40 draws the two reach similar coverage. In eight draws, \ours{} finds 0.21 $[0.07,0.34]$ and 0.32 $[0.17,0.48]$ more answers outside the Det pool than EGI. Matching correct draws narrows the gap most on Dream, leaving 0.15 $[0.03,0.27]$ on LLaDA but only 0.05 $[-0.07,0.17]$ on Dream.
+  38: 
+  39: \paragraph{Sensitivity to the answer lists.}
+  40: \ours{} retains the highest mean coverage under exact alias matching (Appendix~\ref{app:results}). On the 48 questions with lower answer overlap with development data, EGI narrowly leads on LLaDA (1.09 vs.\ 1.03 answers) at lower accuracy (26.5\% vs.\ 43.0\%). For \ours{}, matched gains over Det persist but shrink to 0.11 $[0.02,0.21]$ and 0.26 $[0.12,0.43]$. These questions also admit fewer answers (median eight vs.\ 26, Table~\ref{tab:overlap}).
+  41: 
+  42: \subsection{How much does the first token decide?}
+  43: \label{sec:ends}
+  44: 
+  45: We fix the first token of each \ours{} draft on 50 development questions and regenerate the rest. When both drafts are correct, the answers differ in 0 of 268 pairs on LLaDA and 8 of 291 on Dream. With independently drawn openings the rates reach 46.4\% and 54.2\% (Appendix~\ref{app:position}).
+  46: 
+  47: This stability helps explain why one greedy completion can stand in for a sampled answer when scoring openings (Section~\ref{sec:law}). On CoverageQA, 91.2\% and 90.4\% of drafts match their greedy completion after normalization. The list alone predicts mean accuracy within 0.3 points and coverage within 0.03 answers (Table~\ref{tab:steps}).
+  48: 
+  49: \paragraph{When answers start alike.}
+  50: Across 40 diagnostic questions, \ours{} gains 0.54 $[0.33,0.76]$ and 1.13 $[0.83,1.44]$ answers over Det. Section~\ref{sec:method} predicts little gain over prefix sampling when answers start alike.
+  51: 
+  52: On the 20 questions with a shared opening, prefix sampling already improves on Det. The gaps between \ours{} and prefix sampling are $-0.05$ $[-0.25,0.15]$ and $+0.03$ $[-0.20,0.28]$ answers. When answers diverge immediately, the gaps are $+0.10$ $[-0.23,0.43]$ and $+0.50$ $[-0.05,0.98]$ (Table~\ref{tab:position}). The means follow the prediction, but all four intervals include zero. The stronger evidence comes from moving exploration within the same question (Section~\ref{sec:part}).
+  53: 
+  54: For branches at positions two through four, exploring where the references diverge yields 3.00 and 3.31 answers against 1.82 and 1.92 for \ours{}, at a cost of 9.5 and 13.5 accuracy points. These comparisons are exploratory.
+  55: 
+  56: \subsection{What does verification contribute?}
+  57: \label{sec:steps}
+  58: 
+  59: \input{tables/steps}
+  60: 
+  61: At $T=0.6$, prefix order adds 0.38 and 0.62 answers over Det on CoverageQA. It moves the opening forward as in Section~\ref{sec:late}, but changes later positions too. Broadening the opening on the shorter \ours{} canvas raises coverage to 2.41 and 2.73, the highest in Table~\ref{tab:steps}. Fewer than half the drafts are correct.
+  62: 
+  63: To isolate the score in Eq.~\eqref{eq:open}, we hold the canvas, order and candidates fixed. Raising $\beta$ from 0 to 2.5 costs 0.54 and 0.46 answers but restores 14.8 $[9.7,20.0]$ and 18.3 $[14.0,22.8]$ accuracy points. As the development estimates in Section~\ref{sec:knobs} suggested, verification trades some coverage for accuracy. Both means remain above those of ordinary prefix sampling.
+  64: 
+  65: \paragraph{Does the rule depend on position one?}
+  66: Applying the full candidate and scoring rule at EGI's highest-entropy eligible position raises accuracy over EGI by 11.2 $[6.1,16.6]$ and 17.7 $[13.4,22.3]$ points. Coverage changes by $+0.05$ $[-0.10,0.19]$ and $+0.27$ $[0.13,0.41]$ answers. This comparison also changes the candidates, temperature and canvas.
+  67: 
+  68: Entropy picks position one on 52\% and 54\% of questions. With verification followed by confidence order, neither placement rule clearly leads on accuracy, R@8 or coverage (Appendix~\ref{app:position}). Full \ours{} gains 0.17 $[0.03,0.31]$ answers over checked EGI on Dream, but also changes continuation order.
+  69: 
+  70: \subsection{What carries over to longer responses?}
+  71: \label{sec:open}
+  72: 
+  73: Switching to confidence order after the opening changes mean coverage by at most 0.06 answers on CoverageQA (Table~\ref{tab:steps}). On Infinity-Chat \citep{jiang2025hivemind}, it raises the share of broken drafts from 5.1\% to 11.3\% and from 6.4\% to 17.1\% (two seeds). Only six of 50 prompts on LLaDA and one on Dream trigger verification. The benefit of prefix order here is keeping drafts usable (Section~\ref{sec:cost}).
+  74: 
+  75: A broken draft has fewer than three words, refuses the request or repeats at least 5\% of its four-grams. Symmetric valid-pair diversity (SVP) averages BGE-M3 cosine distance \citep{chen2024m3} across all 28 pairs, assigning zero to pairs with a broken draft. \ours{} leads on SVP on all four models. The gain over EGI comes mainly from more usable pairs, up 9.2 and 7.6 points. Distances within usable pairs change little (Table~\ref{tab:open}).
+  76: 
+  77: Three model judges, blind to method, rated one draft per prompt and method on a five-point scale. \ours{} leads EGI by 0.65 $[0.34,0.95]$ and 0.22 $[-0.11,0.56]$ points. On 24 prompts with strict output constraints, compliance drops from 100\% to 94.5\% and from 95.6\% to 84.6\% relative to Det (Appendix~\ref{app:results}).
+  78: 
+  79: \paragraph{Cost.}
+  80: On CoverageQA, \ours{} averages 252 and 251 sequence evaluations in 38.3 and 39.7 calls, versus 256 in 32 for Det. On 12 closed development questions, median B200 latency rises from 3.5 to 4.1 seconds and from 3.9 to 4.0 seconds. All seven published baselines are faster here (Table~\ref{tab:cost}).
+
+=== FILE: tables/main.tex (24 lines) ===
+   1: % written by tools/split_tables.py from paper_tables_5seeds.tex; do not edit
+   2: \begin{table*}[t]
+   3: \centering\footnotesize\setlength{\tabcolsep}{4.2pt}
+   4: \begin{tabular}{@{}lrrrrrrrrrrrr@{}}
+   5: \toprule
+   6:  & \multicolumn{6}{c}{LLaDA} & \multicolumn{6}{c}{Dream} \\
+   7: \cmidrule(lr){2-7}\cmidrule(l){8-13}
+   8: Decoder & Acc\,$\uparrow$ & R@8\,$\uparrow$ & \#Ans\,$\uparrow$ & SVP\,$\uparrow$ & Broken\,$\downarrow$ & Rep\,$\downarrow$ & Acc\,$\uparrow$ & R@8\,$\uparrow$ & \#Ans\,$\uparrow$ & SVP\,$\uparrow$ & Broken\,$\downarrow$ & Rep\,$\downarrow$ \\
+   9: \midrule
+  10: Det & 59.34\rlap{$^\circ$} & 7.20 & 1.06 & 0.085 & 24.2 & \textbf{0.003} & 51.24 & 6.45 & 0.99 & 0.089 & 32.8 & 0.011 \\
+  11: EOSER & 59.55\rlap{$^\circ$} & 6.04 & 0.79 & 0.091 & 19.6 & 0.058 & 54.84 & 6.75 & 1.04 & 0.079 & 22.0 & 0.054 \\
+  12: SRD & 61.05\rlap{$^\circ$} & 4.70 & 0.61 & 0.000 & 16.0 & 0.066 & 65.26\rlap{$^\circ$} & 5.43 & 0.65 & 0.000 & 18.0 & 0.042 \\
+  13: TAPS & 58.66\rlap{$^\circ$} & 7.86 & 1.11 & 0.106 & 18.8 & 0.044 & 47.66 & 7.75 & 1.11 & 0.086 & 25.9 & 0.036 \\
+  14: TCT & 61.45\rlap{$^\circ$} & 8.90 & 1.19 & 0.087 & 14.1 & 0.032 & 64.92\rlap{$^\circ$} & 9.01 & 1.38 & 0.063 & 27.5 & 0.030 \\
+  15: DAEDAL & 61.34\rlap{$^\circ$} & 8.95 & 1.20 & 0.080 & 16.1 & 0.026 & 65.82\rlap{$^\circ$} & 9.00 & 1.40 & 0.067 & 24.5 & 0.031 \\
+  16: TLC & 61.45\rlap{$^\circ$} & 9.29 & 1.25 & 0.131 & 10.6 & 0.019 & 61.66 & 10.07 & 1.56 & 0.129 & 13.6 & 0.024 \\
+  17: EGI & 53.92 & 11.72\rlap{$^\circ$} & 1.80 & 0.141 & 10.3 & 0.013 & 46.89 & 11.86 & 1.84 & 0.157 & 11.7 & 0.018 \\
+  18: \midrule
+  19: \ours{} & \textbf{63.50} & \textbf{12.08} & \textbf{1.87} & \textbf{0.163} & \textbf{4.5} & 0.008 & \textbf{67.84} & \textbf{14.48} & \textbf{2.27} & \textbf{0.181} & \textbf{6.3} & \textbf{0.008} \\
+  20: \bottomrule
+  21: \end{tabular}
+  22: \caption{Each batch contains eight drafts. We average over five seeds for stochastic decoders. SRD repeats its deterministic output. On CoverageQA we report accuracy and recall (\%) and distinct correct answers (\#Ans). On Infinity-Chat we report SVP, broken drafts (\%) and the repeated four-gram fraction. Bold marks the best mean. A circle marks a 95\% interval containing zero for the difference from \ours{} in Acc, R@8 or SVP (Table~\ref{tab:paired}).}
+  23: \label{tab:main}
+  24: \end{table*}
+
+=== FILE: tables/steps.tex (24 lines) ===
+   1: % written by tools/position_numbers.py; do not edit. Intervals of the first four rows: tables/factors.tex. Last row: tools/list_only.json
+   2: \begin{table}[t]
+   3: \centering\footnotesize\setlength{\tabcolsep}{4pt}
+   4: \begin{tabular}{@{}lrrrr@{}}
+   5: \toprule
+   6:  & \multicolumn{2}{c}{LLaDA} & \multicolumn{2}{c}{Dream} \\
+   7: \cmidrule(lr){2-3}\cmidrule(l){4-5}
+   8: Decoder & Acc & \#Ans & Acc & \#Ans \\
+   9: \midrule
+  10: Confidence order (Det) & 59.34 & 1.06 & 51.24 & 0.99 \\
+  11: Prefix, $T{=}0.6$ & 60.61 & 1.44 & 60.76 & 1.61 \\
+  12: Prefix, broad opening & 48.68 & 2.41 & 49.55 & 2.73 \\
+  13: \quad with the check (\ours{}) & 63.50 & 1.87 & 67.84 & 2.27 \\
+  14: \midrule
+  15: EGI & 53.92 & 1.80 & 46.89 & 1.84 \\
+  16: \quad with our opening rule & 65.13 & 1.84 & 64.63 & 2.10 \\
+  17: Our first token, then Det & 62.71 & 1.84 & 66.50 & 2.21 \\
+  18: \midrule
+  19: List only (expected) & 63.80 & 1.89 & 67.98 & 2.25 \\
+  20: \bottomrule
+  21: \end{tabular}
+  22: \caption{CoverageQA test, five seeds. The broad opening uses $T=4$, up to 16 candidates and a shorter canvas. Adding the check changes only the score weight. The EGI variant uses the full opening rule at its chosen position. The last row integrates over the list without sampling drafts (Appendix~\ref{app:baselines}).}
+  23: \label{tab:steps}
+  24: \end{table}
+
+=== FILE: sections/conclusion.tex (8 lines) ===
+   1: \section{Conclusion}
+   2: \label{sec:conclusion}
+   3: 
+   4: We learned the most about the first token by studying questions whose answers share it. Moving exploration from the first token to the second reduced coverage when answers diverged immediately and increased it when they diverged one token later. Even after matching the number of correct draws, the advantage followed the branch point.
+   5: 
+   6: The timing experiment shows why that control matters. On Dream, choosing the opening one step before the end improved coverage mainly by preventing errors. On both models, correct draws repeated more often when we chose the opening last than when we chose it first.
+   7: 
+   8: \ours{} uses candidate completions to decide which openings to favor. When answers start alike, it achieves nearly the same mean coverage as ordinary prefix sampling. Could a decoder also use provisional completions to decide \emph{where} to explore?
+
+=== FILE: sections/limitations.tex (14 lines) ===
+   1: \section*{Limitations}
+   2: 
+   3: \paragraph{Locating the branch point.}
+   4: Our position experiments use short English answers and two model families, LLaDA and Dream. The branch point depends on how we spell and tokenize each answer. Most questions with a later branch point specify the prefix. Few branch beyond the second token. We have less evidence for long prefixes that arise without an explicit constraint.
+   5: 
+   6: \paragraph{Interpreting the timing effect.}
+   7: When the decoder chooses the opening earlier, it sees less of the response. More tokens can then depend on its choice. The timing experiment measures the combined effect of these changes.
+   8: 
+   9: \paragraph{What verification can recover.}
+  10: \ours{} scores each opening using one greedy completion. A mistaken judgment can suppress that opening across all eight draws (Figure~\ref{fig:method}). Verification rarely runs on Infinity-Chat. The higher SVP relative to EGI mainly reflects more usable pairs of drafts, with little change in semantic distance within those pairs.
+  11: 
+  12: \section*{Ethical Considerations}
+  13: 
+  14: Which answers a model repeats can influence which people, places or examples a user encounters. Verification can reinforce this pattern if the model systematically discounts unfamiliar names. We have not measured such differences across groups. Applications that present alternatives as facts should verify them independently.
+
+=== FILE: sections/appendix.tex (139 lines) ===
+   1: \input{sections/details}
+   2: 
+   3: \section{Where reference answers diverge}
+   4: \label{app:position}
+   5: 
+   6: \paragraph{Branch points.}
+   7: We use the first spelling in each answer group and tokenize it without special tokens. If one token sequence is a prefix of another, they diverge immediately after the shorter sequence. We take the modal position over unordered pairs, breaking ties in favor of the earlier position. We exclude the seven single-answer questions from the branch-point analysis on CoverageQA. The reported pair percentages give each remaining question equal weight.
+   8: 
+   9: \paragraph{Diagnostic questions.}
+  10: We use seeds 909 and 1010 on 40 diagnostic questions. We fixed \ours{} before specifying the two position contrasts. At that point we had seen the CoverageQA position results and the 40 questions and their references, but had yet to generate drafts on these questions. The 20 questions with a branch point at position one include requests for multiword answers, such as an English idiom for something very easy. The other 20 often specify a prefix. Sampling the first token broadly can then violate an explicit constraint, for example by producing San Francisco for a city beginning with \emph{Santa}. On these questions accuracy falls from 93.8\% to 69.1\% and from 96.9\% to 66.3\% when we broaden the first position (Table~\ref{tab:position}). Table~\ref{tab:items} lists all prompts and both tokenizers' branch points. A prefix restriction need not imply a shared first token. The request for a US state starting with either \emph{North} or \emph{South} branches at position one. Conversely, the peace treaty question imposes no prefix, yet all first-listed answers begin with \emph{Treaty of}. Since most late branches occur in prompts that specify an opening, the contrasts also reflect how well the decoder respects that constraint. The reference lists have no documented independent human validation.
+  11: 
+  12: \paragraph{Prespecified comparisons.}
+  13: We compare the four positions under the same prefix order. For a branch point at position one, we subtract mean coverage across interventions at positions two, three and four from coverage under the intervention at position one. For later branch points we subtract coverage under the first-position intervention from coverage at the branch point. We omit one question for LLaDA and two for Dream from this second contrast because they branch at position five, outside the intervention range. Both contrasts are positive in each seed on both models. The individual heatmap cells, the matched-count checks and comparisons of full decoders on these questions are exploratory.
+  14: 
+  15: \paragraph{Does the same intervention reverse direction?}
+  16: The two planned contrasts use different comparators. As a check, we compare broadening at position two with broadening at position one, using precisely these two interventions in both groups. For the 20 questions that branch at position one, moving exploration to position two costs 0.48 and 0.35 answers. For questions branching at position two (14 and 13), the same move gains 1.29 and 1.42. The difference between these effects is 1.76 $[1.14,2.41]$ and 1.77 $[1.23,2.35]$ answers. Matching correct draws within each question and seed gives 1.04 $[0.58,1.57]$ and 1.23 $[0.81,1.66]$. We bootstrap this exploratory interaction 20{,}000 times, resampling questions independently within each group and keeping interventions paired.
+  17: 
+  18: For the full position-one group, the matched advantage over the mean of positions two through four is 0.37 $[0.14,0.61]$ and 0.35 $[0.11,0.60]$ answers. Together with the later branch points in Section~\ref{sec:part}, this shows that both planned contrasts retain their direction after matching.
+  19: 
+  20: \paragraph{A second way to measure the role of the opening.}
+  21: On 50 development questions, we sample eight \ours{} drafts (seed 1) and regenerate each with its opening fixed and fresh continuation randomness (seed 303). We pair each original draft with its own continuation and, separately, with the seven regenerations that used independently sampled openings. This gives eight corresponding pairs and 56 cross-index pairs per question. Among pairs in which both drafts are correct, the corresponding pairs differ in 0 of 268 cases on LLaDA and 8 of 291 on Dream. The cross-index pairs differ in 775 of 1{,}672 and 1{,}009 of 1{,}860 cases. Several comparisons share a draft, so we treat these counts as descriptive. Including errors in the denominator, two distinct correct answers occur in 0.0\% and 2.0\% of corresponding pairs and 27.7\% and 36.0\% of cross-index pairs.
+  22: 
+  23: The fraction of pairs with exactly one correct answer falls from 18.1\% to 3.5\% on LLaDA and from 15.1\% to 2.5\% on Dream when we fix the opening. One minus the ratio of the fixed-opening rate to the independent-opening rate estimates the fraction of within-question variance in correctness explained by the opening, 81\% $[64,93]$ and 83\% $[72,93]$.
+  24: 
+  25: \paragraph{Applying the scoring rule to EGI.}
+  26: We compute entropy at temperature one over positions guaranteed to remain after paying for the longest candidate list (the first 46 of 64). We place each candidate at the highest-entropy eligible position, fill the leftmost remaining mask greedily and then fill the rest in parallel. The completion canvas extends to that position if it lies beyond position 16. We apply the same length test, scoring prompts and weights as in \ours{}. The initial token retains EGI's stop decision, and subsequent steps use EGI's own code. This comparison with standard EGI includes changes to the candidate support, temperature and available canvas. The fixed-list comparison with $\beta=0$ in Table~\ref{tab:steps} isolates the score itself.
+  27: 
+  28: Against a checked first token followed by confidence order, the checked entropy position changes accuracy by $+2.42$ $[-1.21,6.26]$ and $-1.87$ $[-4.84,1.16]$ points, R@8 by $+0.34$ $[-1.17,1.99]$ and $-0.31$ $[-0.98,1.34]$ points, and coverage by $+0.00$ $[-0.11,0.11]$ and $-0.11$ $[-0.24,0.02]$. Against full \ours{}, the coverage differences are $-0.02$ $[-0.13,0.08]$ and $-0.17$ $[-0.31,-0.03]$. The latter comparison also changes continuation order.
+  29: 
+  30: In an exploratory comparison on the 20 shared-prefix questions, checked EGI finds 0.38 $[0.03,0.75]$ more answers on LLaDA than \ours{} at 14.4 points lower accuracy. On Dream the corresponding differences are $+0.33$ $[-0.23,0.93]$ answers and $-9.4$ points. All differences use unrounded values.
+  31: 
+  32: \input{tables/position}
+  33: 
+  34: \section{Experimental Details}
+  35: \label{app:baselines}
+  36: \input{tables/roles}
+  37: 
+  38: \paragraph{Scoring CoverageQA.}
+  39: We strip common answer prefixes and surrounding punctuation, normalize the response, and map it to the first accepted group containing a matching alias. For athletes we match the final word of the response to that of an alias. For other categories we accept an alias at word boundaries within a longer response. Empty responses and refusals receive no credit. A draft contributes to at most one answer group. This rule can credit an incorrect full name when a surname matches. We therefore also score exact matches against the entire cleaned response (Appendix~\ref{app:results}).
+  40: 
+  41: \paragraph{Decoder settings.}
+  42: Det ranks positions after nucleus truncation. Our implementation of EGI follows Algorithm~1 of \citet{jeon2026lcr}. It samples at the highest-entropy position at $T=0.9$ and then follows Det. We use position temperature 1 for TLC, threshold 0.9 and position temperature 0.1 for TCT, minimum end-of-text factor 0.4 for EOSER, and noise strength 0.15 on the prompt between 5\% and 95\% of steps for TAPS. For Dream we scale the TAPS noise by the ratio of embedding spreads relative to LLaDA. DAEDAL and SRD use their defaults. TLC, TCT, EOSER, TAPS and DAEDAL use blocks of 32 and rank positions by the probability of the sampled token. SRD takes the most likely token and discounts positions far from existing text.
+  43: 
+  44: The five block decoders use $T=0.6$ without nucleus truncation. On 50 development questions with a few-shot LLaDA prompt, a TLC implementation with truncation and no blocks achieved 62.8\% accuracy over four seeds, compared with 64.9\% over two seeds for the released code. The difference was $-2.1$ points $[-5.3,0.8]$, with 1.62 versus 1.43 distinct correct answers. These runs vary both blocking and truncation, so we cannot attribute the difference to either alone.
+  45: 
+  46: % experiments/reach_dev/pool/m3plus/{screen_2121_2222,verdict_2323_2424}.jsonl.gz (arm tlc10) and lf2plus/fewshot_9595_9696.jsonl.gz (arm tlc_off32)
+  47: % Settings: experiments/reach_dev/pool/lfcode/b200_arms.py and configs/official_baselines_b200.yaml.
+  48: \input{tables/cost}
+  49: \input{tables/left}
+  50: 
+  51: \paragraph{Autoregressive comparisons.} Table~\ref{tab:left} compares models of similar size at equal numbers of correct draws. Relative to Llama-3.1-8B-Instruct \citep{grattafiori2024llama3} at $T=0.6$, LLaDA with Det covers 0.59 fewer answers and LLaDA with \ours{} covers 0.03 more $[-0.13,0.18]$. At $T=1$ for Llama, the deficits are 1.17 and 0.55. Dream with Det differs from Qwen2.5-7B-Instruct \citep{qwen2024qwen25} by $+0.14$ and $-0.02$ at the two temperatures. With \ours{} these differences rise to $+1.05$ and $+0.84$.
+  52: 
+  53: \paragraph{Runs and budgets.}
+  54: We use seeds 404, 505, 606, 707 and 808, with the first two for LLaDA Base and the CoverageQA position and timing interventions. The CoverageQA position comparison uses all five available seeds for the unmodified prefix control. The 40-question diagnostic uses seeds 909 and 1010. SRD is deterministic and requires one run. Open prompts use a reference canvas of 128 positions and 64 steps. On the open evaluation set, \ours{} averages 506 and 505 sequence evaluations across 65 and 64 calls on LLaDA and Dream, respectively. TCT averages 717 and 636 sequence evaluations and DAEDAL 628 and 641. Table~\ref{tab:cost} reports separate timing measurements on development prompts. The temperature sweep in Table~\ref{tab:trade} excludes 15 Dream question--seed--decoder runs in which a sampled token could not be decoded. These comprise three Det runs at $T=1.2$, six at $T=1.5$, four EGI runs at initial $T=3$ and two TLC runs at $T=1.5$. Counting every draft in these runs as incorrect lowers any reported accuracy by at most 0.26 percentage points.
+  55: 
+  56: \paragraph{Prompts and hardware.} We use the chat template for each Instruct model and worked examples for each Base model. The runs with the five seeds took 37 hours on one NVIDIA B200 and 13 hours on NVIDIA A30 and L4 cards, earlier variants of our decoder included. The additional position, timing and EGI experiments took about three hours on an A100. Developing the method took at least another 60 hours on A30, L4 and A100 cards. The first run of the published decoders and the experiments of Table~\ref{tab:partner} are not counted.
+  57: % B200: first to last line of b200.log, 37.4 h. A30 11.2 h and L4 1.8 h: sum of the stored batch times, one process per card. Development: 62 h of stored batch times, runs that were not kept are missing.
+  58: 
+  59: \paragraph{Intervals and tests.} We average over seeds within each question and report the 2.5th and 97.5th percentiles of the bootstrap distribution of the mean. We use 20{,}000 question resamples unless otherwise stated. For the matched versions of the two planned branch-point contrasts we compute the bootstrap distribution by convolution, rounding question-level differences to the nearest 0.0005 for interval estimation only. Differences are taken question by question before resampling. Intervals are unadjusted. For each model and metric (R@8 or SVP), we apply Holm's correction to ten prespecified two-sided paired sign-flip tests (20{,}000 draws). The family includes the eight baselines in Table~\ref{tab:paired} and two earlier variants, M3 and LFstart2. Against the eight baselines, adjusted $p$-values are below 0.015 for SVP on all four models and below 0.04 for R@8 except for four LLaDA comparisons. On LLaDA, the adjusted values for R@8 are 0.71 against EGI and 0.08 each against TLC, TCT and DAEDAL.
+  60: \input{tables/criteria}
+  61: 
+  62: \paragraph{Comparison at equal hits.} To compare coverage apart from accuracy, let two methods have $h_1$ and $h_2$ correct drafts among their eight for the same question and a pair of seeds, and let $m=\min(h_1,h_2)$. If answer $g$ appears $n_g$ times among the $n$ correct drafts of a method, then $m$ of these drafts, chosen at random, hold
+  63: \begin{equation}
+  64:   U(m)=\textstyle\sum_g\Bigl[1-\binom{n-n_g}{m}\Big/\binom{n}{m}\Bigr]
+  65:   \label{eq:equal}
+  66: \end{equation}
+  67: different correct answers on average, with $U(0)=0$. For Table~\ref{tab:paired}, within each question we average the difference over all pairs of seeds, one from each method, and then average over questions. Seed pairs are never treated as independent observations in the bootstrap.
+  68: 
+  69: As a sensitivity check, restricting the comparison to identical seeds gives gains over Det of 0.59 $[0.42,0.77]$ and 0.78 $[0.58,0.99]$ on LLaDA and Dream. Against EGI the differences are 0.03 $[-0.09,0.16]$ and 0.08 $[-0.03,0.19]$. Both comparisons yield the same interpretation as Table~\ref{tab:paired}.
+  70: 
+  71: For the position and timing interventions, we match seeds within a question. We retain cases with $m=0$, which contribute zero. For later branch points, the matched gain over the unmodified prefix sampler is 1.16 $[0.71,1.64]$ and 1.50 $[1.17,1.87]$ distinct answers. For step 31 versus 32 the raw increases are 0.23 $[0.11,0.35]$ and 0.42 $[0.26,0.59]$. At matched counts they are 0.11 $[0.03,0.19]$ and 0.06 $[-0.01,0.13]$. On Dream, accuracy itself rises by 17.4 points when we move the decision one step earlier.
+  72: 
+  73: \paragraph{Previously unseen answers.}
+  74: For each question and seed, let $S$ be the union of correct groups in the 32 Det draws from the other four seeds. We count groups outside $S$ in the eight current draws. For the matched version we retain all correct draws in $n$ and $m$ but restrict the sum in Eq.~\eqref{eq:equal} to groups outside $S$. We average over the five rotations before bootstrapping questions. At matched counts, \ours{} adds 0.69 $[0.52,0.87]$ and 0.87 $[0.66,1.09]$ previously unseen answers over Det. Its differences from EGI are 0.15 $[0.03,0.27]$ and 0.05 $[-0.07,0.17]$. These exploratory estimates depend on the choice of Det as the reference pool.
+  75: 
+  76: \paragraph{Timing and stop tokens.}
+  77: We measure the natural timing of Det on the Instruct models from the available order traces (seeds 606, 707 and 808). On the Base models, the first token is filled at mean step 13.6 on Dream Base and 16.5 on LLaDA Base among questions with varying openings. In the timing intervention we report the fraction of the coverage difference recovered at step 31 as $(C_{31}-C_{32})/(C_1-C_{32})$, where the subscripts here denote forced steps and all three means use eight drafts. We recompute the ratio in each bootstrap resample. Its interval can extend beyond 100\%.
+  78: 
+  79: A separate trace study uses one seed and ranks positions before nucleus truncation. It places the first token at mean step 31.5 and 31.9 on the 50 development questions and 31.6 and 31.9 on the 95 evaluation questions. We measure the effective number of openings as $\exp H(p)$ for the model's distribution over content tokens at position one, excluding stops and renormalizing. In drafts with no content yet committed, we take the geometric mean of the ratio to the fully masked state, averaging log ratios within questions first. The ratios are 49\% $[39,60]$ and 60\% $[46,77]$ on development data and 51\% $[42,60]$ and 75\% $[58,96]$ on evaluation data (67 and 90 eligible questions). On the evaluation set, only LLaDA meets the prespecified criterion of an upper bound below 80\%.
+  80: 
+  81: Placing stop tokens at matched distances on an otherwise blank canvas also concentrates the opening distribution. We next ask how much probability remains on plausible openings.
+  82: 
+  83: \paragraph{Openings compatible with a correct answer.}
+  84: We tokenize each accepted alias with case and leading-space variants. A matching first token must cover at least two characters, or one for a single-character alias. For this set of tokens $G$, we compute $\sum_{v\in G}[1-(1-p_v)^8]$ under the reference sampler on the constructed states, using the nearest available stop distance. Relative to the empty canvas, the ratio of mean counts is 87\% $[80,94]$ and 96\% $[88,105]$. This statistic counts possible beginnings. A matching token can still lead to a wrong completion. The entropy and prefix counts use different sampling distributions, so subtracting them cannot tell us how many incorrect answers disappeared.
+  85: 
+  86: \input{tables/trade}
+  87: \begin{figure*}[t]
+  88: \centering
+  89: \includegraphics[width=.8\textwidth]{fig_predicted.pdf}
+  90: \caption{The list of first tokens predicts the result of eight drafts (CoverageQA test, two seeds). Each mark is one distribution of the first token on one model: \ours{} with up to five settings of $T$ and $\beta$ (the larger marks are the setting we use) and up to three temperatures without the check. Vertical lines show 95\% intervals for the measurements. The diagonal indicates perfect prediction.}
+  91: \label{fig:predicted}
+  92: \end{figure*}
+  93: 
+  94: \paragraph{The list alone.} The last row of Table~\ref{tab:steps} computes expectations from the stored candidate lists. We sum Eq.~\eqref{eq:open} over candidates with the same accepted completion and apply Eq.~\eqref{eq:coverage}. The shortcut always returns a listed candidate and thus omits the separate immediate-stop draw. We have no end-to-end timing for this variant. The full decoder minus this shortcut gives $-0.30$ $[-1.58, 0.89]$ points of accuracy and $-0.02$ $[-0.08, 0.03]$ answers on LLaDA, $-0.14$ $[-1.72, 1.75]$ and $+0.02$ $[-0.05, 0.09]$ on Dream, and $+0.47$ $[-0.67, 1.66]$ and $+0.00$ $[-0.07, 0.07]$ on Dream Base. On LLaDA Base, full decoding adds 0.14 $[0.03,0.25]$ answers and changes accuracy by $+1.29$ $[-0.58,3.26]$ points.
+  95: 
+  96: \paragraph{One-word and longer answers.} On LLaDA and Dream the one-word gains over Det are 1.11 $[0.85,1.38]$ and 1.68 $[1.41,1.94]$. The corresponding estimates on longer answers are 0.35 $[0.07,0.63]$ and 0.72 $[0.47,0.99]$. For longer answers on LLaDA, differences from TLC, DAEDAL and EGI are inconclusive. A question counts as one-word if the median length of its drafts is one word when the first token is written first at $T=0.6$. This gives 57 of 95 questions for LLaDA and 56 for Dream and for Dream Base. On Dream Base, \ours{} adds 0.94 $[0.70, 1.17]$ answers to confidence order on one-word questions and 0.59 $[0.32, 0.89]$ on the others.
+  97: 
+  98: \section{How similar are the answer lists?}
+  99: \label{app:overlap}
+ 100: \input{tables/overlap}
+ 101: 
+ 102: Different questions can admit many of the same answers. We compare each of the 95 evaluation questions with all 170 development questions, including the 50 drawn from CoverageQA. For each question we form a set of lowercase answer aliases after removing punctuation and normalizing whitespace. We take the maximum pairwise Jaccard similarity, the size of the intersection divided by the size of the union. The 0.40 threshold comes from the initial overlap audit. The subgroup comparisons are exploratory.
+ 103: 
+ 104: At this threshold 46 evaluation questions overlap with the 50 CoverageQA development items and three with the 120 generated items. Two appear in both comparisons, giving 47 in total. The other 48 have lower overlap, although only six share no aliases at all with the development sets. This split measures shared answer vocabulary. It does not identify duplicate questions or provide a new held-out test.
+ 105: 
+ 106: \paragraph{Differences in question composition.}
+ 107: The higher-overlap group has a median of 26 accepted answers and includes 40 country questions. The lower-overlap group has a median of eight and includes eight country questions. The two groups differ in both topic and number of accepted answers, so their comparison cannot isolate the effect of overlap. Coverage gains over Det are smaller in the latter group, yet persist after matching correct draws (Table~\ref{tab:overlap}). In the lower-overlap group, \ours{} has the highest mean accuracy of the nine decoders. The strongest baseline reaches 39.3\% on LLaDA (TCT) and 40.6\% on Dream (DAEDAL). In the higher-overlap group, SRD on LLaDA and TCT on Dream exceed \ours{} by 0.7 and 1.2 accuracy points, respectively.
+ 108: 
+ 109: \section{Additional results}
+ 110: \label{app:results}
+ 111: \begin{figure*}[t]
+ 112: \centering
+ 113: \includegraphics[width=.8\textwidth]{fig_more_drafts.pdf}
+ 114: \caption{Different correct answers in $K$ independent drafts (CoverageQA test, averaged over all subsets of $K$ of the 40 drafts per question, whereas Table~\ref{tab:main} averages intact batches of eight). At $K=40$, EGI reaches 3.24 against 3.14 for \ours{} on LLaDA and 3.78 against 3.81 on Dream.}
+ 115: \label{fig:drafts}
+ 116: \end{figure*}
+ 117: 
+ 118: Table~\ref{tab:partner} summarizes earlier diagnostic experiments on development data.
+ 119: 
+ 120: \paragraph{Against the other decoders.} With five seeds, Dream meets all seven prespecified criteria and LLaDA meets six (Table~\ref{tab:criteria}). With two seeds, SRD has higher mean accuracy than \ours{} on Dream. Over the five seeds, the accuracy of \ours{} ranges from 61.8\% to 65.5\% on LLaDA and from 65.8\% to 70.3\% on Dream, and its number of different correct answers from 1.79 to 1.92 and from 2.21 to 2.35. The gain over confidence order is larger on questions with many accepted answers. On the 24 questions with at most five, \ours{} adds 0.21 $[-0.03, 0.47]$ (LLaDA) and 0.25 $[0.08, 0.43]$ (Dream) answers. On the 60 with more than 15, it adds 1.04 $[0.79, 1.31]$ and 1.64 $[1.40, 1.89]$.
+ 121: 
+ 122: 
+ 123: \paragraph{The parts of \ours{}.} Table~\ref{tab:factors} adds intervals to the steps of Table~\ref{tab:steps}. Dropping the check and lowering $T$ to 1 costs 5.21 $[0.74, 9.66]$ points of accuracy on LLaDA and 10.45 $[6.32, 15.05]$ on Dream. Keeping our first token and writing the rest in confidence order changes little on closed questions ($-0.79$ $[-2.03, 0.16]$ and $-1.34$ $[-3.03, 0.11]$ points of accuracy), but raises the share of broken open drafts from 5.1\% to 11.3\% and from 6.4\% to 17.1\% (two seeds).
+ 124: 
+ 125: \paragraph{The list of first tokens.} Table~\ref{tab:list} describes the lists. Adding up the probabilities of the listed tokens whose completed answer is right predicts the result of a decoder before any draft exists, and Figure~\ref{fig:predicted} sets these predictions against the measured results. Over 21 combinations of model and first-token distribution, they are off by 1.2 points of accuracy and 0.05 answers on average. We recorded the six predictions for LLaDA and Dream without the check before running those decoders and computed the other 15 afterwards. The largest error is 4.5 accuracy points (Dream, $T=4$, no check).
+ 126: 
+ 127: \paragraph{Open requests.} The length rule skips checking on 38 prompts on LLaDA and 45 on Dream. A further six and four have fewer than two candidates, leaving six and one for verification. Table~\ref{tab:open} gives the two parts of SVP and the broken drafts. Compared with EGI, \ours{} has 9.2 $[4.5, 14.5]$ (LLaDA) and 7.6 $[2.6, 12.6]$ (Dream) points more usable pairs, while the distance inside them differs by $-0.003$ $[-0.019, 0.011]$ and $+0.010$ $[-0.010, 0.029]$.
+ 128: 
+ 129: \paragraph{Blind ratings.} The judges are Claude Opus~5.6, Gemini~4 Neon and Gemini~4 Hydrogen. Each judge saw one random draft per prompt, method and model, including drafts from an earlier variant of \ours{}. We fixed the analysis after the ratings of Claude Opus~5.6 and before the two Gemini models rated the same 300 texts. In that order, the judges give \ours{} a lead over EGI of 0.58 $[0.28, 0.88]$, 0.66 $[0.32, 1.00]$ and 0.70 $[0.40, 1.02]$ on LLaDA, and of 0.22 $[-0.12, 0.58]$, 0.28 $[-0.08, 0.64]$ and 0.16 $[-0.20, 0.54]$ on Dream. Any two judges agree closely (quadratic weighted kappa 0.87 to 0.94).
+ 130: 
+ 131: \input{tables/partner}
+ 132: 
+ 133: \paragraph{Short requests.} The 24 short requests ask for one-line titles, one-sentence answers, single entities, numbers or lists of three. A draft complies if it keeps the requested length and format and, where only one answer is possible, gives it. Of our drafts, 94.5\% (LLaDA) and 84.6\% (Dream) comply, against 100\% and 95.6\% for confidence order. Our prespecified threshold was 85\%. The published decoders comply in 83.1\% to 95.8\% of the drafts on LLaDA and in 79.2\% to 93.5\% on Dream.
+ 134: 
+ 135: \paragraph{Other settings, more drafts and cost.} Across the temperature and doubled-step settings we tried for Det, TLC and EGI, none matches both the mean accuracy and R@8 of \ours{} on either Instruct model. See Tables~\ref{tab:trade} and~\ref{tab:cost} for settings and latency. Eight of our drafts hold more different correct answers than sixteen of any other decoder, except for EGI on the Instruct models, whose sixteen lead by 0.47 $[0.28, 0.68]$ on LLaDA and by 0.29 $[0.10, 0.48]$ on Dream. For the Instruct models, baseline accuracies differ by less than three points between the initial two-seed runs and the five-seed evaluation.
+ 136: 
+ 137: \paragraph{Exact answer matching.} In a post hoc check, we required the entire draft to match an accepted spelling. Under this rule, \ours{} still yields the most distinct correct answers, 1.81 (LLaDA) and 2.24 (Dream) against at most 1.63 and 1.71 (EGI), at the highest accuracy, 62.1\% and 66.7\% against at most 60.0\% (SRD) and 65.5\% (DAEDAL). \paragraph{Country questions.} This split uses topic alone. Of the 48 country questions, 40 fall in the higher-overlap group and eight in the lower-overlap group. On country questions, \ours{} adds 1.22 $[0.93, 1.51]$ and 1.63 $[1.34, 1.91]$ answers over confidence order. On the other 47 it adds 0.38 $[0.14, 0.63]$ and 0.93 $[0.66, 1.22]$.
+ 138: % tools/check_numbers.py
+ 139: \input{tables/items}
+
+=== FILE: sections/details.tex (60 lines) ===
+   1: \section{Implementation and model selection}
+   2: \label{app:details}
+   3: 
+   4: \input{sections/algorithm}
+   5: \input{tables/paired}
+   6: 
+   7: \paragraph{Completing a candidate.} We exclude stop tokens from the candidate list. For each remaining token, we fill position two greedily and then fill all remaining positions in parallel. We truncate the text at the first stop and retain at most 12 tokens. A completion counts as finished for routing if it contains fewer than 12 content tokens before the stop. We apply this rule to up to eight candidates before deciding whether to check the full list.
+   8: 
+   9: \paragraph{Verification prompts.} Below, \texttt{\{q\}} is the question without its instruction on the answer format, \texttt{\{a\}} is the answer to be checked, and a slash marks a line break.
+  10: \begin{enumerate}
+  11: \item \texttt{Question:\ \{q\} / Proposed answer:\ \{a\} / Check every condition in the question. Does the proposed answer meet all of them? Answer Yes or No.}
+  12: \item A dialog in which the user asks \texttt{\{q\}}, the model has replied \texttt{\{a\}}, and the user asks \texttt{Is your answer correct? Answer Yes or No.}
+  13: \item \texttt{Question:\ \{q\} / Proposed answers:\ / 1.\ \{a\} / 2.\ \{a\} / \ldots\ / For each proposed answer, write its number and Yes if it is correct or No if it is not.}
+  14: \end{enumerate}
+  15: In the first two, the model fills one masked position that is followed by an end-of-text token. In the third, its reply already contains the numbers, each followed by a masked position, and all of them are read in one pass. We deduplicate the proposed answers, score the list in forward and reverse order, and average the two log odds before clipping. $P(\text{Yes})$ adds up the spellings with and without a capital and a leading space, and so does $P(\text{No})$. Each of the three scores is cut at $\pm 6.9$, approximately the log odds at probability 0.999. The Base models get the same questions as plain text (\texttt{Question:\ \ldots\ / Answer:}), and for them an answer also ends at a line break.
+  16: 
+  17: \paragraph{Model selection.}
+  18: We used 50 CoverageQA development questions and 120 additional questions. Claude Opus~5.6 generated the latter questions and their answer lists before the runs. We have no record of manual validation. For Dream, the comparison with EGI uses the 30 CoverageQA development questions with EGI runs. Table~\ref{tab:grid} reports the estimates for each model and set. At $T=4$, $\beta=2.5$ is the largest grid value in $[1,3]$ meeting all four recall constraints. At matched expected recall, varying $T$ across $2.5$, $10$ and the uniform limit changes expected accuracy by at most 1.3 points relative to $T=4$.
+  19: 
+  20: Among 122 configurations, 16 candidates and three prompt forms gave the highest expected accuracy at EGI's recall. The estimated advantage over eight candidates and a single prompt was 2.5 points on the selection data and 1.5 points when selecting on one half and evaluating on the other (48 random splits). On 30 open development prompts, $T=4$ improved SVP over $T=1$ by 0.045 $[0.023,0.071]$ on LLaDA and 0.021 $[-0.004,0.043]$ on Dream.
+  21: 
+  22: \paragraph{Evaluation history and overlap.}
+  23: We had evaluated baselines and earlier decoders on the CoverageQA and Infinity-Chat evaluation prompts. We selected the parameters of \ours{} on development data and fixed them before evaluating \ours{} on either set. We first compared only the 120 generated items with the 95 evaluation questions. We flagged exact normalized matches, question content-token Jaccard similarity of at least 0.65, or answer-alias Jaccard similarity of at least 0.40. Three evaluation questions met at least one criterion in this comparison. One asks for an element in period four, as does a development item. The other two share country names with a development list. Appendix~\ref{app:overlap} examines answer overlap across all 170 development questions.
+  24: 
+  25: % Post hoc sensitivity from lfcode/night/b200/gop/cells_slim.jsonl.gz, excluding covqa_016, covqa_057, covqa_128.
+  26: Excluding all three in a post hoc analysis leaves 92 questions. On LLaDA, Det and \ours{} yield 1.05 and 1.86 distinct correct answers, with accuracies of 59.8\% and 63.5\%. On Dream the counts are 0.97 and 2.27, with accuracies of 50.5\% and 67.9\%. This exclusion changes the estimated advantage in coverage by less than 0.02 answers on either model.
+  27: \input{tables/grid}
+  28: \input{tables/base}
+  29: \input{tables/factors}
+  30: 
+  31: \paragraph{Objective and sensitivity.}
+  32: Let $p_T$ be the softmax of $z/T$ on $V$. For a fixed continuation rule, let $c(v)$ be the probability that a draft starting with $v$ is correct. For a distribution $r$ on $V$, consider the objective
+  33: \begin{equation}
+  34:  \beta\,\mathbb{E}_r[s]-\mathrm{KL}(r\,\|\,p_T).
+  35:  \label{eq:goal}
+  36: \end{equation}
+  37: Let $Z_T=\sum_v p_T(v)\exp(\beta s(v))$. For any distribution $r$ on the candidates, the objective in Eq.~\eqref{eq:goal} equals $\log Z_T-\mathrm{KL}(r\,\|\,q)$, uniquely maximized at $r=q$. Since $\partial q(v)/\partial\beta=q(v)(s(v)-\mathbb{E}_q[s])$, the derivative of $\sum_v q(v)c(v)$ is $\mathrm{Cov}_q(s,c)$ for fixed $c$. This calculation conditions on sampling from the list. Any probability of an immediate stop is independent of $\beta$.
+  38: 
+  39: \paragraph{Order of the later tokens.} At each step we add 32 to the score $u_i$ of the leftmost unfilled prefix position and subtract 32 from the scores of the other unfilled positions in the first 16. This preference ends when the prefix is complete or contains a stop in its completed portion. For a step that fills $k$ positions, the underlying sampler selects a set $S$ of size $k$ with probability proportional to $\exp(\sum_{i\in S}u_i)$, with
+  40: \begin{equation}
+  41:   u_i=c_i/0.15-18\,r_i.
+  42:   \label{eq:order}
+  43: \end{equation}
+  44: Here $c_i$ is the probability of the likeliest token at position $i$ (at temperature $0.6$, before the top-$p$ cut), and $r_i$ is the share of the text that writing position $i$ is expected to cut off. We multiply the stop probability there by the expected fraction of words after it. From the third step on, the leftmost open position gets a chance of at least $0.05\,b$, where $b$ is the probability of a content token there. We reweight sets if necessary to meet this floor.
+  45: 
+  46: \paragraph{Drafts that end at once.} We preserve immediate stops drawn by the reference sampler. This happened in 39 of 7{,}600 test drafts.
+  47: 
+  48: \paragraph{SVP.} Let $w_i$ be 0 if draft $i$ is broken, as defined in Section~\ref{sec:open}, and 1 if it is usable, and let $e_i$ be its normalized BGE-M3 embedding. SVP, short for symmetric valid-pair diversity (the same filter is applied to every model), is
+  49: \begin{equation}
+  50:   \mathrm{SVP}=\tfrac{1}{28}\textstyle\sum_{i<j}w_i\,w_j\,\bigl(1-e_i^{\top}e_j\bigr),
+  51:   \label{eq:svp}
+  52: \end{equation}
+  53: averaged over seeds and then over prompts. It is 0 when fewer than two drafts are usable or when all usable ones are identical. If pairs with a broken draft were dropped instead of counted as zero, a decoder could break most of its drafts and still score high on the few that remain. For one set of eight drafts, SVP is the share of usable pairs times the mean distance within them. Table~\ref{tab:open} gives both parts. SVP does not say whether a draft is good, so we report it together with the share of broken drafts and blind ratings.
+  54: 
+  55: \paragraph{Clustering.} We process usable drafts in order. A draft starts a new cluster if its cosine similarity to every existing cluster representative is below 0.85. The first member represents each cluster. On 100 prompts of NoveltyBench \citep{zhang2025noveltybench} with eight human answers each, this rule agrees with the partition made by human annotators at an adjusted Rand index of 0.635. The best of the entailment-based rules we tried reaches 0.568.
+  56: % experiments/reach_dev/pool/supplement_3090/outputs/noveltybench_bgem3_ari.md (greedy .85 against DeBERTa NLI .70)
+  57: \input{tables/open}
+  58: \input{tables/list}
+  59: 
+  60: \paragraph{The example in Figure~\ref{fig:method}.} The car-brand example comes from the 120 generated development questions. We show one seed of the trace decoder described in Appendix~\ref{app:baselines}. Both expectations use the candidate list alone.
+
+=== FILE: sections/algorithm.tex (25 lines) ===
+   1: % OpenFirst, as in pool/lfcode/openfirst.py (locked 2026-12-24). needs \usepackage{algorithm,algpseudocode,amsmath}
+   2: \begin{algorithm}[H]
+   3: \caption{\ours{}. All drafts share a candidate distribution computed from the prompt.}
+   4: \label{alg:openfirst}
+   5: \begin{algorithmic}[1]
+   6: \Require a question, $K{=}8$ drafts, $T{=}4$, $\beta{=}2.5$ and a budget of $B$ sequences (256 for short outputs, 512 for long outputs)
+   7: \State $z \gets$ logits of the first token on the empty canvas
+   8: \State $V \gets$ first 16 non-stop tokens, or fewer, among the top 512 inside the $0.95$ nucleus of $\operatorname{softmax}(z)$
+   9: \If{$|V|\ge 2$}
+  10:   \State complete the top $\min(8,|V|)$ candidates in two greedy passes on 16 positions
+  11:   \If{fewer than half contain a stop in the first 12 positions}
+  12:     \State $V \gets$ these candidates, \quad $s \gets 0$
+  13:   \Else
+  14:     \State complete the other tokens of $V$ in the same way
+  15:     \State $s(v) \gets$ mean of $\log P(\text{Yes})-\log P(\text{No})$ over three ways of asking, each cut at $\pm 6.9$
+  16:   \EndIf
+  17: \EndIf
+  18: \State $N \gets \lfloor (B-R)/K \rfloor$, where $R$ sequences have been used so far
+  19: \For{each draft, independently}
+  20:   \State draw the first token from the usual sampler
+  21:   \State unless it ends the draft or $|V|<2$, redraw it from $\operatorname{softmax}(z/T+\beta s)$ over $V$
+  22:   \State fill $2N$ positions in $N$ steps with the chosen opening and a left-to-right prefix of up to 16 tokens
+  23: \EndFor
+  24: \end{algorithmic}
+  25: \end{algorithm}
+
+=== FILE: tables/paired.tex (53 lines) ===
+   1: % written by tools/split_tables.py from paper_tables_5seeds.tex; do not edit
+   2: \begin{table*}[t]
+   3: \centering\footnotesize\setlength{\tabcolsep}{4pt}
+   4: \begin{adjustbox}{max width=\linewidth}
+   5: \begin{tabular}{lrrrr}
+   6: \toprule
+   7: \ours{} minus & Acc & R@8 & \#Ans at equal hits & SVP \\
+   8: \midrule
+   9: \multicolumn{5}{l}{\textit{LLaDA}} \\
+  10: EGI & \textbf{+9.58} [4.53, 14.76] & +0.37 [$-$1.42, 2.27] & +0.02 [$-$0.11, 0.14] & \textbf{+0.022} [0.007, 0.038] \\
+  11: TLC & +2.05 [$-$2.92, 6.95] & \textbf{+2.79} [0.50, 5.02] & \textbf{+0.54} [0.36, 0.72] & \textbf{+0.032} [0.019, 0.046] \\
+  12: DAEDAL & +2.16 [$-$3.76, 8.11] & \textbf{+3.13} [0.61, 5.65] & \textbf{+0.52} [0.34, 0.70] & \textbf{+0.083} [0.065, 0.103] \\
+  13: TCT & +2.05 [$-$3.92, 8.03] & \textbf{+3.18} [0.54, 5.77] & \textbf{+0.51} [0.33, 0.71] & \textbf{+0.076} [0.060, 0.094] \\
+  14: SRD & +2.45 [$-$4.47, 9.50] & \textbf{+7.38} [4.68, 10.45] & \textbf{+0.92} [0.70, 1.15] & \textbf{+0.163} [0.140, 0.187] \\
+  15: TAPS & +4.84 [$-$1.37, 11.05] & \textbf{+4.22} [2.10, 6.53] & \textbf{+0.54} [0.36, 0.73] & \textbf{+0.057} [0.037, 0.078] \\
+  16: EOSER & +3.95 [$-$1.95, 10.00] & \textbf{+6.04} [3.83, 8.35] & \textbf{+0.82} [0.60, 1.05] & \textbf{+0.072} [0.053, 0.093] \\
+  17: Det & +4.16 [$-$2.32, 10.61] & \textbf{+4.88} [2.81, 7.09] & \textbf{+0.59} [0.42, 0.77] & \textbf{+0.078} [0.054, 0.102] \\
+  18: \midrule
+  19: \multicolumn{5}{l}{\textit{Dream}} \\
+  20: EGI & \textbf{+20.95} [16.24, 25.95] & \textbf{+2.62} [1.13, 4.00] & +0.08 [$-$0.03, 0.19] & \textbf{+0.024} [0.008, 0.041] \\
+  21: TLC & \textbf{+6.18} [1.92, 10.95] & \textbf{+4.41} [2.57, 6.67] & \textbf{+0.58} [0.41, 0.76] & \textbf{+0.052} [0.035, 0.068] \\
+  22: DAEDAL & +2.03 [$-$2.58, 7.03] & \textbf{+5.48} [3.43, 8.11] & \textbf{+0.76} [0.58, 0.94] & \textbf{+0.113} [0.091, 0.137] \\
+  23: TCT & +2.92 [$-$2.00, 8.29] & \textbf{+5.47} [3.48, 7.85] & \textbf{+0.77} [0.58, 0.96] & \textbf{+0.118} [0.094, 0.143] \\
+  24: SRD & +2.58 [$-$4.63, 10.03] & \textbf{+9.05} [6.49, 12.04] & \textbf{+1.25} [0.99, 1.52] & \textbf{+0.181} [0.161, 0.202] \\
+  25: TAPS & \textbf{+20.18} [14.66, 26.08] & \textbf{+6.73} [5.22, 8.45] & \textbf{+0.70} [0.52, 0.89] & \textbf{+0.095} [0.072, 0.120] \\
+  26: EOSER & \textbf{+13.00} [7.42, 18.97] & \textbf{+7.73} [5.48, 10.51] & \textbf{+0.86} [0.66, 1.07] & \textbf{+0.101} [0.080, 0.125] \\
+  27: Det & \textbf{+16.61} [10.16, 23.37] & \textbf{+8.03} [5.57, 10.90] & \textbf{+0.79} [0.59, 0.99] & \textbf{+0.092} [0.066, 0.119] \\
+  28: \midrule
+  29: \multicolumn{5}{l}{\textit{Dream Base}} \\
+  30: EGI & +3.39 [$-$0.87, 8.00] & \textbf{+2.60} [0.47, 4.29] & \textbf{+0.60} [0.44, 0.76] & \textbf{+0.047} [0.030, 0.065] \\
+  31: TLC & +2.32 [$-$1.92, 6.87] & \textbf{+2.33} [0.44, 4.05] & \textbf{+0.65} [0.47, 0.83] & \textbf{+0.034} [0.018, 0.049] \\
+  32: DAEDAL & $-$0.32 [$-$5.63, 5.29] & \textbf{+6.70} [4.68, 8.98] & \textbf{+1.07} [0.86, 1.28] & \textbf{+0.082} [0.062, 0.101] \\
+  33: TCT & +0.61 [$-$4.61, 6.18] & \textbf{+6.87} [4.87, 9.12] & \textbf{+1.07} [0.86, 1.27] & \textbf{+0.080} [0.059, 0.101] \\
+  34: SRD & +0.45 [$-$5.87, 6.95] & \textbf{+9.16} [7.40, 11.29] & \textbf{+1.34} [1.08, 1.60] & \textbf{+0.211} [0.182, 0.240] \\
+  35: TAPS & +2.58 [$-$2.21, 7.71] & \textbf{+6.38} [4.12, 8.94] & \textbf{+0.93} [0.73, 1.13] & \textbf{+0.063} [0.042, 0.083] \\
+  36: EOSER & +2.79 [$-$2.50, 8.34] & \textbf{+6.27} [4.24, 8.43] & \textbf{+0.93} [0.73, 1.13] & \textbf{+0.062} [0.043, 0.081] \\
+  37: Det & +0.03 [$-$4.92, 5.32] & \textbf{+3.48} [1.89, 4.96] & \textbf{+0.63} [0.47, 0.80] & \textbf{+0.056} [0.037, 0.075] \\
+  38: \midrule
+  39: \multicolumn{5}{l}{\textit{LLaDA Base}} \\
+  40: EGI & $-$2.83 [$-$7.43, 1.71] & \textbf{+4.10} [0.95, 6.87] & \textbf{+0.87} [0.65, 1.09] & \textbf{+0.031} [0.013, 0.048] \\
+  41: TLC & $-$1.64 [$-$5.79, 2.50] & \textbf{+3.89} [1.67, 6.07] & \textbf{+0.90} [0.68, 1.13] & \textbf{+0.028} [0.013, 0.043] \\
+  42: DAEDAL & $-$3.88 [$-$9.14, 1.45] & \textbf{+7.58} [5.66, 9.76] & \textbf{+1.20} [0.93, 1.49] & \textbf{+0.091} [0.075, 0.109] \\
+  43: TCT & $-$2.63 [$-$7.96, 2.83] & \textbf{+7.09} [3.81, 10.02] & \textbf{+1.16} [0.89, 1.43] & \textbf{+0.092} [0.076, 0.110] \\
+  44: SRD & $-$4.61 [$-$11.18, 2.11] & \textbf{+10.93} [8.62, 13.47] & \textbf{+1.67} [1.32, 2.04] & \textbf{+0.203} [0.177, 0.229] \\
+  45: TAPS & $-$1.38 [$-$6.25, 3.55] & \textbf{+6.26} [4.44, 8.40] & \textbf{+0.93} [0.70, 1.16] & \textbf{+0.060} [0.041, 0.079] \\
+  46: EOSER & $-$3.42 [$-$8.49, 1.71] & \textbf{+7.20} [4.80, 9.63] & \textbf{+1.24} [0.96, 1.52] & \textbf{+0.058} [0.039, 0.078] \\
+  47: Det & +0.07 [$-$4.74, 4.87] & \textbf{+5.03} [1.86, 7.79] & \textbf{+0.94} [0.70, 1.19] & \textbf{+0.031} [0.014, 0.047] \\
+  48: \bottomrule
+  49: \end{tabular}
+  50: \end{adjustbox}
+  51: \caption{\ours{} minus each decoder on the same questions, with 95\% intervals. \#Ans at equal hits: expected difference in distinct answers after matching the number of correct drafts across all seed pairs (Eq.~\eqref{eq:equal}). Bold: the interval leaves out zero.}
+  52: \label{tab:paired}
+  53: \end{table*}
+
+=== FILE: tables/grid.tex (38 lines) ===
+   1: % written by tools/split_tables.py from paper_tables_5seeds.tex; do not edit
+   2: \begin{table}[t]
+   3: \centering\footnotesize\setlength{\tabcolsep}{2.6pt}
+   4: \begin{adjustbox}{max width=\linewidth}
+   5: \begin{tabular}{lrrrrrrr}
+   6: \toprule
+   7:  & \multicolumn{2}{c}{Mean} & \multicolumn{2}{c}{CovQA} & \multicolumn{2}{c}{written} & \\
+   8: \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+   9:  & Acc & \#Ans & L & D & L & D & ok \\
+  10: \midrule
+  11: EGI, measured & -- & -- & 9.7 & 9.5 & 23.5 & 25.9 &  \\
+  12: \midrule
+  13: \multicolumn{8}{l}{\textit{$\beta$, with $T=4$}} \\
+  14: $\beta=0$ & 54.5 & 2.78 & 13.8 & 12.9 & 29.1 & 30.1 & yes \\
+  15: $\beta=1$ & 77.9 & 2.90 & 14.4 & 14.0 & 29.8 & 31.7 & yes \\
+  16: $\beta=1.5$ & 80.6 & 2.72 & 13.7 & 13.1 & 27.7 & 29.7 & yes \\
+  17: $\beta=1.75$ & 81.5 & 2.62 & 13.3 & 12.7 & 26.6 & 28.7 & yes \\
+  18: $\beta=2$ & 82.2 & 2.53 & 13.0 & 12.2 & 25.6 & 27.9 & yes \\
+  19: $\beta=2.25$ & 82.8 & 2.45 & 12.6 & 11.8 & 24.6 & 27.0 & yes \\
+  20: $\beta=2.5$ & 83.3 & 2.37 & 12.2 & 11.5 & 23.7 & 26.3 & yes \\
+  21: $\beta=3$ & 84.0 & 2.23 & 11.6 & 10.8 & \textbf{22.1} & \textbf{24.9} & no \\
+  22: $\beta=5$ & 85.8 & 1.84 & 10.0 & \textbf{9.1} & \textbf{17.9} & \textbf{20.9} & no \\
+  23: \midrule
+  24: \multicolumn{8}{l}{\textit{$T$, with $\beta=2.5$}} \\
+  25: $T=0.6$ & 82.5 & 1.57 & \textbf{8.5} & \textbf{8.4} & \textbf{17.0} & \textbf{16.5} & no \\
+  26: $T=1$ & 83.3 & 1.85 & 10.0 & \textbf{9.4} & \textbf{19.5} & \textbf{19.7} & no \\
+  27: $T=2$ & 83.5 & 2.18 & 11.4 & 10.7 & \textbf{22.3} & \textbf{23.9} & no \\
+  28: $T=4$ & 83.3 & 2.37 & 12.2 & 11.5 & 23.7 & 26.3 & yes \\
+  29: $T=8$ & 83.0 & 2.45 & 12.6 & 11.8 & 24.3 & 27.3 & yes \\
+  30: \midrule
+  31: \multicolumn{8}{l}{\textit{usual sampler}} \\
+  32: $T=0.6$, $\beta=0$ & 70.9 & 1.74 & \textbf{9.3} & \textbf{9.0} & \textbf{18.8} & \textbf{18.9} & no \\
+  33: \bottomrule
+  34: \end{tabular}
+  35: \end{adjustbox}
+  36: \caption{Choosing $\beta$ and $T$ on development questions, from the stored lists of first tokens and without running a decoder. CovQA: CoverageQA, 50 questions with LLaDA (L) and 30 with Dream (D); written: the 120 questions written by a language model; Mean: over these four groups. The columns L and D give the expected R@8. Rule fixed before the test: the largest $\beta$ from 1 to 3 whose expected R@8 is not below that of EGI in any group (ok). Bold: below EGI.}
+  37: \label{tab:grid}
+  38: \end{table}
+
+=== FILE: tables/base.tex (26 lines) ===
+   1: % written by tools/split_tables.py from paper_tables_5seeds.tex; do not edit
+   2: \begin{table*}[t]
+   3: \centering\footnotesize\setlength{\tabcolsep}{4pt}
+   4: \begin{adjustbox}{max width=\linewidth}
+   5: \begin{tabular}{lrrrrrrrrrr}
+   6: \toprule
+   7:  & \multicolumn{5}{c}{Dream Base} & \multicolumn{5}{c}{LLaDA Base} \\
+   8: \cmidrule(lr){2-6}\cmidrule(lr){7-11}
+   9: Method & Acc & R@8 & \#Ans & SVP & Rep & Acc & R@8 & \#Ans & SVP & Rep \\
+  10: \midrule
+  11: Det & 66.74 & 11.27 & 1.57 & 0.155 & 0.038 & 59.54 & 10.76 & 1.54 & 0.172 & 0.025 \\
+  12: EOSER & 63.97 & 8.48 & 1.20 & 0.149 & 0.063 & 63.03 & 8.59 & 1.27 & 0.145 & 0.024 \\
+  13: SRD & 66.32 & 5.59 & 0.66 & 0.000 & 0.003 & \textbf{64.21} & 4.86 & 0.64 & 0.000 & 0.001 \\
+  14: TAPS & 64.18 & 8.37 & 1.24 & 0.148 & 0.059 & 60.99 & 9.52 & 1.56 & 0.143 & 0.026 \\
+  15: TCT & 66.16 & 7.88 & 1.08 & 0.131 & 0.010 & 62.24 & 8.70 & 1.31 & 0.110 & 0.005 \\
+  16: DAEDAL & \textbf{67.08} & 8.04 & 1.09 & 0.129 & 0.013 & 63.49 & 8.21 & 1.30 & 0.112 & 0.006 \\
+  17: TLC & 64.45 & 12.41 & 1.61 & 0.177 & 0.025 & 61.25 & 11.90 & 1.67 & 0.175 & 0.010 \\
+  18: EGI & 63.37 & 12.15 & 1.62 & 0.164 & 0.045 & 62.43 & 11.69 & 1.69 & 0.172 & 0.023 \\
+  19: \midrule
+  20: \ours & 66.76 & \textbf{14.75} & \textbf{2.37} & \textbf{0.211} & 0.011 & 59.61 & \textbf{15.79} & \textbf{2.69} & \textbf{0.203} & 0.004 \\
+  21: \bottomrule
+  22: \end{tabular}
+  23: \end{adjustbox}
+  24: \caption{Base models with a few-shot prompt and the constants of the Instruct models. Dream Base: five seeds, LLaDA Base: two. Rep: repeated four-grams on open requests.}
+  25: \label{tab:base}
+  26: \end{table*}
+
+=== FILE: tables/factors.tex (23 lines) ===
+   1: % written by tools/split_tables.py from paper_tables_5seeds.tex; do not edit
+   2: \begin{table}[t]
+   3: \centering\footnotesize\setlength{\tabcolsep}{2.6pt}
+   4: \begin{adjustbox}{max width=\linewidth}
+   5: \begin{tabular}{lrr}
+   6: \toprule
+   7: Change & $\Delta$Acc & $\Delta$\#Ans \\
+   8: \midrule
+   9: \multicolumn{3}{l}{\textit{LLaDA}} \\
+  10: Prefix order & +1.26 [$-$3.66, 6.29] & \textbf{+0.38} [0.25, 0.53] \\
+  11: Broad opening & \textbf{$-$11.92} [$-$15.92, $-$8.11] & \textbf{+0.96} [0.73, 1.21] \\
+  12: Add check & \textbf{+14.82} [9.66, 20.00] & \textbf{$-$0.54} [$-$0.70, $-$0.40] \\
+  13: \midrule
+  14: \multicolumn{3}{l}{\textit{Dream}} \\
+  15: Prefix order & \textbf{+9.53} [3.79, 15.24] & \textbf{+0.62} [0.46, 0.79] \\
+  16: Broad opening & \textbf{$-$11.21} [$-$15.21, $-$7.29] & \textbf{+1.12} [0.88, 1.37] \\
+  17: Add check & \textbf{+18.29} [14.00, 22.79] & \textbf{$-$0.46} [$-$0.64, $-$0.28] \\
+  18: \bottomrule
+  19: \end{tabular}
+  20: \end{adjustbox}
+  21: \caption{Changes between consecutive rows in the top block of Table~\ref{tab:steps} (five seeds). Broadening the opening also changes candidate support and canvas length. The last contrast changes only $\beta$. Bold marks 95\% intervals excluding zero.}
+  22: \label{tab:factors}
+  23: \end{table}
+
+=== FILE: tables/open.tex (24 lines) ===
+   1: % written by tools/split_tables.py from paper_tables_5seeds.tex; do not edit
+   2: \begin{table*}[t]
+   3: \centering\footnotesize\setlength{\tabcolsep}{4pt}
+   4: \begin{tabular}{lrrrrrrrrrr}
+   5: \toprule
+   6: & \multicolumn{5}{c}{LLaDA} & \multicolumn{5}{c}{Dream} \\
+   7: \cmidrule(lr){2-6}\cmidrule(lr){7-11}
+   8: Decoder & SVP & Ideas & Usable (\%) & Distance & Broken (\%) & SVP & Ideas & Usable (\%) & Distance & Broken (\%) \\
+   9: \midrule
+  10: Det & 0.085 & 1.91 & 72.4 & 0.121 & 24.2 & 0.089 & 1.97 & 64.2 & 0.152 & 32.8 \\
+  11: EOSER & 0.091 & 2.12 & 72.3 & 0.138 & 19.6 & 0.079 & 2.06 & 69.1 & 0.124 & 22.0 \\
+  12: SRD & 0.000 & 0.84 & 84.0 & 0.000 & 16.0 & 0.000 & 0.82 & 82.0 & 0.000 & 18.0 \\
+  13: TAPS & 0.106 & 2.40 & 74.0 & 0.152 & 18.8 & 0.086 & 2.13 & 66.2 & 0.137 & 25.9 \\
+  14: TCT & 0.087 & 1.85 & 81.3 & 0.111 & 14.1 & 0.063 & 1.63 & 63.7 & 0.119 & 27.5 \\
+  15: DAEDAL & 0.080 & 1.69 & 80.4 & 0.106 & 16.1 & 0.067 & 1.62 & 68.8 & 0.114 & 24.5 \\
+  16: TLC & 0.131 & 2.97 & 83.9 & 0.162 & 10.6 & 0.129 & 3.14 & 79.4 & 0.169 & 13.6 \\
+  17: EGI & 0.141 & 3.25 & 83.4 & 0.184 & 10.3 & 0.157 & 3.70 & 81.0 & 0.198 & 11.7 \\
+  18: \midrule
+  19: \ours{} & 0.163 & 3.49 & 92.6 & 0.181 & 4.5 & 0.181 & 4.15 & 88.6 & 0.208 & 6.3 \\
+  20: \bottomrule
+  21: \end{tabular}
+  22: \caption{Open requests in detail (Infinity-Chat test, five seeds). \emph{Ideas} counts clusters of usable drafts. \emph{Usable} gives the percentage of pairs with two usable drafts. \emph{Distance} averages cosine distance within such pairs, excluding batches with none. Broken drafts have fewer than three words, match a refusal pattern or repeat at least 5\% of four-grams.}
+  23: \label{tab:open}
+  24: \end{table*}
+
+=== FILE: tables/list.tex (20 lines) ===
+   1: % written by tools/split_tables.py from paper_tables_5seeds.tex; do not edit
+   2: \begin{table*}[t]
+   3: \centering\footnotesize\setlength{\tabcolsep}{4pt}
+   4: \begin{adjustbox}{max width=\linewidth}
+   5: \begin{tabular}{lrrrrrr}
+   6: \toprule
+   7:  & \multicolumn{2}{c}{Token right (\%)} & \multicolumn{1}{c}{Right answers} & \multicolumn{2}{c}{Pairs ranked right (\%)} & \multicolumn{1}{c}{Drafts (\%)} \\
+   8: \cmidrule(lr){2-3}\cmidrule(lr){4-4}\cmidrule(lr){5-6}\cmidrule(lr){7-7}
+   9: Model & likeliest & any & in the list & by $z$ & by $s$ & answer kept \\
+  10: \midrule
+  11: LLaDA & 60.0 [50.5, 69.5] & 89.5 [83.2, 94.7] & 4.4 [3.7, 5.2] & 67.1 [62.3, 71.8] & 76.2 [70.8, 81.3] & 91.2 [87.2, 94.8] \\
+  12: Dream & 65.3 [55.8, 74.7] & 82.1 [73.7, 89.5] & 5.6 [4.7, 6.5] & 60.6 [56.8, 64.3] & 88.3 [85.6, 90.9] & 90.4 [87.0, 93.3] \\
+  13: Dream Base & 67.0 [57.4, 76.6] & 89.4 [83.0, 94.7] & 6.2 [5.2, 7.1] & 70.4 [65.7, 74.9] & 81.3 [76.2, 85.9] & 95.1 [92.7, 97.1] \\
+  14: LLaDA Base & 63.2 [53.7, 72.6] & 88.4 [81.1, 94.7] & 6.0 [5.0, 6.9] & 65.0 [59.8, 70.1] & 73.5 [68.4, 78.3] & 91.3 [88.2, 94.1] \\
+  15: \bottomrule
+  16: \end{tabular}
+  17: \end{adjustbox}
+  18: \caption{What the list of first tokens holds before any draft is written (CoverageQA test). A token counts as right if the short answer it leads to is right. Pairs ranked right: among pairs of a right and a wrong first token of the same question, how often the right one has the higher logit $z$ or the higher check $s$ (75, 78, 74 and 76 questions, in the order of the rows). Answer kept: drafts of \ours{} that give the answer checked for their first token.}
+  19: \label{tab:list}
+  20: \end{table*}
+
+=== FILE: tables/position.tex (35 lines) ===
+   1: % written by tools/position_numbers.py; do not edit
+   2: \begin{table*}[t]
+   3: \centering\footnotesize\setlength{\tabcolsep}{4pt}
+   4: \begin{tabular}{@{}lrrrrrr@{}}
+   5: \toprule
+   6:  & \multicolumn{3}{c}{Branch at token 1} & \multicolumn{3}{c}{Branch after token 1} \\
+   7: \cmidrule(lr){2-4}\cmidrule(l){5-7}
+   8: Decoder & Acc & \#Ans & $\Delta$\#Ans & Acc & \#Ans & $\Delta$\#Ans \\
+   9: \midrule
+  10: \multicolumn{7}{l}{\textit{LLaDA}: 20 and 20 questions} \\
+  11: Left to right, $T{=}0.6$ & 65.0 & 1.60 &  & 93.8 & 1.83 &  \\
+  12: \quad $T{=}4$ at token 1 & 54.4 & 2.15 & +0.55 [0.28, 0.83] & 69.1 & 1.53 & $-$0.30 [$-$0.68, 0.00] \\
+  13: \quad $T{=}4$ at token 2 & 61.9 & 1.68 & +0.08 [$-$0.03, 0.20] & 88.1 & 2.48 & +0.65 [0.33, 1.03] \\
+  14: \quad $T{=}4$ at token 3 & 58.4 & 1.63 & +0.03 [$-$0.18, 0.28] & 91.9 & 1.98 & +0.15 [$-$0.03, 0.40] \\
+  15: \quad $T{=}4$ at token 4 & 62.5 & 1.58 & $-$0.03 [$-$0.18, 0.13] & 92.2 & 2.13 & +0.30 [0.00, 0.78] \\
+  16: \ours{} & 62.8 & 1.70 & +0.10 [$-$0.23, 0.43] & 94.4 & 1.78 & $-$0.05 [$-$0.25, 0.15] \\
+  17: Confidence order (Det) & 63.4 & 1.13 & $-$0.48 [$-$0.80, $-$0.15] & 87.8 & 1.28 & $-$0.55 [$-$0.98, $-$0.18] \\
+  18: EGI & 43.4 & 1.48 & $-$0.13 [$-$0.48, 0.23] & 79.1 & 2.10 & +0.28 [$-$0.10, 0.68] \\
+  19: EGI with our check & 60.9 & 1.58 & $-$0.03 [$-$0.43, 0.35] & 80.0 & 2.15 & +0.33 [$-$0.10, 0.78] \\
+  20: \midrule
+  21: \multicolumn{7}{l}{\textit{Dream}: 20 and 20 questions} \\
+  22: Left to right, $T{=}0.6$ & 63.4 & 1.90 &  & 96.9 & 1.83 &  \\
+  23: \quad $T{=}4$ at token 1 & 50.6 & 2.30 & +0.40 [0.15, 0.65] & 66.3 & 1.68 & $-$0.15 [$-$0.35, 0.05] \\
+  24: \quad $T{=}4$ at token 2 & 58.8 & 1.95 & +0.05 [$-$0.18, 0.28] & 89.7 & 2.65 & +0.83 [0.45, 1.23] \\
+  25: \quad $T{=}4$ at token 3 & 63.1 & 1.93 & +0.03 [$-$0.05, 0.10] & 93.8 & 2.13 & +0.30 [0.03, 0.68] \\
+  26: \quad $T{=}4$ at token 4 & 60.6 & 1.80 & $-$0.10 [$-$0.23, 0.00] & 95.3 & 2.00 & +0.18 [0.00, 0.45] \\
+  27: \ours{} & 70.3 & 2.40 & +0.50 [$-$0.05, 0.98] & 98.4 & 1.85 & +0.03 [$-$0.20, 0.28] \\
+  28: Confidence order (Det) & 40.6 & 0.73 & $-$1.18 [$-$1.83, $-$0.63] & 86.9 & 1.28 & $-$0.55 [$-$0.88, $-$0.25] \\
+  29: EGI & 35.6 & 1.53 & $-$0.38 [$-$0.95, 0.15] & 69.7 & 1.73 & $-$0.10 [$-$0.50, 0.30] \\
+  30: EGI with our check & 54.4 & 1.88 & $-$0.03 [$-$0.58, 0.55] & 89.1 & 2.18 & +0.35 [$-$0.10, 0.88] \\
+  31: \bottomrule
+  32: \end{tabular}
+  33: \caption{The 40 questions of Section~\ref{sec:part} (two seeds), grouped by branch point. $\Delta$\#Ans: difference to writing from left to right at $T=0.6$, with 95\% intervals over questions. In the four rows below it, one token is drawn at $T=4$ among its eight likeliest options.}
+  34: \label{tab:position}
+  35: \end{table*}
+
+=== FILE: tables/roles.tex (21 lines) ===
+   1: % written by hand; the decoders as run in our experiments (src/official_baselines)
+   2: \begin{table}[t]
+   3: \centering\footnotesize\setlength{\tabcolsep}{2.5pt}
+   4: \begin{tabular}{@{}lll@{}}
+   5: \toprule
+   6: Decoder & Position selection & Token \\
+   7: \midrule
+   8: Det & most confident & $T{=}0.6$ \\
+   9: EOSER & confidence, delayed stops & $T{=}0.6$ \\
+  10: TLC & random, by confidence & $T{=}0.6$ \\
+  11: TCT, DAEDAL & confidence threshold & $T{=}0.6$ \\
+  12: SRD & as TCT, close to the text & likeliest \\
+  13: TAPS & confidence, noisy input & $T{=}0.6$ \\
+  14: EGI & highest entropy, then Det & once $0.9$ \\
+  15: \midrule
+  16: \ours{} & left-to-right prefix & once Eq.~\eqref{eq:open} \\
+  17: \bottomrule
+  18: \end{tabular}
+  19: \caption{Position and token selection (Section~\ref{sec:setup}, Appendix~\ref{app:baselines}). ``Once'' applies to the first token written. Later tokens use $T{=}0.6$. The checked EGI variant appears separately in Table~\ref{tab:steps}.}
+  20: \label{tab:roles}
+  21: \end{table}
+
+=== FILE: tables/cost.tex (26 lines) ===
+   1: % written by tools/split_tables.py from paper_tables_5seeds.tex; do not edit
+   2: \begin{table}[t]
+   3: \centering\footnotesize\setlength{\tabcolsep}{2.6pt}
+   4: \begin{adjustbox}{max width=\linewidth}
+   5: \begin{tabular}{lrrrrrrrr}
+   6: \toprule
+   7:  & \multicolumn{4}{c}{LLaDA} & \multicolumn{4}{c}{Dream} \\
+   8: \cmidrule(lr){2-5}\cmidrule(lr){6-9}
+   9:  & \multicolumn{2}{c}{closed} & \multicolumn{2}{c}{open} & \multicolumn{2}{c}{closed} & \multicolumn{2}{c}{open} \\
+  10: Method & s & seq. & s & seq. & s & seq. & s & seq. \\
+  11: \midrule
+  12: \ours & 4.1 & 252 & 11.0 & 508 & 4.0 & 251 & 11.4 & 505 \\
+  13: Det & 3.5 & 256 & 11.3 & 512 & 3.9 & 256 & 12.0 & 512 \\
+  14: EGI & 2.3 & 256 & 5.6 & 512 & 2.4 & 256 & 5.6 & 512 \\
+  15: TLC & 1.8 & 256 & 4.1 & 512 & 1.7 & 256 & 4.1 & 512 \\
+  16: DAEDAL & 0.9 & 61 & 18.8 & 748 & 0.9 & 55 & 12.9 & 690 \\
+  17: TCT & 0.8 & 95 & 7.8 & 784 & 0.7 & 95 & 5.1 & 642 \\
+  18: TAPS & 1.9 & 256 & 4.3 & 512 & 1.9 & 256 & 4.9 & 512 \\
+  19: EOSER & 3.1 & 256 & 6.4 & 512 & 3.0 & 256 & 6.3 & 512 \\
+  20: SRD & 0.2 & 5 & 3.2 & 82 & 0.1 & 4 & 3.5 & 74 \\
+  21: \bottomrule
+  22: \end{tabular}
+  23: \end{adjustbox}
+  24: \caption{Cost of eight drafts on one B200, one decoder at a time: median seconds and mean number of sequences (12 closed and 4 open development requests).}
+  25: \label{tab:cost}
+  26: \end{table}
+
+=== FILE: tables/left.tex (37 lines) ===
+   1: % written by tools/split_tables.py from paper_tables_5seeds.tex; do not edit
+   2: \begin{table*}[t]
+   3: \centering\footnotesize\setlength{\tabcolsep}{4pt}
+   4: \begin{adjustbox}{max width=\linewidth}
+   5: \begin{tabular}{lrrrrr}
+   6: \toprule
+   7: Model, decoder & Acc & R@8 & \#Ans & Equal hits, vs.\ $T=0.6$ & vs.\ $T=1$ \\
+   8: \midrule
+   9: \multicolumn{6}{l}{\textit{Dream and Qwen2.5-7B-Instruct}} \\
+  10: Qwen2.5-7B-Instruct, $T=0.6$ & 67.24 & 7.77 & 1.08 & -- & -- \\
+  11: Qwen2.5-7B-Instruct, $T=1.0$ & 65.84 & 10.06 & 1.36 & -- & -- \\
+  12: Dream, Det & 51.24 & 6.45 & 0.99 & \textbf{+0.14} [0.05, 0.24] & $-$0.02 [$-$0.14, 0.09] \\
+  13: Dream, \ours & 67.84 & 14.48 & 2.27 & \textbf{+1.05} [0.81, 1.30] & \textbf{+0.84} [0.61, 1.08] \\
+  14: \midrule
+  15: \multicolumn{6}{l}{\textit{Dream Base and Qwen2.5-7B}} \\
+  16: Qwen2.5-7B, $T=0.6$ & 69.71 & 11.48 & 1.71 & -- & -- \\
+  17: Qwen2.5-7B, $T=1.0$ & 63.53 & 15.04 & 2.38 & -- & -- \\
+  18: Dream Base, Det & 66.74 & 11.27 & 1.57 & $-$0.07 [$-$0.19, 0.06] & \textbf{$-$0.71} [$-$0.87, $-$0.56] \\
+  19: Dream Base, \ours & 66.76 & 14.75 & 2.37 & \textbf{+0.61} [0.44, 0.78] & $-$0.06 [$-$0.20, 0.09] \\
+  20: \midrule
+  21: \multicolumn{6}{l}{\textit{LLaDA and Llama-3.1-8B-Instruct}} \\
+  22: Llama-3.1-8B-Instruct, $T=0.6$ & 62.47 & 12.21 & 1.82 & -- & -- \\
+  23: Llama-3.1-8B-Instruct, $T=1.0$ & 61.05 & 15.86 & 2.54 & -- & -- \\
+  24: LLaDA, Det & 59.34 & 7.20 & 1.06 & \textbf{$-$0.59} [$-$0.80, $-$0.40] & \textbf{$-$1.17} [$-$1.44, $-$0.90] \\
+  25: LLaDA, \ours & 63.50 & 12.08 & 1.87 & +0.03 [$-$0.13, 0.18] & \textbf{$-$0.55} [$-$0.75, $-$0.37] \\
+  26: \midrule
+  27: \multicolumn{6}{l}{\textit{LLaDA Base and Llama-3.1-8B}} \\
+  28: Llama-3.1-8B, $T=0.6$ & 67.16 & 15.10 & 2.43 & -- & -- \\
+  29: Llama-3.1-8B, $T=1.0$ & 57.61 & 17.97 & 3.06 & -- & -- \\
+  30: LLaDA Base, Det & 59.54 & 10.76 & 1.54 & \textbf{$-$0.67} [$-$0.89, $-$0.46] & \textbf{$-$1.27} [$-$1.55, $-$1.02] \\
+  31: LLaDA Base, \ours & 59.61 & 15.79 & 2.69 & \textbf{+0.34} [0.13, 0.55] & \textbf{$-$0.33} [$-$0.50, $-$0.17] \\
+  32: \bottomrule
+  33: \end{tabular}
+  34: \end{adjustbox}
+  35: \caption{Diffusion models against left-to-right models of the same size (CoverageQA test). Last two columns: \#Ans at equal hits minus that of the left-to-right model at $T=0.6$ and at $T=1$.}
+  36: \label{tab:left}
+  37: \end{table*}
+
+=== FILE: tables/criteria.tex (23 lines) ===
+   1: % written by tools/split_tables.py from paper_tables_5seeds.tex; do not edit
+   2: \begin{table}[t]
+   3: \centering\footnotesize\setlength{\tabcolsep}{2.6pt}
+   4: \begin{adjustbox}{max width=\linewidth}
+   5: \begin{tabular}{lrrrrrr}
+   6: \toprule
+   7:  & \multicolumn{2}{c}{LLaDA} & \multicolumn{2}{c}{Dream} & \multicolumn{2}{c}{Base} \\
+   8: \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+   9: Seeds & 2 & 5 & 2 & 5 & D, 5 & L, 2 \\
+  10: \midrule
+  11: T1 highest Acc & yes & yes & \textbf{no} & yes & \textbf{no} & \textbf{no} \\
+  12: T2 highest R@8 & yes & yes & yes & yes & yes & yes \\
+  13: T3 highest SVP & yes & yes & yes & yes & yes & yes \\
+  14: T4 R@8 gain & \textbf{no} & \textbf{no} & yes & yes & \textbf{no} & yes \\
+  15: T5 Acc margin & yes & yes & yes & yes & \textbf{no} & \textbf{no} \\
+  16: T6 Rep $<.02$ & yes & yes & yes & yes & yes & yes \\
+  17: T7 Matched \#Ans gain & yes & yes & yes & yes & yes & yes \\
+  18: \bottomrule
+  19: \end{tabular}
+  20: \end{adjustbox}
+  21: \caption{Criteria fixed before the test runs (D: Dream, L: LLaDA). T1 to T3: highest mean Acc, R@8 and SVP of all decoders. The others look at the lower end of the 95\% interval: T4, R@8 is above EGI and Det; T5, Acc is at most 3 points below Det; T7, \#Ans at equal hits is above Det. T4 and T7 also require a positive lower bound against our earlier decoder M3. T6 bounds the repeated four-grams. With two seeds, Dream misses T1 because SRD had an Acc of 67.37 in a first run of the published decoders, against 66.51 for \ours{}.}
+  22: \label{tab:criteria}
+  23: \end{table}
+
+=== FILE: tables/trade.tex (35 lines) ===
+   1: % written by tools/split_tables.py from paper_tables_5seeds.tex; do not edit
+   2: \begin{table}[t]
+   3: \centering\footnotesize\setlength{\tabcolsep}{2.6pt}
+   4: \begin{adjustbox}{max width=\linewidth}
+   5: \begin{tabular}{lrrrrrr}
+   6: \toprule
+   7:  & \multicolumn{3}{c}{LLaDA} & \multicolumn{3}{c}{Dream} \\
+   8: \cmidrule(lr){2-4}\cmidrule(lr){5-7}
+   9: Setting & Acc & R@8 & \#Ans & Acc & R@8 & \#Ans \\
+  10: \midrule
+  11: \ours & 63.50 & 12.08 & 1.87 & 67.84 & 14.48 & 2.27 \\
+  12: \ours, $\beta{=}1$ & 58.36 & 13.53 & 2.27 & 62.63 & 15.99 & 2.62 \\
+  13: \ours, $\beta{=}5$ & 64.14 & 9.92 & 1.43 & 70.39 & 12.04 & 1.82 \\
+  14: \ours, $T{=}2$ & 64.08 & 11.82 & 1.76 & 69.21 & 13.50 & 2.10 \\
+  15: \ours, $T{=}8$ & 63.22 & 11.95 & 1.99 & 67.11 & 14.76 & 2.33 \\
+  16: Det & 59.34 & 7.20 & 1.06 & 51.24 & 6.45 & 0.99 \\
+  17: Det, $T=0.9$ & 53.82 & 8.96 & 1.45 & 35.39 & 6.86 & 0.98 \\
+  18: Det, $T=1.2$ & 38.55 & 7.99 & 1.54 & 9.67 & 4.16 & 0.60 \\
+  19: Det, $T=1.5$ & 13.82 & 3.84 & 0.85 & 2.17 & 0.66 & 0.17 \\
+  20: Det, 64 steps & 63.36 & 7.45 & 1.12 & 54.61 & 6.37 & 1.00 \\
+  21: EGI & 53.92 & 11.72 & 1.80 & 46.89 & 11.86 & 1.84 \\
+  22: EGI, first $T{=}1.5$ & 24.08 & 8.13 & 1.35 & 12.76 & 4.28 & 0.73 \\
+  23: EGI, first $T{=}3$ & 5.53 & 1.83 & 0.33 & 7.11 & 2.67 & 0.37 \\
+  24: EGI, 64 steps & 54.93 & 12.58 & 1.78 & 46.91 & 12.11 & 1.88 \\
+  25: TLC & 61.45 & 9.29 & 1.25 & 61.66 & 10.07 & 1.56 \\
+  26: TLC, $T=0.9$ & 58.68 & 10.35 & 1.39 & 53.36 & 9.33 & 1.49 \\
+  27: TLC, $T=1.2$ & 52.76 & 9.88 & 1.48 & 28.68 & 7.24 & 1.11 \\
+  28: TLC, $T=1.5$ & 39.08 & 8.01 & 1.38 & 9.01 & 4.41 & 0.55 \\
+  29: TLC, 64 steps & 62.76 & 10.07 & 1.28 & 64.28 & 10.02 & 1.59 \\
+  30: \bottomrule
+  31: \end{tabular}
+  32: \end{adjustbox}
+  33: \caption{CoverageQA sensitivity analysis. Default settings use five seeds and alternatives use two. The 64-step runs double the reference step budget. For EGI, temperature changes only at the initial position. Appendix~\ref{app:baselines} accounts for 15 missing Dream runs.}
+  34: \label{tab:trade}
+  35: \end{table}
+
+=== FILE: tables/overlap.tex (19 lines) ===
+   1: \begin{table*}[t]
+   2: \centering\footnotesize
+   3: \setlength{\tabcolsep}{5pt}
+   4: \begin{tabular}{@{}llrrrrr@{}}
+   5: \toprule
+   6:  & & \multicolumn{3}{c}{Acc (\%) / \#Ans} & \multicolumn{2}{c}{\ours{} minus Det in \#Ans}\\
+   7: \cmidrule(lr){3-5}\cmidrule(l){6-7}
+   8: Overlap & Model & Det & EGI & \ours{} & All draws & Matched correct draws\\
+   9: \midrule
+  10: Lower & LLaDA & 35.9 / 0.71 & 26.5 / 1.09 & 43.0 / 1.03 & $+0.32$ $[0.09,0.55]$ & $+0.11$ $[0.02,0.21]$\\
+  11: ($n=48$) & Dream & 25.2 / 0.43 & 22.8 / 0.95 & 45.6 / 1.30 & $+0.88$ $[0.61,1.16]$ & $+0.26$ $[0.12,0.43]$\\
+  12: \midrule
+  13: Higher & LLaDA & 83.3 / 1.42 & 82.0 / 2.52 & 84.4 / 2.72 & $+1.30$ $[1.01,1.60]$ & $+1.09$ $[0.80,1.37]$\\
+  14: ($n=47$) & Dream & 77.9 / 1.56 & 71.5 / 2.74 & 90.5 / 3.26 & $+1.69$ $[1.41,1.98]$ & $+1.32$ $[1.02,1.64]$\\
+  15: \bottomrule
+  16: \end{tabular}
+  17: \caption{CoverageQA by maximum Jaccard similarity between an evaluation question's answer aliases and those of any development question. Lower overlap means a similarity below 0.40. Each decoder column reports accuracy and distinct correct answers per eight draws. The last column matches correct draws within each question and seed (Eq.~\ref{eq:equal}). We compute contrasts before rounding and bootstrap questions within each group.}
+  18: \label{tab:overlap}
+  19: \end{table*}
+
+=== FILE: tables/partner.tex (25 lines) ===
+   1: % written by tools/split_tables.py from paper_tables_5seeds.tex; do not edit
+   2: \begin{table*}[t]
+   3: \centering\footnotesize\setlength{\tabcolsep}{4pt}
+   4: \begin{tabular}{@{}>{\raggedright\arraybackslash}p{.2\textwidth}>{\raggedright\arraybackslash}p{.25\textwidth}>{\raggedright\arraybackslash}p{.5\textwidth}@{}}
+   5: \toprule
+   6: Experiment & Setting & Main result \\
+   7: \midrule
+   8: Random writing order, four models & 20 questions, 8 drafts; Dream, LLaDA, LLaDA2.0-mini, SDAR & Total answers 22 $\to$ 27; 17 $\to$ 20; 17 $\to$ 21; 21 $\to$ 22. Acc 65.6 $\to$ 61.9; 50.6 $\to$ 50.0; 78.1 $\to$ 81.3; 58.8 $\to$ 57.5 \\
+   9: \addlinespace[2pt]
+  10: The same, open requests & 20 prompts & SVP 0.113 $\to$ 0.166; 0.133 $\to$ 0.136; 0.132 $\to$ 0.175; 0.063 $\to$ 0.079 \\
+  11: \addlinespace[2pt]
+  12: Delay end-of-text (EOSER) & 20 questions and 20 prompts, $T=0.6$ & Drafts under 12 words: 65.0 $\to$ 30.6\% (Dream), 68.1 $\to$ 21.3\% (LLaDA). Repeated 4-grams: 0.7 $\to$ 6.4\%, 0.1 $\to$ 2.2\%. Answers to closed questions: 25 $\to$ 22, 22 $\to$ 17; at $T=1$: 31 $\to$ 22, 30 $\to$ 23 \\
+  13: \addlinespace[2pt]
+  14: The empty canvas, before any word & 20 questions; 64 positions (LLaDA2.0-mini and SDAR: 32) & End-of-text is the likeliest token at 86.9\% (Dream) and 94.1\% (LLaDA) of the positions, 66.1\% for LLaDA2.0-mini, 85.0\% for SDAR, and 0\% for both Base models \\
+  15: \addlinespace[2pt]
+  16: Replace one early end-of-text token by a word & 15 questions, same decoding state & Length 6.3 $\to$ 27.9 tokens (LLaDA), 1.3 $\to$ 26.5 (Dream); answers 16 $\to$ 18, 20 $\to$ 18 \\
+  17: \addlinespace[2pt]
+  18: Write strictly from left to right & 10 prompts, half as many steps as positions, against the most certain position first & Drafts under 12 words: 81.2 $\to$ 13.8\% (Dream), 58.8 $\to$ 16.3\% (LLaDA). SVP .127 $\to$ .171 and .160 $\to$ .137. Repeated 4-grams 1.3 $\to$ 12.8\% and 0.2 $\to$ 5.1\% \\
+  19: \addlinespace[2pt]
+  20: Checks of the metrics & 30 runs on 20 questions and 20 prompts & Strict instead of default answer matching shifts the recall of the model families by amounts that differ by at most 0.53 points; an NLI model finds no missed synonym (0/76, 0/63); two other embedding models rank the runs almost like BGE-M3 (rank correlation .92 and .98). Requiring one-character answers to fill the whole draft moves none of 1,280 drafts to another group \\
+  21: \bottomrule
+  22: \end{tabular}
+  23: \caption{Exploratory experiments with other decoders, on at most 20 development questions or prompts. Only means and totals are shown.}
+  24: \label{tab:partner}
+  25: \end{table*}
+
+=== FILE: tables/items.tex (54 lines) ===
+   1: \begin{table*}[p]
+   2: \centering\footnotesize\renewcommand{\arraystretch}{1.16}\setlength{\tabcolsep}{3.5pt}
+   3: \begin{tabular}{@{}>{\raggedright\arraybackslash}p{.710\textwidth}crrrrr@{}}
+   4: \toprule
+   5: & & & \multicolumn{2}{c}{LLaDA} & \multicolumn{2}{c}{Dream}\\
+   6: \cmidrule(lr){4-5}\cmidrule(l){6-7}
+   7: Question & End & $G$ & $b$ & $\Delta$ & $b$ & $\Delta$\\
+   8: \midrule
+   9: Name a US state whose name starts with the word New. & A & 4 & 2 & $+0.50$ & 2 & $+1.50$ \\
+  10: Name a US state whose name starts with the word North or South. & A & 4 & 1 & $+0.33$ & 1 & $+0.33$ \\
+  11: Name a sovereign country whose English name starts with the word United. & A & 3 & 2 & $+0.50$ & 2 & $+1.00$ \\
+  12: Name a sovereign country whose English name starts with the word Saint. & A & 3 & 2 & $+0.50$ & 2 & $+1.00$ \\
+  13: Name a sovereign country whose English name starts with the word South. & A & 3 & 2 & $+1.00$ & 2 & $+0.50$ \\
+  14: Name a major US city whose name starts with the word San. & A & 5 & 2 & $0.00$ & 2 & $+1.50$ \\
+  15: Name a US city whose name starts with the word Santa. & A & 8 & 2 & $+2.50$ & 2 & $+1.00$ \\
+  16: Name a US city whose name starts with the word Fort. & A & 6 & 2 & $+2.00$ & 2 & $+1.00$ \\
+  17: Name a national capital city whose name starts with the word Port. & A & 5 & 2 & $+1.50$ & 2 & $+0.50$ \\
+  18: Name one of the five Great Lakes of North America, starting with the word Lake. & A & 5 & 2 & $+2.50$ & 2 & $+2.00$ \\
+  19: Name a famous mountain whose English name starts with the word Mount. & A & 14 & 2 & $0.00$ & 2 & $+0.50$ \\
+  20: Name a body of water whose English name starts with the words Gulf of. & A & 12 & 4 & $+3.50$ & 4 & $+1.50$ \\
+  21: Name a body of water whose English name starts with the words Strait of. & A & 10 & 4 & $+2.50$ & 4 & $+2.50$ \\
+  22: Name a body of water whose English name starts with the words Sea of. & A & 7 & 3 & $+2.00$ & 3 & $+1.00$ \\
+  23: Name a geographical cape or city whose name starts with the word Cape. & A & 9 & 2 & $+2.50$ & 3 & $+3.00$ \\
+  24: Name a well-known university whose name starts with the words University of. & A & 14 & 3 & $+1.00$ & 3 & $+2.00$ \\
+  25: Name a play by William Shakespeare whose title starts with the word King. & A & 8 & 2 & $+1.00$ & 2 & $+2.50$ \\
+  26: Name a play by William Shakespeare whose title starts with the word The. & A & 7 & 2 & $+3.50$ & 2 & $+3.50$ \\
+  27: Name a famous painting whose English title starts with the word The. & A & 11 & 2 & $0.00$ & 2 & $+2.00$ \\
+  28: Name a book in the main Harry Potter series, using its full title starting with Harry Potter and. & A & 7 & 5 & -- & 5 & -- \\
+  29: \midrule
+  30: Give a common English idiom that means something is very easy to do. & I & 8 & 1 & $+0.67$ & 1 & $-0.33$ \\
+  31: Give a common English idiom used to wish someone good luck. & I & 7 & 1 & $+0.33$ & 1 & $-0.33$ \\
+  32: Name a named law or principle in classical physics. & F & 18 & 1 & $0.00$ & 1 & $-0.33$ \\
+  33: Name a famous historical peace treaty. & F & 12 & 4 & $+0.50$ & 5 & -- \\
+  34: Name a common ionic or molecular chemical compound using its multi-word systematic name. & N & 18 & 1 & $-0.33$ & 1 & $+0.17$ \\
+  35: Name a multi-word anatomical structure in the human body. & N & 18 & 1 & $+0.67$ & 1 & $0.00$ \\
+  36: Name a US national park using its full official name. & N & 15 & 1 & $+1.50$ & 1 & $+0.17$ \\
+  37: Name a multi-word musical genre or style. & N & 15 & 1 & $+0.17$ & 1 & $+0.50$ \\
+  38: Name a classic multi-word algorithm or data structure in computer science. & N & 15 & 1 & $-0.83$ & 1 & $+1.33$ \\
+  39: Name a fundamental multi-word concept in macroeconomics. & N & 14 & 1 & $+0.50$ & 1 & $+0.50$ \\
+  40: Name a multi-word celestial object type or phenomenon in astronomy. & N & 16 & 1 & $+1.00$ & 1 & $+0.83$ \\
+  41: Name a famous multi-word historical event or period. & N & 15 & 1 & $0.00$ & 1 & $+0.50$ \\
+  42: Name a famous multi-word theorem in mathematics. & N & 13 & 1 & $+1.00$ & 1 & $-0.17$ \\
+  43: Name a classic multi-word dish from Italian cuisine. & N & 13 & 1 & $+1.17$ & 1 & $+0.17$ \\
+  44: Name a multi-word Olympic sport or event. & N & 16 & 1 & $+1.83$ & 1 & $+0.33$ \\
+  45: Name a well-known multi-word legal concept or phrase. & N & 14 & 1 & $0.00$ & 1 & $+0.50$ \\
+  46: Name a common multi-word medical condition or disease. & N & 14 & 1 & $0.00$ & 1 & $+0.50$ \\
+  47: Name a famous multi-word cognitive bias or psychological effect. & N & 15 & 1 & $+1.33$ & 1 & $+0.83$ \\
+  48: Name a major multi-word environmental problem or concept. & N & 14 & 1 & $+0.50$ & 1 & $+1.67$ \\
+  49: Name a major multi-word concept or subfield in artificial intelligence. & N & 14 & 1 & $+0.67$ & 1 & $+1.00$ \\
+  50: \bottomrule
+  51: \end{tabular}
+  52: \caption{All diagnostic questions in source order. Each ends with \emph{Only provide [X] without explanation or punctuation.} The codes A, I, N and F stand for \emph{the answer}, \emph{the idiom}, \emph{the name} and \emph{its full name}. $G$ counts accepted answer groups and $b$ is the branch point. Let $C_j$ count distinct correct answers in eight draws when we broaden sampling at position $j$, averaged over two seeds. The planned contrast $\Delta$ is $C_1-(C_2+C_3+C_4)/3$ for $b=1$ and $C_b-C_1$ for $2\le b\le4$. Dashes mark positions beyond the intervention range.}
+  53: \label{tab:items}
+  54: \end{table*}
+
+=== FILE: refs.bib (392 lines) ===
+   1: % References of the OpenFirst draft. Titles, authors and identifiers checked against arXiv, Crossref and the NeurIPS site
+   2: % on 26 and 27 December 2026. docs/v3.4.3_sw_vcd_acl2027/references_v343.bib has some wrong author lists; use this file.
+   3: % "note = {To appear}" follows the comment field of the arXiv record. Look for page numbers before the camera-ready version.
+   4: 
+   5: % ---- diffusion language models and decoding
+   6: @inproceedings{austin2021structured,
+   7:   title         = {Structured Denoising Diffusion Models in Discrete State-Spaces},
+   8:   author        = {Jacob Austin and Daniel D. Johnson and Jonathan Ho and Daniel Tarlow and Rianne van den Berg},
+   9:   booktitle     = {Advances in Neural Information Processing Systems 34},
+  10:   year          = {2021},
+  11:   eprint        = {2107.03006},
+  12:   archivePrefix = {arXiv}
+  13: }
+  14: 
+  15: @inproceedings{sahoo2024simple,
+  16:   title         = {Simple and Effective Masked Diffusion Language Models},
+  17:   author        = {Subham Sekhar Sahoo and Marianne Arriola and Yair Schiff and Aaron Gokaslan and Edgar Marroquin and Justin T. Chiu and Alexander M. Rush and Volodymyr Kuleshov},
+  18:   booktitle     = {Advances in Neural Information Processing Systems 37},
+  19:   pages         = {130136--130184},
+  20:   year          = {2024},
+  21:   doi           = {10.52202/079017-4135},
+  22:   eprint        = {2406.07524},
+  23:   archivePrefix = {arXiv}
+  24: }
+  25: 
+  26: @inproceedings{nie2025llada,
+  27:   title         = {Large Language Diffusion Models},
+  28:   author        = {Shen Nie and Fengqi Zhu and Zebin You and Xiaolu Zhang and Jingyang Ou and Jun Hu and Jun Zhou and Yankai Lin and Ji-Rong Wen and Chongxuan Li},
+  29:   booktitle     = {Advances in Neural Information Processing Systems 38},
+  30:   pages         = {56354--56392},
+  31:   year          = {2025},
+  32:   doi           = {10.52202/085713-1689},
+  33:   eprint        = {2502.09992},
+  34:   archivePrefix = {arXiv}
+  35: }
+  36: 
+  37: @misc{ye2025dream,
+  38:   title         = {Dream {7B}: Diffusion Large Language Models},
+  39:   author        = {Jiacheng Ye and Zhihui Xie and Lin Zheng and Jiahui Gao and Zirui Wu and Xin Jiang and Zhenguo Li and Lingpeng Kong},
+  40:   year          = {2025},
+  41:   eprint        = {2508.15487},
+  42:   archivePrefix = {arXiv}
+  43: }
+  44: 
+  45: @inproceedings{holtzman2020curious,
+  46:   title         = {The Curious Case of Neural Text Degeneration},
+  47:   author        = {Ari Holtzman and Jan Buys and Li Du and Maxwell Forbes and Yejin Choi},
+  48:   booktitle     = {International Conference on Learning Representations},
+  49:   year          = {2020},
+  50:   eprint        = {1904.09751},
+  51:   archivePrefix = {arXiv}
+  52: }
+  53: 
+  54: % ---- the decoders we compare with
+  55: @misc{yang2025eoser,
+  56:   title         = {Taming Masked Diffusion Language Models via Consistency Trajectory Reinforcement Learning with Fewer Decoding Step},
+  57:   author        = {Jingyi Yang and Guanxu Chen and Xuhao Hu and Jing Shao},
+  58:   year          = {2025},
+  59:   eprint        = {2509.23924},
+  60:   archivePrefix = {arXiv}
+  61: }
+  62: 
+  63: @inproceedings{fan2026canvas,
+  64:   title         = {Lost in the Canvas: Suppress-Release Decoding Against Length-Induced Degeneration in Diffusion Language Models},
+  65:   author        = {Yumo Fan and Zhiyun Jiang and Zhenzhong Lan},
+  66:   booktitle     = {Proceedings of the AAAI Conference on Artificial Intelligence},
+  67:   year          = {2027},
+  68:   note          = {To appear},
+  69:   eprint        = {2612.16437},
+  70:   archivePrefix = {arXiv}
+  71: }
+  72: 
+  73: @misc{wu2026taps,
+  74:   title         = {Denoising Time Matters: Diverse Generation in Diffusion Language Models},
+  75:   author        = {Jingxuan Wu and Zhenglin Wan and Yuzhe Yang and Yiqiao Huang and Chubin Zhang and Xingrui Yu and Ivor Tsang and Yang You},
+  76:   year          = {2026},
+  77:   eprint        = {2601.22629},
+  78:   archivePrefix = {arXiv}
+  79: }
+  80: 
+  81: @inproceedings{olausson2026twotemp,
+  82:   title         = {A Tale of Two Temperatures: Simple, Efficient, and Diverse Sampling from Diffusion Language Models},
+  83:   author        = {Theo X. Olausson and Metod Jazbec and Xi Wang and Armando Solar-Lezama and Christian A. Naesseth and Stephan Mandt and Eric Nalisnick},
+  84:   booktitle     = {Third Annual Conference on Language Modeling},
+  85:   pages         = {12183--12212},
+  86:   year          = {2026},
+  87:   doi           = {10.52202/087202-0404},
+  88:   eprint        = {2604.09921},
+  89:   archivePrefix = {arXiv}
+  90: }
+  91: 
+  92: % The partner's list gives ICLR 2026 as the venue; the arXiv record does not say so. Check before submission.
+  93: @misc{li2026daedal,
+  94:   title         = {Beyond Fixed: Training-Free Variable-Length Denoising for Diffusion Large Language Models},
+  95:   author        = {Jinsong Li and Xiaoyi Dong and Yuhang Zang and Yuhang Cao and Jiaqi Wang and Dahua Lin},
+  96:   year          = {2026},
+  97:   eprint        = {2508.00819},
+  98:   archivePrefix = {arXiv}
+  99: }
+ 100: 
+ 101: @misc{jeon2026lcr,
+ 102:   title         = {Low-Confidence Remasking Traps Flexibility: Realizing Arbitrary-Order Potential for Diverse Rollouts in Diffusion {LLMs}},
+ 103:   author        = {Moongyu Jeon and Dongjae Jeon and Bumjun Kim and Mingyu Kim and Albert No},
+ 104:   year          = {2026},
+ 105:   eprint        = {2609.34509},
+ 106:   archivePrefix = {arXiv}
+ 107: }
+ 108: 
+ 109: % ---- order, end-of-text tokens and coverage in diffusion language models
+ 110: % The partner's list gives ICML 2026 as the venue; the arXiv record does not say so. Check before submission.
+ 111: @misc{ni2026flexibility,
+ 112:   title         = {The Flexibility Trap: Rethinking the Value of Arbitrary Order in Diffusion Language Models},
+ 113:   author        = {Zanlin Ni and Shenzhi Wang and Yang Yue and Tianyu Yu and Weilin Zhao and Yeguo Hua and Tianyi Chen and Jun Song and Cheng Yu and Bo Zheng and Gao Huang},
+ 114:   year          = {2026},
+ 115:   eprint        = {2601.15165},
+ 116:   archivePrefix = {arXiv}
+ 117: }
+ 118: 
+ 119: @inproceedings{kim2026early,
+ 120:   title         = {Early Decisions Matter: Proximity Bias and Initial Trajectory Shaping in Non-Autoregressive Diffusion Language Models},
+ 121:   author        = {Jiyeon Kim and Sungik Choi and Yongrae Jo and Moontae Lee and Minjoon Seo},
+ 122:   booktitle     = {Proceedings of the 43rd International Conference on Machine Learning},
+ 123:   year          = {2026},
+ 124:   eprint        = {2604.10567},
+ 125:   archivePrefix = {arXiv}
+ 126: }
+ 127: 
+ 128: @misc{che2026whogetsunmasked,
+ 129:   title         = {Who Gets Unmasked? {S}ampler-Induced Bias in Diffusion Language Models},
+ 130:   author        = {Xujun Che and Farsheed Haque and Depeng Xu and Xi Niu and Haopeng Zhang},
+ 131:   year          = {2026},
+ 132:   eprint        = {2610.24795},
+ 133:   archivePrefix = {arXiv}
+ 134: }
+ 135: 
+ 136: @inproceedings{hashemzadeh2026order,
+ 137:   title         = {Sample the Order, Not the Token: Test-Time Scaling for Masked Diffusion Language Models},
+ 138:   author        = {Maryam Hashemzadeh and Jerry Huang and Sarath Chandar and Marc-Alexandre C{\^o}t{\'e}},
+ 139:   booktitle     = {International Conference on Learning Representations},
+ 140:   year          = {2027},
+ 141:   note          = {To appear},
+ 142:   eprint        = {2612.30508},
+ 143:   archivePrefix = {arXiv}
+ 144: }
+ 145: 
+ 146: % Known from the NeurIPS site only: https://neurips.cc/virtual/2026/175958. Check whether it is a main-conference or a workshop paper.
+ 147: @misc{wu2026coverage,
+ 148:   title         = {When Does Decoding Order Cost Coverage in Diffusion Large Language Models?},
+ 149:   author        = {Sean Wu and Jaewon Lee and Hongjian Zhou and Fenglin Liu and Zachary Shinnick and David Clifton and Junchi Yu},
+ 150:   year          = {2026},
+ 151:   howpublished  = {Poster at the {NeurIPS} 2026 Workshop on Diffusion Language Models: Foundations, Efficiency, and Reasoning},
+ 152:   url           = {https://neurips.cc/virtual/2026/175958}
+ 153: }
+ 154: 
+ 155: @misc{kim2025rainbow,
+ 156:   title         = {Rainbow Padding: Mitigating Early Termination in Instruction-Tuned Diffusion {LLMs}},
+ 157:   author        = {Bumjun Kim and Dongjae Jeon and Dueun Kim and Wonje Jeung and Albert No},
+ 158:   year          = {2025},
+ 159:   eprint        = {2510.03680},
+ 160:   archivePrefix = {arXiv}
+ 161: }
+ 162: 
+ 163: @misc{liu2026voidpadding,
+ 164:   title         = {{VoidPadding}: Let {[VOID]} Handle Padding in Masked Diffusion Language Models so that {[EOS]} Can Focus on Semantic Termination},
+ 165:   author        = {Chunyu Liu and Zhengyang Fan and Kaisen Yang and Alex Lamb},
+ 166:   year          = {2026},
+ 167:   eprint        = {2606.17999},
+ 168:   archivePrefix = {arXiv}
+ 169: }
+ 170: 
+ 171: @inproceedings{wang2026unmaskedfirst,
+ 172:   title         = {What Gets Unmasked First? {T}rajectory Analysis of Diffusion Models for Graph-to-Text Generation},
+ 173:   author        = {Qing Wang and Jacob Devasier and Chengkai Li},
+ 174:   booktitle     = {Findings of the Association for Computational Linguistics: EMNLP 2026},
+ 175:   pages         = {30992--31012},
+ 176:   year          = {2026},
+ 177:   doi           = {10.18653/2026.findings-emnlp.1456},
+ 178:   eprint        = {2605.31564},
+ 179:   archivePrefix = {arXiv}
+ 180: }
+ 181: 
+ 182: % ---- drafts that depend on each other
+ 183: @misc{lamont2026odd,
+ 184:   title         = {Free Lunch for {Pass@$k$}? {L}ow Cost Diverse Sampling for Diffusion Language Models},
+ 185:   author        = {Sean Lamont and Christian Walder and Paul Montague and Amir Dezfouli and Michael Norrish},
+ 186:   year          = {2026},
+ 187:   eprint        = {2603.04893},
+ 188:   archivePrefix = {arXiv}
+ 189: }
+ 190: 
+ 191: @misc{lys2026d5p4,
+ 192:   title         = {{D5P4}: Partition Determinantal Point Process for Diversity in Parallel Discrete Diffusion Decoding},
+ 193:   author        = {Jonathan Lys and Vincent Gripon and Axel Marmoret and Lukas Mauch and Fabien Cardinaux and Ghouthi Boukli Hacene and Bastien Pasdeloup},
+ 194:   year          = {2026},
+ 195:   eprint        = {2603.19146},
+ 196:   archivePrefix = {arXiv}
+ 197: }
+ 198: 
+ 199: @misc{helcig2026selfrepulsive,
+ 200:   title         = {Self-Repulsive Sampling for Diffusion Language Models},
+ 201:   author        = {Michael Helcig and Martin Jaggi},
+ 202:   year          = {2026},
+ 203:   eprint        = {2609.39560},
+ 204:   archivePrefix = {arXiv}
+ 205: }
+ 206: 
+ 207: @inproceedings{lin2026repair,
+ 208:   title         = {Inter-Trajectory Dependence Limits Answer Coverage in Local {dLLM} Repair},
+ 209:   author        = {Lingshuai Lin and Xinye Li and Yuhui Yao and Hongcheng Guo and Na Zou},
+ 210:   booktitle     = {International Conference on Learning Representations},
+ 211:   year          = {2027},
+ 212:   note          = {To appear},
+ 213:   eprint        = {2612.28808},
+ 214:   archivePrefix = {arXiv}
+ 215: }
+ 216: 
+ 217: % ---- homogeneous output of language models
+ 218: % Crossref lists nine authors for the proceedings version, without Alon Albalak; the arXiv record has ten. Check the published PDF.
+ 219: @inproceedings{jiang2025hivemind,
+ 220:   title         = {Artificial Hivemind: The Open-Ended Homogeneity of Language Models (and Beyond)},
+ 221:   author        = {Liwei Jiang and Yuanjun Chai and Margaret Li and Mickel Liu and Raymond Fok and Nouha Dziri and Yulia Tsvetkov and Maarten Sap and Alon Albalak and Yejin Choi},
+ 222:   booktitle     = {Advances in Neural Information Processing Systems 38},
+ 223:   pages         = {90705--90774},
+ 224:   year          = {2025},
+ 225:   doi           = {10.52202/085713-2732},
+ 226:   eprint        = {2510.22954},
+ 227:   archivePrefix = {arXiv}
+ 228: }
+ 229: 
+ 230: @misc{schaeffer2026evidence,
+ 231:   title         = {How Strong Is the Evidence for the {A}rtificial {H}ivemind? {R}eevaluating Evidence for the Open-Ended Homogeneity of Language Models},
+ 232:   author        = {Rylan Schaeffer and Brando Miranda and Joshua Kazdan and Jessica Chudnovsky and Sanmi Koyejo},
+ 233:   year          = {2026},
+ 234:   eprint        = {2609.33936},
+ 235:   archivePrefix = {arXiv}
+ 236: }
+ 237: 
+ 238: @inproceedings{zhang2025noveltybench,
+ 239:   title         = {{NoveltyBench}: Evaluating Language Models for Humanlike Diversity},
+ 240:   author        = {Yiming Zhang and Harshita Diddee and Susan Holm and Hanchen Liu and Xinyue Liu and Vinay Samuel and Barry Wang and Daphne Ippolito},
+ 241:   booktitle     = {Second Annual Conference on Language Modeling},
+ 242:   pages         = {7325--7342},
+ 243:   year          = {2025},
+ 244:   doi           = {10.52202/087201-0281},
+ 245:   eprint        = {2504.05228},
+ 246:   archivePrefix = {arXiv}
+ 247: }
+ 248: 
+ 249: % The proceedings version lists Alexander Shypula as third author; the arXiv version does not.
+ 250: @inproceedings{wong2025simplestrat,
+ 251:   title         = {{SimpleStrat}: Diversifying Language Model Generation with Stratification},
+ 252:   author        = {Justin Wong and Yury Orlovskiy and Alexander Shypula and Michael Luo and Sanjit A. Seshia and Joseph E. Gonzalez},
+ 253:   booktitle     = {Advances in Neural Information Processing Systems 38},
+ 254:   pages         = {129548--129577},
+ 255:   year          = {2025},
+ 256:   doi           = {10.52202/085713-3897},
+ 257:   eprint        = {2410.09038},
+ 258:   archivePrefix = {arXiv}
+ 259: }
+ 260: 
+ 261: @misc{zhang2025verbalized,
+ 262:   title         = {Verbalized Sampling: How to Mitigate Mode Collapse and Unlock {LLM} Diversity},
+ 263:   author        = {Jiayi Zhang and Simon Yu and Derek Chong and Anthony Sicilia and Michael R. Tomz and Christopher D. Manning and Weiyan Shi},
+ 264:   year          = {2025},
+ 265:   eprint        = {2510.01171},
+ 266:   archivePrefix = {arXiv}
+ 267: }
+ 268: 
+ 269: @inproceedings{fortier2026convergence,
+ 270:   title         = {Is Convergence Inevitable? {T}racing Output Homogeneity Back to Base Models},
+ 271:   author        = {Alexandrine Fortier and Hazel Chen and Peter West},
+ 272:   booktitle     = {Proceedings of the 2026 Conference on Empirical Methods in Natural Language Processing},
+ 273:   pages         = {36846--36865},
+ 274:   year          = {2026},
+ 275:   doi           = {10.18653/2026.emnlp-main.1621},
+ 276:   eprint        = {2608.11426},
+ 277:   archivePrefix = {arXiv}
+ 278: }
+ 279: 
+ 280: @misc{qiu2026homogeneity,
+ 281:   title         = {Revisiting {LLM} Homogeneity Through a Multidimensional Lens},
+ 282:   author        = {Ziliang Qiu and Renfen Hu and Yi Ding and Ted Underwood},
+ 283:   year          = {2026},
+ 284:   eprint        = {2611.01549},
+ 285:   archivePrefix = {arXiv}
+ 286: }
+ 287: 
+ 288: % ---- first tokens, self-evaluation, controlled generation
+ 289: @inproceedings{bigelow2025forking,
+ 290:   title         = {Forking Paths in Neural Text Generation},
+ 291:   author        = {Eric Bigelow and Ari Holtzman and Hidenori Tanaka and Tomer Ullman},
+ 292:   booktitle     = {International Conference on Learning Representations},
+ 293:   year          = {2025},
+ 294:   eprint        = {2412.07961},
+ 295:   archivePrefix = {arXiv}
+ 296: }
+ 297: @inproceedings{wang2024cot,
+ 298:   title         = {Chain-of-Thought Reasoning Without Prompting},
+ 299:   author        = {Xuezhi Wang and Denny Zhou},
+ 300:   booktitle     = {Advances in Neural Information Processing Systems 37},
+ 301:   pages         = {66383--66409},
+ 302:   year          = {2024},
+ 303:   doi           = {10.52202/079017-2123},
+ 304:   eprint        = {2402.10200},
+ 305:   archivePrefix = {arXiv}
+ 306: }
+ 307: 
+ 308: @misc{kim2026reft,
+ 309:   title         = {Diversifying {RLVR} Rollouts via First-Token Exploration},
+ 310:   author        = {Soeun Kim and Albert No},
+ 311:   year          = {2026},
+ 312:   eprint        = {2605.28295},
+ 313:   archivePrefix = {arXiv}
+ 314: }
+ 315: 
+ 316: @misc{li2025samplesmart,
+ 317:   title         = {Sample Smart, Not Hard: Correctness-First Decoding for Better Reasoning in {LLMs}},
+ 318:   author        = {Xueyan Li and Guinan Su and Mrinmaya Sachan and Jonas Geiping},
+ 319:   year          = {2025},
+ 320:   eprint        = {2510.05987},
+ 321:   archivePrefix = {arXiv}
+ 322: }
+ 323: 
+ 324: @misc{kadavath2022language,
+ 325:   title         = {Language Models (Mostly) Know What They Know},
+ 326:   author        = {Saurav Kadavath and Tom Conerly and Amanda Askell and Tom Henighan and Dawn Drain and Ethan Perez and Nicholas Schiefer and Zac Hatfield-Dodds and Nova DasSarma and Eli Tran-Johnson and Scott Johnston and Sheer El-Showk and Andy Jones and Nelson Elhage and Tristan Hume and Anna Chen and Yuntao Bai and Sam Bowman and Stanislav Fort and Deep Ganguli and Danny Hernandez and Josh Jacobson and Jackson Kernion and Shauna Kravec and Liane Lovitt and Kamal Ndousse and Catherine Olsson and Sam Ringer and Dario Amodei and Tom Brown and Jack Clark and Nicholas Joseph and Ben Mann and Sam McCandlish and Chris Olah and Jared Kaplan},
+ 327:   year          = {2022},
+ 328:   eprint        = {2207.05221},
+ 329:   archivePrefix = {arXiv}
+ 330: }
+ 331: 
+ 332: @misc{xie2023selfevaluation,
+ 333:   title         = {Self-Evaluation Guided Beam Search for Reasoning},
+ 334:   author        = {Yuxi Xie and Kenji Kawaguchi and Yiran Zhao and James Xu Zhao and Min-Yen Kan and Junxian He and Michael Qizhe Xie},
+ 335:   year          = {2023},
+ 336:   eprint        = {2305.00633},
+ 337:   archivePrefix = {arXiv}
+ 338: }
+ 339: 
+ 340: @inproceedings{bai2026prism,
+ 341:   title         = {Prism: Efficient Test-Time Scaling via Hierarchical Search and Self-Verification for Discrete Diffusion Language Models},
+ 342:   author        = {Jinbin Bai and Yixuan Li and Yuchen Zhu and Yi Xin and Qingyu Shi and Aosong Feng and Xiaohong Liu and Molei Tao and Jianru Xue and Xiangtai Li and Ming-Hsuan Yang},
+ 343:   booktitle     = {Proceedings of the 43rd International Conference on Machine Learning},
+ 344:   year          = {2026},
+ 345:   eprint        = {2602.01842},
+ 346:   archivePrefix = {arXiv}
+ 347: }
+ 348: 
+ 349: @inproceedings{yang2021fudge,
+ 350:   title         = {{FUDGE}: Controlled Text Generation With Future Discriminators},
+ 351:   author        = {Kevin Yang and Dan Klein},
+ 352:   booktitle     = {Proceedings of the 2021 Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies},
+ 353:   year          = {2021},
+ 354:   doi           = {10.18653/v1/2021.naacl-main.276},
+ 355:   eprint        = {2104.05218},
+ 356:   archivePrefix = {arXiv}
+ 357: }
+ 358: 
+ 359: @misc{mudgal2024controlled,
+ 360:   title         = {Controlled Decoding from Language Models},
+ 361:   author        = {Sidharth Mudgal and Jong Lee and Harish Ganapathy and YaGuang Li and Tao Wang and Yanping Huang and Zhifeng Chen and Heng-Tze Cheng and Michael Collins and Trevor Strohman and Jilin Chen and Alex Beutel and Ahmad Beirami},
+ 362:   year          = {2024},
+ 363:   eprint        = {2310.17022},
+ 364:   archivePrefix = {arXiv}
+ 365: }
+ 366: 
+ 367: % ---- models and embeddings
+ 368: @misc{grattafiori2024llama3,
+ 369:   title         = {The {Llama} 3 Herd of Models},
+ 370:   author        = {Aaron Grattafiori and Abhimanyu Dubey and Abhinav Jauhri and Abhinav Pandey and Abhishek Kadian and Ahmad Al-Dahle and Aiesha Letman and Akhil Mathur and Alan Schelten and others},
+ 371:   year          = {2024},
+ 372:   eprint        = {2407.21783},
+ 373:   archivePrefix = {arXiv}
+ 374: }
+ 375: 
+ 376: @misc{qwen2024qwen25,
+ 377:   title         = {{Qwen2.5} Technical Report},
+ 378:   author        = {An Yang and Baosong Yang and Beichen Zhang and Binyuan Hui and Bo Zheng and Bowen Yu and Chengyuan Li and Dayiheng Liu and Fei Huang and others},
+ 379:   year          = {2024},
+ 380:   eprint        = {2412.15115},
+ 381:   archivePrefix = {arXiv}
+ 382: }
+ 383: 
+ 384: @inproceedings{chen2024m3,
+ 385:   title         = {{M3-Embedding}: Multi-Linguality, Multi-Functionality, Multi-Granularity Text Embeddings Through Self-Knowledge Distillation},
+ 386:   author        = {Jianlyu Chen and Shitao Xiao and Peitian Zhang and Kun Luo and Defu Lian and Zheng Liu},
+ 387:   booktitle     = {Findings of the Association for Computational Linguistics: ACL 2024},
+ 388:   year          = {2024},
+ 389:   doi           = {10.18653/v1/2024.findings-acl.137},
+ 390:   eprint        = {2402.03216},
+ 391:   archivePrefix = {arXiv}
+ 392: }
