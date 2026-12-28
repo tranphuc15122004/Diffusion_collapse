@@ -1,0 +1,135 @@
+{
+  "llm_judges": {
+    "judge_codex_luna": {
+      "means": {
+        "llada_openfirst": 3.28,
+        "llada_det_post": 2.44,
+        "llada_egi_paper": 2.92,
+        "llada_tlc_off32": 2.94,
+        "llada_daedal": 3.5,
+        "dream_openfirst": 3.1,
+        "dream_det_post": 2.0,
+        "dream_egi_paper": 2.64,
+        "dream_tlc_off32": 3.08,
+        "dream_daedal": 3.26,
+        "pooled_openfirst": 3.19,
+        "pooled_det_post": 2.22,
+        "pooled_egi_paper": 2.78,
+        "pooled_tlc_off32": 3.01,
+        "pooled_daedal": 3.38
+      },
+      "paired_vs_openfirst": {
+        "llada_det_post": {
+          "diff": [
+            0.84,
+            0.44,
+            1.24
+          ],
+          "p_raw": 0.00014999250037498125,
+          "p_holm": 0.000599970001499925
+        },
+        "llada_egi_paper": {
+          "diff": [
+            0.36,
+            0.06,
+            0.66
+          ],
+          "p_raw": 0.030998450077496124,
+          "p_holm": 0.09299535023248837
+        },
+        "llada_tlc_off32": {
+          "diff": [
+            0.34,
+            0.02,
+            0.64
+          ],
+          "p_raw": 0.04679766011699415,
+          "p_holm": 0.0935953202339883
+        },
+        "llada_daedal": {
+          "diff": [
+            -0.22,
+            -0.6,
+            0.14
+          ],
+          "p_raw": 0.3031348432578371,
+          "p_holm": 0.3031348432578371
+        },
+        "dream_det_post": {
+          "diff": [
+            1.1,
+            0.74,
+            1.46
+          ],
+          "p_raw": 4.999750012499375e-05,
+          "p_holm": 0.000199990000499975
+        },
+        "dream_egi_paper": {
+          "diff": [
+            0.46,
+            0.1,
+            0.82
+          ],
+          "p_raw": 0.01974901254937253,
+          "p_holm": 0.05924703764811759
+        },
+        "dream_tlc_off32": {
+          "diff": [
+            0.02,
+            -0.26,
+            0.32
+          ],
+          "p_raw": 1.0,
+          "p_holm": 1.0
+        },
+        "dream_daedal": {
+          "diff": [
+            -0.16,
+            -0.52,
+            0.22
+          ],
+          "p_raw": 0.4662266886655667,
+          "p_holm": 0.9324533773311334
+        },
+        "pooled_det_post": {
+          "diff": [
+            0.97,
+            0.75,
+            1.19
+          ],
+          "p_raw": 4.999750012499375e-05,
+          "p_holm": 0.000199990000499975
+        },
+        "pooled_egi_paper": {
+          "diff": [
+            0.41,
+            0.2,
+            0.62
+          ],
+          "p_raw": 0.00039998000099995,
+          "p_holm": 0.00119994000299985
+        },
+        "pooled_tlc_off32": {
+          "diff": [
+            0.18,
+            0.0,
+            0.36
+          ],
+          "p_raw": 0.07259637018149093,
+          "p_holm": 0.14519274036298185
+        },
+        "pooled_daedal": {
+          "diff": [
+            -0.19,
+            -0.44,
+            0.07
+          ],
+          "p_raw": 0.1734913254337283,
+          "p_holm": 0.1734913254337283
+        }
+      }
+    }
+  },
+  "llm_agreement": {},
+  "human": {}
+}

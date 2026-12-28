@@ -45,3 +45,20 @@ Mục đích: Xử lý trọn vẹn các phản biện về *adaptive reuse*, c�
 1. **Không chạy lại `B2a/B2b/B2c` để chỉnh tham số.** Nếu một tiêu chí trượt trên tập chưa mở, ghi nguyên kết quả âm vào paper.
 2. **Ghép cặp nghiêm ngặt theo `(question, seed)`** (trừ baseline tất định 1 seed như `SRD`).
 3. **Không trộn kết quả 4-bit vào bảng BF16.** Mọi mô hình chạy ở `bfloat16`.
+
+---
+
+## 4. Bổ sung 2026-12-27 (Amendment — khoá trước khi chạy `B2c`, `ref_local`, `ref_hot`)
+
+Để máy RTX 3090 + RTX A4000 tự chủ hoàn toàn khi chưa có `newopen.jsonl` và `merged/` từ coauthor:
+
+| Tệp bổ sung | SHA-256 |
+|---|---|
+| `experiments/reach_dev/pool/supplement_3090/data/noveltybench_open_60.jsonl` | `fe8fe1e119b20caeb52a0e700d2e9168b13852d0cd5920962dd4fe78e58ab87e` |
+
+- **Nguồn `B2c` mặc định (`noveltybench_open_60.jsonl`, 60 prompt):** Trích tất định từ benchmark công khai **`yimingzhang/novelty-bench`** (`NB-WildChat`, `data/wildchat-00000-of-00001.parquet`, rev `8d78adfc3896716724c6d8a8ad202bc77b8e3dff`). Bộ lọc cơ học trước khi chạy mô hình: 1 dòng ASCII, dài `35..220` ký tự, `≥ 6` từ, bắt đầu bằng động từ/từ hỏi mở (`write, tell me, explain, discuss, suggest, create, describe, what, how, why, imagine, compose, draft, compare, design, brainstorm, generate, give me`), loại prompt phụ thuộc ngữ cảnh thiếu/an toàn, loại trùng `infinity_chat100.jsonl`, sắp theo `sha256(id)` lấy 60 câu đầu (từ `452/1000` ứng viên hợp lệ). Biến `NEWOPEN_PATH` vẫn được ưu tiên nếu cung cấp `newopen.jsonl` riêng.
+  - *Lý do không dùng `NB-Curated` (`humans.jsonl`):* `56/100` prompt có độ dài trung vị câu trả lời người thật chỉ `1–2` từ (chỉ `16/100` prompt `≥ 10` từ), sẽ bị luật `SVP` (`< 3` từ = bản hỏng) và router `len < 12` phân sai sang chế độ `closed`.
+- **Stage tham chiếu tự chủ `ref_local` & `ref_hot` (chạy cục bộ 2 seed / 1 seed khi chưa có `merged/` 5 seed):**
+  - `ref_local` (`3.260` ô): `covtest` (`openfirst, beta0, det_post, egi_paper, daedal, tct, tlc_off32`, seeds `404, 505`) + `inftest` (`openfirst, det_post, egi_paper, tlc_off32, daedal` seed `404`; `openfirst` seed `505`). Phục vụ A1 (`table-only`), A2 (`equal-hit`, loại `covqa_016`), A3b–d (`kind`, `cost`, FN), chuẩn bị A5 và ghép hiệu cặp B1/B3.
+  - `ref_hot` (`950` ô): `covtest` (`lead, hot0..hot3`, seed `404`). Phục vụ A3a phân tầng độ dài.
+  - *Minh bạch:* Mọi số audit rút từ `ref_local`/`ref_hot` phải ghi rõ là bản tham chiếu cục bộ **2 seed (`404, 505`) / 1 seed (`404`)**; nếu sau này nhận `merged/` 5 seed từ coauthor thì chạy lại `group_a --merged` để khớp 100% `BANG_CUOI_2026-12-26.md`.
