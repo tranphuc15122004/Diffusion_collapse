@@ -1,0 +1,923 @@
+﻿dataset,split,pair,id,domain,G,word,L,D,template,question,j_L,j_D
+QAMPARI-train,main,1,28221__wikidata_simple__train,wikidata_simple,5,4,6,6,What games were presented by ENTITY?,What games were presented by Alketa Vejsiu?,6,6
+QAMPARI-train,main,1,28219__wikidata_simple__train,wikidata_simple,5,1,1,1,What games were presented by ENTITY?,What games were presented by Bar Refaeli?,6,6
+QAMPARI-train,pilot,2,17051__wikidata_simple__train,wikidata_simple,5,2,5,5,Which competition is a part of ENTITY?,Which competition is a part of 2018–19 ISU Grand Prix of Figure Skating?,5,5
+QAMPARI-train,pilot,2,17301__wikidata_simple__train,wikidata_simple,5,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 2006 Central American and Caribbean Games?,5,5
+QAMPARI-train,main,3,7898__wikidata_simple__train,wikidata_simple,16,3,3,3,Which books were written by ENTITY?,Which books were written by Raymond Abrashkin?,3,3
+QAMPARI-train,main,3,8120__wikidata_simple__train,wikidata_simple,16,1,1,1,Which books were written by ENTITY?,Which books were written by Paul Goodman?,3,3
+QAMPARI-train,pilot,4,15212__wikidata_simple__train,wikidata_simple,5,2,2,2,"Which conflict, revolt, attack etc. is located in ENTITY?","Which conflict, revolt, attack etc. is located in Quế Sơn?",2,2
+QAMPARI-train,pilot,4,15334__wikidata_simple__train,wikidata_simple,5,1,1,1,"Which conflict, revolt, attack etc. is located in ENTITY?","Which conflict, revolt, attack etc. is located in Golan Heights?",2,2
+QAMPARI-train,pilot,5,19521__wikidata_simple__train,wikidata_simple,9,2,5,5,Which competition is a part of ENTITY?,Which competition is a part of 2019 FIA Formula 2 Championship?,5,5
+QAMPARI-train,pilot,5,17776__wikidata_simple__train,wikidata_simple,9,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 1960 Winter Olympics?,5,5
+QAMPARI-train,pilot,6,14351__wikidata_simple__train,wikidata_simple,6,2,3,3,Which spatial entity is located in ENTITY?,Which spatial entity is located in Mae Tha?,3,3
+QAMPARI-train,pilot,6,13859__wikidata_simple__train,wikidata_simple,6,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Shirur taluka?,3,3
+QAMPARI-train,pilot,7,18211__wikidata_simple__train,wikidata_simple,10,2,4,5,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Book of Ezra?",4,5
+QAMPARI-train,pilot,7,17123__wikidata_simple__train,wikidata_simple,10,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Who You Are?",4,5
+QAMPARI-train,pilot,8,14085__wikidata_simple__train,wikidata_simple,8,2,3,3,Which spatial entity is located in ENTITY?,Which spatial entity is located in Przysucha County?,3,3
+QAMPARI-train,pilot,8,14379__wikidata_simple__train,wikidata_simple,8,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Mae La Noi?,3,3
+QAMPARI-train,pilot,9,18663__wikidata_simple__train,wikidata_simple,8,2,5,5,Which competition is a part of ENTITY?,Which competition is a part of 2009 American Le Mans Series season?,5,5
+QAMPARI-train,pilot,9,19478__wikidata_simple__train,wikidata_simple,8,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 2019 European Youth Olympic Winter Festival?,5,5
+QAMPARI-train,pilot,10,28101__wikidata_simple__train,wikidata_simple,5,3,6,6,"Which software, art, etc. is based on ENTITY?","Which software, art, etc. is based on The Powerpuff Girls?",6,6
+QAMPARI-train,pilot,10,28108__wikidata_simple__train,wikidata_simple,5,1,1,1,"Which software, art, etc. is based on ENTITY?","Which software, art, etc. is based on Pretty Little Liars?",6,6
+QAMPARI-train,pilot,11,23968__wikidata_simple__train,wikidata_simple,10,2,2,2,What sports organization played in the league ENTITY?,What sports organization played in the league Football Superleague of Kosovo?,2,2
+QAMPARI-train,pilot,11,24211__wikidata_simple__train,wikidata_simple,10,1,1,1,What sports organization played in the league ENTITY?,What sports organization played in the league Premier Arena Soccer League?,2,2
+QAMPARI-train,pilot,12,24026__wikidata_simple__train,wikidata_simple,10,2,2,2,What sports organization played in the league ENTITY?,What sports organization played in the league Swiss Super League?,2,2
+QAMPARI-train,pilot,12,24264__wikidata_simple__train,wikidata_simple,10,1,1,1,What sports organization played in the league ENTITY?,What sports organization played in the league Curaçao League?,2,2
+QAMPARI-train,pilot,13,18209__wikidata_simple__train,wikidata_simple,36,3,4,4,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of 2 Chronicles?",4,4
+QAMPARI-train,pilot,13,16966__wikidata_simple__train,wikidata_simple,32,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of New Testament?",4,4
+QAMPARI-train,pilot,14,24271__wikidata_simple__train,wikidata_simple,8,2,2,2,What sports organization played in the league ENTITY?,What sports organization played in the league Erovnuli Liga?,2,2
+QAMPARI-train,pilot,14,24252__wikidata_simple__train,wikidata_simple,8,1,1,1,What sports organization played in the league ENTITY?,What sports organization played in the league Cook Islands Round Cup?,2,2
+QAMPARI-train,main,15,14004__wikidata_simple__train,wikidata_simple,5,2,3,3,Which spatial entity is located in ENTITY?,Which spatial entity is located in Nowy Dwór Gdański County?,3,3
+QAMPARI-train,main,15,14115__wikidata_simple__train,wikidata_simple,5,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Kuzeyevsky selsoviet?,3,3
+QAMPARI-train,pilot,16,18458__wikidata_simple__train,wikidata_simple,10,2,5,5,Which competition is a part of ENTITY?,Which competition is a part of 2014–15 ISU Challenger Series?,5,5
+QAMPARI-train,pilot,16,17549__wikidata_simple__train,wikidata_simple,10,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 1932 Winter Olympics?,5,5
+QAMPARI-train,pilot,17,17506__wikidata_simple__train,wikidata_simple,6,2,5,5,Which competition is a part of ENTITY?,Which competition is a part of 2005–06 ISU Grand Prix of Figure Skating?,5,5
+QAMPARI-train,pilot,17,17639__wikidata_simple__train,wikidata_simple,6,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 2007 Winter Universiade?,5,5
+QAMPARI-train,pilot,18,19052__wikidata_simple__train,wikidata_simple,6,2,5,5,Which competition is a part of ENTITY?,Which competition is a part of 2014–15 ISU Grand Prix of Figure Skating?,5,5
+QAMPARI-train,pilot,18,18655__wikidata_simple__train,wikidata_simple,6,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of Pacific Games?,5,5
+QAMPARI-train,main,19,17092__wikidata_simple__train,wikidata_simple,29,2,5,5,Which competition is a part of ENTITY?,Which competition is a part of 1995 WTA Tour?,5,5
+QAMPARI-train,main,19,17891__wikidata_simple__train,wikidata_simple,29,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 2014 Summer Youth Olympics?,5,5
+QAMPARI-train,pilot,20,27943__wikidata_simple__train,wikidata_simple,6,2,4,4,"What software, art, etc. has its story located in ENTITY?","What software, art, etc. has its story located in Lemuria?",4,4
+QAMPARI-train,pilot,20,27895__wikidata_simple__train,wikidata_simple,6,1,1,1,"What software, art, etc. has its story located in ENTITY?","What software, art, etc. has its story located in Chad?",4,4
+QAMPARI-train,pilot,21,18370__wikidata_simple__train,wikidata_simple,31,2,5,5,Which competition is a part of ENTITY?,Which competition is a part of 2015 NASCAR Sprint Cup Series?,5,5
+QAMPARI-train,pilot,21,16614__wikidata_simple__train,wikidata_simple,31,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 2018 Mediterranean Games?,5,5
+QAMPARI-train,pilot,22,18880__wikidata_simple__train,wikidata_simple,5,3,4,4,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of First Epistle of Peter?",4,4
+QAMPARI-train,pilot,22,19378__wikidata_simple__train,wikidata_simple,5,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of American Beauty?",4,4
+QAMPARI-train,pilot,23,19486__wikidata_simple__train,wikidata_simple,5,2,5,5,Which competition is a part of ENTITY?,Which competition is a part of 1993 NASCAR Winston Cup Series?,5,5
+QAMPARI-train,pilot,23,16827__wikidata_simple__train,wikidata_simple,5,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 2015 Island Games?,5,5
+QAMPARI-train,pilot,24,18290__wikidata_simple__train,wikidata_simple,5,2,5,5,Which competition is a part of ENTITY?,Which competition is a part of 2014 ITF Women's Circuit?,5,5
+QAMPARI-train,pilot,24,19118__wikidata_simple__train,wikidata_simple,5,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 2015 Southeast Asian Games?,5,5
+QAMPARI-train,pilot,25,19562__wikidata_simple__train,wikidata_simple,6,2,5,5,Which competition is a part of ENTITY?,Which competition is a part of 2019 W Series?,5,5
+QAMPARI-train,pilot,25,18906__wikidata_simple__train,wikidata_simple,6,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 1954 Asian Games?,5,5
+QAMPARI-train,pilot,26,18780__wikidata_simple__train,wikidata_simple,5,2,6,6,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Fantaghirò pentalogy?",6,6
+QAMPARI-train,pilot,26,19392__wikidata_simple__train,wikidata_simple,5,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of It Goes Like This?",6,6
+QAMPARI-train,pilot,27,17498__wikidata_simple__train,wikidata_simple,31,2,5,5,Which competition is a part of ENTITY?,Which competition is a part of 1996 WTA Tour?,5,5
+QAMPARI-train,pilot,27,16951__wikidata_simple__train,wikidata_simple,32,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 2000 Summer Olympics?,5,5
+QAMPARI-train,pilot,28,12958__wikidata_simple__train,wikidata_simple,5,2,4,4,Which infrastructure is located in ENTITY?,Which infrastructure is located in Wednesbury?,4,4
+QAMPARI-train,pilot,28,15385__wikidata_simple__train,wikidata_simple,5,1,1,1,Which infrastructure is located in ENTITY?,Which infrastructure is located in Mid-Levels?,4,4
+QAMPARI-train,pilot,29,10482__wikidata_simple__train,wikidata_simple,5,2,3,3,Which spatial entity is located in ENTITY?,Which spatial entity is located in Wieliczka County?,3,3
+QAMPARI-train,pilot,29,11071__wikidata_simple__train,wikidata_simple,5,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Dodoma Rural District?,3,3
+QAMPARI-train,pilot,30,12516__wikidata_simple__train,wikidata_simple,10,2,5,3,Which spatial entity is located in ENTITY?,Which spatial entity is located in Tuy Phước?,5,3
+QAMPARI-train,pilot,30,12483__wikidata_simple__train,wikidata_simple,10,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Somghan Rural District?,5,3
+QAMPARI-train,pilot,31,24890__wikidata_simple__train,wikidata_simple,11,3,3,3,Which historical event had ENTITY as a participant?,Which historical event had Sasanian Empire as a participant?,3,3
+QAMPARI-train,pilot,31,24875__wikidata_simple__train,wikidata_simple,11,1,1,1,Which historical event had ENTITY as a participant?,Which historical event had Islamic State as a participant?,3,3
+QAMPARI-train,pilot,32,10374__wikidata_simple__train,wikidata_simple,5,2,3,3,Which spatial entity is located in ENTITY?,Which spatial entity is located in Nakło County?,3,3
+QAMPARI-train,pilot,32,13789__wikidata_simple__train,wikidata_simple,5,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in West Daly Regional Council?,3,3
+QAMPARI-train,pilot,33,22889__wikidata_simple__train,wikidata_simple,15,4,4,4,Which film has ENTITY as a member of its cast,Which film has Arthur Lucan as a member of its cast,4,4
+QAMPARI-train,pilot,33,20945__wikidata_simple__train,wikidata_simple,15,1,1,1,Which film has ENTITY as a member of its cast,Which film has Victor Buono as a member of its cast,4,4
+QAMPARI-train,pilot,34,18165__wikidata_simple__train,wikidata_simple,29,2,3,3,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Acts of the Apostles?",3,3
+QAMPARI-train,pilot,34,17141__wikidata_simple__train,wikidata_simple,30,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of The Simpsons?",3,3
+QAMPARI-train,pilot,35,17591__wikidata_simple__train,wikidata_simple,7,2,5,5,Which competition is a part of ENTITY?,Which competition is a part of 1997 NASCAR Winston Cup Series?,5,5
+QAMPARI-train,pilot,35,19482__wikidata_simple__train,wikidata_simple,7,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 1988 Winter Paralympics?,5,5
+QAMPARI-train,pilot,36,19470__wikidata_simple__train,wikidata_simple,6,3,3,3,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Microsoft Dynamics?",3,3
+QAMPARI-train,pilot,36,17114__wikidata_simple__train,wikidata_simple,6,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of We Started Nothing?",3,3
+QAMPARI-train,pilot,37,24321__wikidata_simple__train,wikidata_simple,17,3,6,6,What competition plays in the competition class ENTITY?,What competition plays in the competition class men's 200 metre backstroke?,6,6
+QAMPARI-train,pilot,37,24315__wikidata_simple__train,wikidata_simple,20,1,1,1,What competition plays in the competition class ENTITY?,What competition plays in the competition class mixed team?,6,6
+QAMPARI-train,pilot,38,28018__wikidata_simple__train,wikidata_simple,5,3,4,4,Who played the sport ENTITY?,Who played the sport hunting?,4,4
+QAMPARI-train,pilot,38,28013__wikidata_simple__train,wikidata_simple,5,1,1,1,Who played the sport ENTITY?,Who played the sport quiz?,4,4
+QAMPARI-train,pilot,39,24180__wikidata_simple__train,wikidata_simple,18,2,2,2,What sports organization played in the league ENTITY?,What sports organization played in the league Montenegrin Third League?,2,2
+QAMPARI-train,pilot,39,24263__wikidata_simple__train,wikidata_simple,18,1,1,1,What sports organization played in the league ENTITY?,What sports organization played in the league Highland Football League?,2,2
+QAMPARI-train,pilot,40,14575__wikidata_simple__train,wikidata_simple,6,2,3,3,Which spatial entity is located in ENTITY?,Which spatial entity is located in Polkowice County?,3,3
+QAMPARI-train,pilot,40,12330__wikidata_simple__train,wikidata_simple,6,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Gmina Miedźna?,3,3
+QAMPARI-train,pilot,41,15386__wikidata_simple__train,wikidata_simple,5,2,2,2,"Which conflict, revolt, attack etc. is located in ENTITY?","Which conflict, revolt, attack etc. is located in Quảng Trị?",2,2
+QAMPARI-train,pilot,41,15041__wikidata_simple__train,wikidata_simple,5,1,1,1,"Which conflict, revolt, attack etc. is located in ENTITY?","Which conflict, revolt, attack etc. is located in Lebanon?",2,2
+QAMPARI-train,pilot,42,18687__wikidata_simple__train,wikidata_simple,6,2,5,5,Which competition is a part of ENTITY?,Which competition is a part of 2013–14 ISU Grand Prix of Figure Skating?,5,5
+QAMPARI-train,pilot,42,19572__wikidata_simple__train,wikidata_simple,6,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 2009 Pacific Mini Games?,5,5
+QAMPARI-train,pilot,43,16971__wikidata_simple__train,wikidata_simple,16,3,3,3,Which building is a part of ENTITY?,Which building is a part of Fortified Position of Liège?,3,3
+QAMPARI-train,pilot,43,16963__wikidata_simple__train,wikidata_simple,19,1,1,1,Which building is a part of ENTITY?,Which building is a part of Gwangju Metro?,3,3
+QAMPARI-train,pilot,44,19654__wikidata_simple__train,wikidata_simple,6,2,3,3,"Which software, art, etc. was developed by ENTITY?","Which software, art, etc. was developed by Hardlight?",3,3
+QAMPARI-train,pilot,44,19746__wikidata_simple__train,wikidata_simple,6,1,1,1,"Which software, art, etc. was developed by ENTITY?","Which software, art, etc. was developed by Simogo?",3,3
+QAMPARI-train,main,45,19081__wikidata_simple__train,wikidata_simple,5,2,2,2,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of IBM Systems Network Architecture?",2,2
+QAMPARI-train,main,45,17266__wikidata_simple__train,wikidata_simple,5,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Tunnel of Love?",2,2
+QAMPARI-train,main,46,28147__wikidata_simple__train,wikidata_simple,26,3,4,4,What games were presented by ENTITY?,What games were presented by Julie Chen Moonves?,4,4
+QAMPARI-train,main,46,28174__wikidata_simple__train,wikidata_simple,24,1,1,1,What games were presented by ENTITY?,What games were presented by Shin Dong-yup?,4,4
+QAMPARI-train,main,47,14965__wikidata_simple__train,wikidata_simple,18,2,5,5,Which competition is located in ENTITY?,Which competition is located in T-Mobile Arena?,5,5
+QAMPARI-train,main,47,14960__wikidata_simple__train,wikidata_simple,18,1,1,1,Which competition is located in ENTITY?,Which competition is located in Centennial Hall?,5,5
+QAMPARI-train,main,48,9893__wikidata_simple__train,wikidata_simple,5,2,3,3,Which spatial entity is located in ENTITY?,Which spatial entity is located in Świdnik County?,3,3
+QAMPARI-train,main,48,14856__wikidata_simple__train,wikidata_simple,5,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Dimbokro Department?,3,3
+QAMPARI-train,main,49,18885__wikidata_simple__train,wikidata_simple,7,2,5,5,Which competition is a part of ENTITY?,Which competition is a part of 2007–08 ISU Grand Prix of Figure Skating?,5,5
+QAMPARI-train,main,49,17578__wikidata_simple__train,wikidata_simple,7,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 2005 Southeast Asian Games?,5,5
+QAMPARI-train,main,50,18287__wikidata_simple__train,wikidata_simple,10,2,5,5,Which competition is a part of ENTITY?,Which competition is a part of 2015–16 ISU Challenger Series?,5,5
+QAMPARI-train,main,50,19144__wikidata_simple__train,wikidata_simple,10,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 1924 Winter Olympics?,5,5
+QAMPARI-train,main,51,28106__wikidata_simple__train,wikidata_simple,6,3,4,4,"Which software, art, etc. is based on ENTITY?","Which software, art, etc. is based on Led Zeppelin?",4,4
+QAMPARI-train,main,51,28109__wikidata_simple__train,wikidata_simple,6,1,1,1,"Which software, art, etc. is based on ENTITY?","Which software, art, etc. is based on Resource Interchange File Format?",4,4
+QAMPARI-train,main,52,16869__wikidata_simple__train,wikidata_simple,25,3,5,4,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of prostitution in Africa?",5,4
+QAMPARI-train,main,52,17273__wikidata_simple__train,wikidata_simple,23,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of The Beatles?",5,4
+QAMPARI-train,main,53,18632__wikidata_simple__train,wikidata_simple,7,2,3,3,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Constitution Act, 1867?",3,3
+QAMPARI-train,main,53,16620__wikidata_simple__train,wikidata_simple,7,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Grace Under Pressure?",3,3
+QAMPARI-train,main,54,4812__wikidata_simple__train,wikidata_simple,5,2,3,3,"Which software, art, etc. has ENTITY as performer?","Which software, art, etc. has Gamma as performer?",3,3
+QAMPARI-train,main,54,6281__wikidata_simple__train,wikidata_simple,5,1,1,1,"Which software, art, etc. has ENTITY as performer?","Which software, art, etc. has Rockmelons as performer?",3,3
+QAMPARI-train,main,55,24270__wikidata_simple__train,wikidata_simple,5,2,4,4,What sports team played in the league ENTITY?,What sports team played in the league TOP10?,4,4
+QAMPARI-train,main,55,24038__wikidata_simple__train,wikidata_simple,5,1,1,1,What sports team played in the league ENTITY?,What sports team played in the league Regionalliga Bayern?,4,4
+QAMPARI-train,main,56,12523__wikidata_simple__train,wikidata_simple,9,2,4,3,Which spatial entity is located in ENTITY?,Which spatial entity is located in Vĩnh Thạnh?,4,3
+QAMPARI-train,main,56,12918__wikidata_simple__train,wikidata_simple,9,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Gmina Łukowica?,4,3
+QAMPARI-train,main,57,19692__wikidata_simple__train,wikidata_simple,12,3,4,4,"Which software, art, etc. was developed by ENTITY?","Which software, art, etc. was developed by Polyphony Digital?",4,4
+QAMPARI-train,main,57,19685__wikidata_simple__train,wikidata_simple,12,1,1,1,"Which software, art, etc. was developed by ENTITY?","Which software, art, etc. was developed by Huawei?",4,4
+QAMPARI-train,main,58,14826__wikidata_simple__train,wikidata_simple,6,2,3,3,Which spatial entity is located in ENTITY?,Which spatial entity is located in Kędzierzyn-Koźle County?,3,3
+QAMPARI-train,main,58,8663__wikidata_simple__train,wikidata_simple,6,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Madison Township?,3,3
+QAMPARI-train,main,59,28376__wikidata_simple__train,wikidata_simple,6,3,5,5,Who has or had the title ENTITY?,Who has or had the title Duke of Beaufort?,5,5
+QAMPARI-train,main,59,28338__wikidata_simple__train,wikidata_simple,6,1,1,1,Who has or had the title ENTITY?,Who has or had the title Earl of Suffolk?,5,5
+QAMPARI-train,main,60,6899__wikidata_simple__train,wikidata_simple,5,2,3,3,"Which software, art, etc. has ENTITY as performer?","Which software, art, etc. has Blackfield as performer?",3,3
+QAMPARI-train,main,60,4486__wikidata_simple__train,wikidata_simple,5,1,1,1,"Which software, art, etc. has ENTITY as performer?","Which software, art, etc. has Tela as performer?",3,3
+QAMPARI-train,main,61,16872__wikidata_simple__train,wikidata_simple,15,2,2,2,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Google Workspace?",2,2
+QAMPARI-train,main,61,18395__wikidata_simple__train,wikidata_simple,15,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of NCAA Division I?",2,2
+QAMPARI-train,main,62,10833__wikidata_simple__train,wikidata_simple,7,2,3,3,Which spatial entity is located in ENTITY?,Which spatial entity is located in Opole Lubelskie County?,3,3
+QAMPARI-train,main,62,14800__wikidata_simple__train,wikidata_simple,7,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Châu Đốc?,3,3
+QAMPARI-train,main,63,19422__wikidata_simple__train,wikidata_simple,5,7,5,5,Which competition is a part of ENTITY?,Which competition is a part of 2017 Asian Junior Badminton Championships?,5,5
+QAMPARI-train,main,63,19528__wikidata_simple__train,wikidata_simple,5,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 2019 European Youth Summer Olympic Festival?,5,5
+QAMPARI-train,main,64,17419__wikidata_simple__train,wikidata_simple,6,2,5,5,Which competition is a part of ENTITY?,Which competition is a part of 2006–07 ISU Grand Prix of Figure Skating?,5,5
+QAMPARI-train,main,64,19565__wikidata_simple__train,wikidata_simple,6,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 2017 Maccabiah Games?,5,5
+QAMPARI-train,main,65,25331__wikidata_simple__train,wikidata_simple,5,2,2,3,Who was born in ENTITY?,Who was born in Haga Palace?,2,3
+QAMPARI-train,main,65,25824__wikidata_simple__train,wikidata_simple,5,1,1,1,Who was born in ENTITY?,Who was born in Bramhall?,2,3
+QAMPARI-train,main,66,16701__wikidata_simple__train,wikidata_simple,5,3,6,5,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Beyblade Burst?",6,5
+QAMPARI-train,main,66,17040__wikidata_simple__train,wikidata_simple,5,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Father of Asahd?",6,5
+QAMPARI-train,main,67,19174__wikidata_simple__train,wikidata_simple,7,2,4,4,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Book of Micah?",4,4
+QAMPARI-train,main,67,17881__wikidata_simple__train,wikidata_simple,7,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Lotus?",4,4
+QAMPARI-train,main,68,28549__wikidata_simple__train,wikidata_simple,5,2,3,3,What television program is part of the media franchise ENTITY?,What television program is part of the media franchise The Voice?,3,3
+QAMPARI-train,main,68,28548__wikidata_simple__train,wikidata_simple,5,1,1,1,What television program is part of the media franchise ENTITY?,What television program is part of the media franchise The Muppets?,3,3
+QAMPARI-train,main,69,18882__wikidata_simple__train,wikidata_simple,11,2,3,5,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Trito-Isaiah?",3,5
+QAMPARI-train,main,69,19071__wikidata_simple__train,wikidata_simple,11,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Minutes to Midnight?",3,5
+QAMPARI-train,main,70,17552__wikidata_simple__train,wikidata_simple,13,4,6,6,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Doctor Who?",6,6
+QAMPARI-train,main,70,17836__wikidata_simple__train,wikidata_simple,13,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Exile on Main St.?",6,6
+QAMPARI-train,main,71,9300__wikidata_simple__train,wikidata_simple,6,2,3,3,Which spatial entity is located in ENTITY?,Which spatial entity is located in Ostrowiec County?,3,3
+QAMPARI-train,main,71,13967__wikidata_simple__train,wikidata_simple,6,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Krasnoulskoye rural settlement?,3,3
+QAMPARI-train,main,72,19638__wikidata_simple__train,wikidata_simple,14,2,6,6,Which competition is a part of ENTITY?,Which competition is a part of 2019 World Rally Championship?,6,6
+QAMPARI-train,main,72,18347__wikidata_simple__train,wikidata_simple,14,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 1990 Asian Games?,6,6
+QAMPARI-train,main,73,16710__wikidata_simple__train,wikidata_simple,11,2,5,5,Which competition is a part of ENTITY?,Which competition is a part of 2018–19 Formula E season?,5,5
+QAMPARI-train,main,73,17525__wikidata_simple__train,wikidata_simple,11,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 1928 Winter Olympics?,5,5
+QAMPARI-train,main,74,18757__wikidata_simple__train,wikidata_simple,9,6,6,6,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of list of historic places in Quebec?",6,6
+QAMPARI-train,main,74,18397__wikidata_simple__train,wikidata_simple,9,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Journals?",6,6
+QAMPARI-train,main,75,8942__wikidata_simple__train,wikidata_simple,14,2,4,4,Which spatial entity is located in ENTITY?,Which spatial entity is located in Mukim Pengkalan Batu?,4,4
+QAMPARI-train,main,75,10284__wikidata_simple__train,wikidata_simple,14,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Gmina Krempna?,4,4
+QAMPARI-train,main,76,18693__wikidata_simple__train,wikidata_simple,7,2,5,5,Which competition is a part of ENTITY?,Which competition is a part of 2011 American Le Mans Series season?,5,5
+QAMPARI-train,main,76,18898__wikidata_simple__train,wikidata_simple,7,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 1960 Summer Paralympics?,5,5
+QAMPARI-train,main,77,24154__wikidata_simple__train,wikidata_simple,9,2,2,2,What sports organization played in the league ENTITY?,What sports organization played in the league A Lyga?,2,2
+QAMPARI-train,main,77,24046__wikidata_simple__train,wikidata_simple,9,1,1,1,What sports organization played in the league ENTITY?,What sports organization played in the league Montenegrin First League?,2,2
+QAMPARI-train,main,78,14715__wikidata_simple__train,wikidata_simple,5,2,3,3,Which spatial entity is located in ENTITY?,Which spatial entity is located in Leżajsk County?,3,3
+QAMPARI-train,main,78,11818__wikidata_simple__train,wikidata_simple,5,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Phnum Proek District?,3,3
+QAMPARI-train,main,79,23018__wikidata_simple__train,wikidata_simple,7,2,2,2,Which television series has ENTITY as a member of its cast,Which television series has Jamie Oliver as a member of its cast,2,2
+QAMPARI-train,main,79,20884__wikidata_simple__train,wikidata_simple,7,1,1,1,Which television series has ENTITY as a member of its cast,Which television series has James Garner as a member of its cast,2,2
+QAMPARI-train,main,80,18587__wikidata_simple__train,wikidata_simple,10,2,4,4,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Book of Esther?",4,4
+QAMPARI-train,main,80,18322__wikidata_simple__train,wikidata_simple,10,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Anti?",4,4
+QAMPARI-train,main,81,18952__wikidata_simple__train,wikidata_simple,5,2,5,5,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Lamentations?",5,5
+QAMPARI-train,main,81,18012__wikidata_simple__train,wikidata_simple,5,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of When the World Knows Your Name?",5,5
+QAMPARI-train,main,82,10393__wikidata_simple__train,wikidata_simple,8,2,3,3,Which spatial entity is located in ENTITY?,Which spatial entity is located in Pajęczno County?,3,3
+QAMPARI-train,main,82,13143__wikidata_simple__train,wikidata_simple,8,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Niaogho Department?,3,3
+QAMPARI-train,main,83,18583__wikidata_simple__train,wikidata_simple,6,2,4,6,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Epistle to the Ephesians?",4,6
+QAMPARI-train,main,83,18816__wikidata_simple__train,wikidata_simple,6,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of plus?",4,6
+QAMPARI-train,main,84,16803__wikidata_simple__train,wikidata_simple,6,2,5,5,Which competition is a part of ENTITY?,Which competition is a part of 2017–18 ISU Grand Prix of Figure Skating?,5,5
+QAMPARI-train,main,84,17241__wikidata_simple__train,wikidata_simple,6,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 1968 Summer Paralympics?,5,5
+QAMPARI-train,main,85,19580__wikidata_simple__train,wikidata_simple,7,2,3,3,Which infrastructure is a part of ENTITY?,Which infrastructure is a part of John F. Kennedy International Airport?,3,3
+QAMPARI-train,main,85,18443__wikidata_simple__train,wikidata_simple,7,1,1,1,Which infrastructure is a part of ENTITY?,Which infrastructure is a part of Korea Railroad Corporation?,3,3
+QAMPARI-train,main,86,15000__wikidata_simple__train,wikidata_simple,37,2,5,5,Which competition is located in ENTITY?,Which competition is located in MGM Grand Garden Arena?,5,5
+QAMPARI-train,main,86,14890__wikidata_simple__train,wikidata_simple,37,1,1,1,Which competition is located in ENTITY?,Which competition is located in New Zealand?,5,5
+QAMPARI-train,main,87,8449__wikidata_simple__train,wikidata_simple,5,4,6,6,Which books were written by ENTITY?,Which books were written by Roshani Chokshi?,6,6
+QAMPARI-train,main,87,7490__wikidata_simple__train,wikidata_simple,5,1,1,1,Which books were written by ENTITY?,Which books were written by Otar Chiladze?,6,6
+QAMPARI-train,main,88,18204__wikidata_simple__train,wikidata_simple,23,3,4,4,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of 1 Kings?",4,4
+QAMPARI-train,main,88,16813__wikidata_simple__train,wikidata_simple,20,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Constitution of India?",4,4
+QAMPARI-train,main,89,18794__wikidata_simple__train,wikidata_simple,12,3,6,6,Which competition is a part of ENTITY?,Which competition is a part of 2009 World Rally Championship season?,6,6
+QAMPARI-train,main,89,18706__wikidata_simple__train,wikidata_simple,12,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 1994 Winter Olympics?,6,6
+QAMPARI-train,main,90,11445__wikidata_simple__train,wikidata_simple,6,2,3,3,Which spatial entity is located in ENTITY?,Which spatial entity is located in Vân Canh?,3,3
+QAMPARI-train,main,90,13049__wikidata_simple__train,wikidata_simple,6,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Cham Khalaf-e Isa Rural District?,3,3
+QAMPARI-train,main,91,27939__wikidata_simple__train,wikidata_simple,5,3,3,3,"What software, art, etc. has its story located in ENTITY?","What software, art, etc. has its story located in Green Gables?",3,3
+QAMPARI-train,main,91,27948__wikidata_simple__train,wikidata_simple,5,1,1,1,"What software, art, etc. has its story located in ENTITY?","What software, art, etc. has its story located in Dragaera?",3,3
+QAMPARI-train,main,92,14260__wikidata_simple__train,wikidata_simple,14,2,4,3,Which spatial entity is located in ENTITY?,Which spatial entity is located in Vạn Ninh?,4,3
+QAMPARI-train,main,92,10139__wikidata_simple__train,wikidata_simple,14,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Qalayi Rural District?,4,3
+QAMPARI-train,main,93,17504__wikidata_simple__train,wikidata_simple,6,3,3,3,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Road to ...?",3,3
+QAMPARI-train,main,93,18271__wikidata_simple__train,wikidata_simple,6,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Hotel?",3,3
+QAMPARI-train,main,94,16853__wikidata_simple__train,wikidata_simple,15,2,5,5,Which competition is a part of ENTITY?,Which competition is a part of 2017 IndyCar Series?,5,5
+QAMPARI-train,main,94,19096__wikidata_simple__train,wikidata_simple,15,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 2016 Winter Youth Olympics?,5,5
+QAMPARI-train,main,95,17037__wikidata_simple__train,wikidata_simple,19,2,5,5,Which competition is a part of ENTITY?,Which competition is a part of 2008 IndyCar Series season?,5,5
+QAMPARI-train,main,95,16652__wikidata_simple__train,wikidata_simple,19,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 2018 Central American and Caribbean Games?,5,5
+QAMPARI-train,main,96,8265__wikidata_simple__train,wikidata_simple,5,2,3,3,Which books were written by ENTITY?,Which books were written by Martin Dugard?,3,3
+QAMPARI-train,main,96,7561__wikidata_simple__train,wikidata_simple,5,1,1,1,Which books were written by ENTITY?,Which books were written by Nicola Griffith?,3,3
+QAMPARI-train,main,97,21896__wikidata_simple__train,wikidata_simple,5,2,2,2,Which television series has ENTITY as a member of its cast,Which television series has Robin Nedwell as a member of its cast,2,2
+QAMPARI-train,main,97,21034__wikidata_simple__train,wikidata_simple,5,1,1,1,Which television series has ENTITY as a member of its cast,Which television series has Eric Sykes as a member of its cast,2,2
+QAMPARI-train,main,98,17596__wikidata_simple__train,wikidata_simple,6,2,5,5,Which competition is a part of ENTITY?,Which competition is a part of 1998–99 ISU Grand Prix of Figure Skating?,5,5
+QAMPARI-train,main,98,18765__wikidata_simple__train,wikidata_simple,6,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 1999 Asian Winter Games?,5,5
+QAMPARI-train,main,99,27498__wikidata_simple__train,wikidata_simple,5,2,3,3,Who is or was buried in ENTITY?,Who is or was buried in Arnsburg Abbey?,3,3
+QAMPARI-train,main,99,27513__wikidata_simple__train,wikidata_simple,5,1,1,1,Who is or was buried in ENTITY?,Who is or was buried in Taupiri?,3,3
+QAMPARI-train,main,100,11208__wikidata_simple__train,wikidata_simple,14,2,2,2,Which spatial entity is located in ENTITY?,Which spatial entity is located in Núi Thành?,2,2
+QAMPARI-train,main,100,11823__wikidata_simple__train,wikidata_simple,14,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Gmina Rusinów?,2,2
+QAMPARI-train,main,101,17339__wikidata_simple__train,wikidata_simple,7,2,5,5,Which competition is a part of ENTITY?,Which competition is a part of 2010 American Le Mans Series season?,5,5
+QAMPARI-train,main,101,18900__wikidata_simple__train,wikidata_simple,7,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 2013 European Youth Olympic Winter Festival?,5,5
+QAMPARI-train,main,102,9299__wikidata_simple__train,wikidata_simple,5,2,3,3,Which spatial entity is located in ENTITY?,Which spatial entity is located in Starachowice County?,3,3
+QAMPARI-train,main,102,9546__wikidata_simple__train,wikidata_simple,5,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Stoughton?,3,3
+QAMPARI-train,main,103,11124__wikidata_simple__train,wikidata_simple,9,4,5,5,Which spatial entity is located in ENTITY?,Which spatial entity is located in County of London?,5,5
+QAMPARI-train,main,103,11684__wikidata_simple__train,wikidata_simple,9,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Almeh Rural District?,5,5
+QAMPARI-train,main,104,19444__wikidata_simple__train,wikidata_simple,9,2,5,5,Which competition is a part of ENTITY?,Which competition is a part of 2020 WeatherTech SportsCar Championship?,5,5
+QAMPARI-train,main,104,19044__wikidata_simple__train,wikidata_simple,9,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 2017 Asian Winter Games?,5,5
+QAMPARI-train,main,105,17674__wikidata_simple__train,wikidata_simple,13,2,2,2,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Microsoft Office?",2,2
+QAMPARI-train,main,105,16937__wikidata_simple__train,wikidata_simple,13,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Book of Daniel?",2,2
+QAMPARI-train,main,106,3948__wikidata_simple__train,wikidata_simple,5,3,3,3,"Which software, art, etc. has ENTITY as performer?","Which software, art, etc. has Bone Brothers as performer?",3,3
+QAMPARI-train,main,106,4275__wikidata_simple__train,wikidata_simple,5,1,1,1,"Which software, art, etc. has ENTITY as performer?","Which software, art, etc. has Jah Cure as performer?",3,3
+QAMPARI-train,main,107,18210__wikidata_simple__train,wikidata_simple,9,2,4,4,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Amos?",4,4
+QAMPARI-train,main,107,16991__wikidata_simple__train,wikidata_simple,9,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of The Dark Side of the Moon?",4,4
+QAMPARI-train,main,108,16788__wikidata_simple__train,wikidata_simple,16,2,5,5,Which competition is a part of ENTITY?,Which competition is a part of 2018 IndyCar Series?,5,5
+QAMPARI-train,main,108,17212__wikidata_simple__train,wikidata_simple,16,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 1986 Asian Games?,5,5
+QAMPARI-train,main,109,24094__wikidata_simple__train,wikidata_simple,14,2,2,2,What sports organization played in the league ENTITY?,What sports organization played in the league Ukrainian Premier League?,2,2
+QAMPARI-train,main,109,24107__wikidata_simple__train,wikidata_simple,14,1,1,1,What sports organization played in the league ENTITY?,What sports organization played in the league National Premier Leagues NSW?,2,2
+QAMPARI-train,main,110,24015__wikidata_simple__train,wikidata_simple,15,2,2,2,What sports organization played in the league ENTITY?,What sports organization played in the league Russian Premier League?,2,2
+QAMPARI-train,main,110,24051__wikidata_simple__train,wikidata_simple,15,1,1,1,What sports organization played in the league ENTITY?,What sports organization played in the league Namibia Premier League?,2,2
+QAMPARI-train,main,111,17242__wikidata_simple__train,wikidata_simple,12,2,6,6,Which competition is a part of ENTITY?,Which competition is a part of 2011 World Rally Championship season?,6,6
+QAMPARI-train,main,111,18340__wikidata_simple__train,wikidata_simple,12,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 2017 Winter Universiade?,6,6
+QAMPARI-train,main,112,13189__wikidata_simple__train,wikidata_simple,6,2,4,5,Which spatial entity is located in ENTITY?,Which spatial entity is located in Batticaloa?,4,5
+QAMPARI-train,main,112,13871__wikidata_simple__train,wikidata_simple,6,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Ayalakabsky selsoviet?,4,5
+QAMPARI-train,main,113,14860__wikidata_simple__train,wikidata_simple,5,2,3,3,Which spatial entity is located in ENTITY?,Which spatial entity is located in Borgo?,3,3
+QAMPARI-train,main,113,14374__wikidata_simple__train,wikidata_simple,5,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Neira Province?,3,3
+QAMPARI-train,main,114,8989__wikidata_simple__train,wikidata_simple,5,2,4,4,"Which natural area, domicile or venue is located in ENTITY?","Which natural area, domicile or venue is located in Temburong District?",4,4
+QAMPARI-train,main,114,14763__wikidata_simple__train,wikidata_simple,5,1,1,1,"Which natural area, domicile or venue is located in ENTITY?","Which natural area, domicile or venue is located in Suffield?",4,4
+QAMPARI-train,main,115,17036__wikidata_simple__train,wikidata_simple,14,2,5,5,Which competition is a part of ENTITY?,Which competition is a part of 2009 IndyCar Series season?,5,5
+QAMPARI-train,main,115,16629__wikidata_simple__train,wikidata_simple,14,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 2019 European Games?,5,5
+QAMPARI-train,main,116,16833__wikidata_simple__train,wikidata_simple,20,2,2,2,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Charter of the United Nations?",2,2
+QAMPARI-train,main,116,18014__wikidata_simple__train,wikidata_simple,18,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of characters of StarCraft?",2,2
+QAMPARI-train,main,117,28050__wikidata_simple__train,wikidata_simple,41,2,4,4,What event was organized by ENTITY?,What event was organized by World Extreme Cagefighting?,4,4
+QAMPARI-train,main,117,28048__wikidata_simple__train,wikidata_simple,44,1,1,1,What event was organized by ENTITY?,What event was organized by Major League Soccer?,4,4
+QAMPARI-train,main,118,18660__wikidata_simple__train,wikidata_simple,6,2,5,5,Which competition is a part of ENTITY?,Which competition is a part of 1955 NASCAR Grand National Series?,5,5
+QAMPARI-train,main,118,17424__wikidata_simple__train,wikidata_simple,6,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 2007 All-Africa Games?,5,5
+QAMPARI-train,main,119,16890__wikidata_simple__train,wikidata_simple,14,2,2,2,Which infrastructure is a part of ENTITY?,Which infrastructure is a part of Nanjing Metro?,2,2
+QAMPARI-train,main,119,18754__wikidata_simple__train,wikidata_simple,14,1,1,1,Which infrastructure is a part of ENTITY?,Which infrastructure is a part of SEPTA Regional Rail?,2,2
+QAMPARI-train,main,120,15209__wikidata_simple__train,wikidata_simple,5,2,3,3,Which competition is located in ENTITY?,Which competition is located in Imst?,3,3
+QAMPARI-train,main,120,15407__wikidata_simple__train,wikidata_simple,5,1,1,1,Which competition is located in ENTITY?,Which competition is located in Hobart International Tennis Centre?,3,3
+QAMPARI-train,main,121,24948__wikidata_simple__train,wikidata_simple,5,3,3,3,Which historical event had ENTITY as a participant?,Which historical event had Kingdom of Georgia as a participant?,3,3
+QAMPARI-train,main,121,24951__wikidata_simple__train,wikidata_simple,5,1,1,1,Which historical event had ENTITY as a participant?,Which historical event had Joseph Joffre as a participant?,3,3
+QAMPARI-train,main,122,17366__wikidata_simple__train,wikidata_simple,6,2,3,3,Which building is a part of ENTITY?,Which building is a part of Spanish walls?,3,3
+QAMPARI-train,main,122,18001__wikidata_simple__train,wikidata_simple,6,1,1,1,Which building is a part of ENTITY?,Which building is a part of Santa Maria del Popolo?,3,3
+QAMPARI-train,main,123,14720__wikidata_simple__train,wikidata_simple,6,2,3,3,Which spatial entity is located in ENTITY?,Which spatial entity is located in Wyszków County?,3,3
+QAMPARI-train,main,123,11574__wikidata_simple__train,wikidata_simple,6,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Gmina Rzepiennik Strzyżewski?,3,3
+QAMPARI-train,main,124,19133__wikidata_simple__train,wikidata_simple,11,2,5,5,Which competition is a part of ENTITY?,Which competition is a part of 2013 European Rally Championship?,5,5
+QAMPARI-train,main,124,16655__wikidata_simple__train,wikidata_simple,11,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 2018 Commonwealth Games?,5,5
+QAMPARI-train,main,125,8286__wikidata_simple__train,wikidata_simple,6,2,3,3,Which books were written by ENTITY?,Which books were written by J. P. Martin?,3,3
+QAMPARI-train,main,125,7851__wikidata_simple__train,wikidata_simple,6,1,1,1,Which books were written by ENTITY?,Which books were written by Ann Patchett?,3,3
+QAMPARI-train,main,126,17635__wikidata_simple__train,wikidata_simple,24,2,5,5,Which competition is a part of ENTITY?,Which competition is a part of 1990 WTA Tour?,5,5
+QAMPARI-train,main,126,17235__wikidata_simple__train,wikidata_simple,24,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 1908 Summer Olympics?,5,5
+QAMPARI-train,main,127,10315__wikidata_simple__train,wikidata_simple,5,2,3,3,Which spatial entity is located in ENTITY?,Which spatial entity is located in Ropczyce-Sędziszów County?,3,3
+QAMPARI-train,main,127,14378__wikidata_simple__train,wikidata_simple,5,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Dzhirabachinsky selsoviet?,3,3
+QAMPARI-train,main,128,19294__wikidata_simple__train,wikidata_simple,6,2,3,3,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Borgia Group?",3,3
+QAMPARI-train,main,128,18574__wikidata_simple__train,wikidata_simple,6,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Mon cœur avait raison?",3,3
+QAMPARI-train,main,129,17418__wikidata_simple__train,wikidata_simple,6,2,5,5,Which competition is a part of ENTITY?,Which competition is a part of 2003–04 ISU Grand Prix of Figure Skating?,5,5
+QAMPARI-train,main,129,19556__wikidata_simple__train,wikidata_simple,6,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 2009 Maccabiah Games?,5,5
+QAMPARI-train,main,130,24258__wikidata_simple__train,wikidata_simple,5,2,2,2,What sports team played in the league ENTITY?,What sports team played in the league Macedonian First League?,2,2
+QAMPARI-train,main,130,24232__wikidata_simple__train,wikidata_simple,5,1,1,1,What sports team played in the league ENTITY?,What sports team played in the league Women's Premier League?,2,2
+QAMPARI-train,main,131,7879__wikidata_simple__train,wikidata_simple,15,3,4,4,Which books were written by ENTITY?,Which books were written by Lee Goldberg?,4,4
+QAMPARI-train,main,131,7692__wikidata_simple__train,wikidata_simple,15,1,1,1,Which books were written by ENTITY?,Which books were written by Eva Ibbotson?,4,4
+QAMPARI-train,main,132,17675__wikidata_simple__train,wikidata_simple,7,2,5,5,Which competition is a part of ENTITY?,Which competition is a part of 2008 American Le Mans Series season?,5,5
+QAMPARI-train,main,132,18607__wikidata_simple__train,wikidata_simple,7,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 1990 Asian Winter Games?,5,5
+QAMPARI-train,main,133,9540__wikidata_simple__train,wikidata_simple,7,2,3,3,Which spatial entity is located in ENTITY?,Which spatial entity is located in Ostrzeszów County?,3,3
+QAMPARI-train,main,133,10098__wikidata_simple__train,wikidata_simple,7,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Mäetaguse Rural Municipality?,3,3
+QAMPARI-train,main,134,16795__wikidata_simple__train,wikidata_simple,10,3,6,6,Which competition is a part of ENTITY?,Which competition is a part of 2019–20 ISU Challenger Series?,6,6
+QAMPARI-train,main,134,16692__wikidata_simple__train,wikidata_simple,10,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 1936 Winter Olympics?,6,6
+QAMPARI-train,main,135,19273__wikidata_simple__train,wikidata_simple,6,2,5,5,Which competition is a part of ENTITY?,Which competition is a part of 2002–03 ISU Grand Prix of Figure Skating?,5,5
+QAMPARI-train,main,135,17717__wikidata_simple__train,wikidata_simple,6,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 1951 Asian Games?,5,5
+QAMPARI-train,main,136,6219__wikidata_simple__train,wikidata_simple,5,2,4,3,"Which software, art, etc. has ENTITY as performer?","Which software, art, etc. has Scientist as performer?",4,3
+QAMPARI-train,main,136,7417__wikidata_simple__train,wikidata_simple,5,1,1,1,"Which software, art, etc. has ENTITY as performer?","Which software, art, etc. has Maraaya as performer?",4,3
+QAMPARI-train,main,137,16724__wikidata_simple__train,wikidata_simple,21,2,5,5,Which competition is a part of ENTITY?,Which competition is a part of 2019 NASCAR Gander Outdoors Truck Series?,5,5
+QAMPARI-train,main,137,17074__wikidata_simple__train,wikidata_simple,21,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 1924 Summer Olympics?,5,5
+QAMPARI-train,main,138,28102__wikidata_simple__train,wikidata_simple,6,2,3,3,"Which software, art, etc. is based on ENTITY?","Which software, art, etc. is based on Sabrina the Teenage Witch?",3,3
+QAMPARI-train,main,138,28082__wikidata_simple__train,wikidata_simple,7,1,1,1,"Which software, art, etc. is based on ENTITY?","Which software, art, etc. is based on Scooby-Doo?",3,3
+QAMPARI-train,main,139,18591__wikidata_simple__train,wikidata_simple,11,2,3,5,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Deutero-Isaiah?",3,5
+QAMPARI-train,main,139,18341__wikidata_simple__train,wikidata_simple,11,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Dangerous Woman?",3,5
+QAMPARI-train,main,140,19435__wikidata_simple__train,wikidata_simple,26,2,5,5,Which competition is a part of ENTITY?,Which competition is a part of 2021 NASCAR Cup Series?,5,5
+QAMPARI-train,main,140,17048__wikidata_simple__train,wikidata_simple,26,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 1972 Summer Olympics?,5,5
+QAMPARI-train,main,141,16941__wikidata_simple__train,wikidata_simple,5,2,2,2,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Adobe Creative Suite?",2,2
+QAMPARI-train,main,141,18371__wikidata_simple__train,wikidata_simple,5,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Fuse (Keith Urban album)?",2,2
+QAMPARI-train,main,142,5186__wikidata_simple__train,wikidata_simple,5,3,3,3,"Which software, art, etc. has ENTITY as performer?","Which software, art, etc. has Disney Channel as performer?",3,3
+QAMPARI-train,main,142,698__wikidata_simple__train,wikidata_simple,5,1,1,1,"Which software, art, etc. has ENTITY as performer?","Which software, art, etc. has Luke Evans as performer?",3,3
+QAMPARI-train,main,143,19389__wikidata_simple__train,wikidata_simple,9,3,6,6,Which competition is a part of ENTITY?,Which competition is a part of 2020 World Rally Championship?,6,6
+QAMPARI-train,main,143,17104__wikidata_simple__train,wikidata_simple,9,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 1976 Summer Paralympics?,6,6
+QAMPARI-train,main,144,17621__wikidata_simple__train,wikidata_simple,21,2,5,5,Which competition is a part of ENTITY?,Which competition is a part of 1983 Virginia Slims World Championship Series?,5,5
+QAMPARI-train,main,144,17440__wikidata_simple__train,wikidata_simple,21,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 1956 Summer Olympics?,5,5
+QAMPARI-train,main,145,16797__wikidata_simple__train,wikidata_simple,27,2,5,5,Which competition is a part of ENTITY?,Which competition is a part of 1990 ATP Tour?,5,5
+QAMPARI-train,main,145,18690__wikidata_simple__train,wikidata_simple,27,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 1996 Summer Olympics?,5,5
+QAMPARI-train,main,146,24049__wikidata_simple__train,wikidata_simple,16,2,2,2,What sports organization played in the league ENTITY?,What sports organization played in the league Serbian First League?,2,2
+QAMPARI-train,main,146,24255__wikidata_simple__train,wikidata_simple,16,1,1,1,What sports organization played in the league ENTITY?,What sports organization played in the league Papua New Guinea National Soccer League?,2,2
+QAMPARI-train,main,147,17335__wikidata_simple__train,wikidata_simple,7,2,5,5,Which competition is a part of ENTITY?,Which competition is a part of 1976 World Championship Tennis circuit?,5,5
+QAMPARI-train,main,147,17267__wikidata_simple__train,wikidata_simple,7,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of World Games?,5,5
+QAMPARI-train,main,148,19662__wikidata_simple__train,wikidata_simple,13,2,3,3,"Which software, art, etc. was developed by ENTITY?","Which software, art, etc. was developed by Pentavision?",3,3
+QAMPARI-train,main,148,19642__wikidata_simple__train,wikidata_simple,14,1,1,1,"Which software, art, etc. was developed by ENTITY?","Which software, art, etc. was developed by Nvidia?",3,3
+QAMPARI-train,main,149,18189__wikidata_simple__train,wikidata_simple,16,2,3,4,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Epistle to the Romans?",3,4
+QAMPARI-train,main,149,18160__wikidata_simple__train,wikidata_simple,16,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of All Things Must Pass?",3,4
+QAMPARI-train,main,150,13867__wikidata_simple__train,wikidata_simple,89,2,6,6,ENTITY contains which spatial entity?,Qeshlaq-e Sharqi Rural District contains which spatial entity?,6,6
+QAMPARI-train,main,150,8779__wikidata_simple__train,wikidata_simple,111,1,1,1,ENTITY contains which spatial entity?,Gabrovo Municipality contains which spatial entity?,6,6
+QAMPARI-train,main,151,15279__wikidata_simple__train,wikidata_simple,31,3,4,4,Which cultural heritage entity is located in ENTITY?,Which cultural heritage entity is located in Charles Bridge?,4,4
+QAMPARI-train,main,151,15179__wikidata_simple__train,wikidata_simple,27,1,1,1,Which cultural heritage entity is located in ENTITY?,Which cultural heritage entity is located in Indiana University – Purdue University Indianapolis?,4,4
+QAMPARI-train,main,152,18421__wikidata_simple__train,wikidata_simple,13,2,3,3,Which infrastructure is a part of ENTITY?,Which infrastructure is a part of Milan suburban railway service?,3,3
+QAMPARI-train,main,152,17663__wikidata_simple__train,wikidata_simple,13,1,1,1,Which infrastructure is a part of ENTITY?,Which infrastructure is a part of Metra?,3,3
+QAMPARI-train,main,153,18521__wikidata_simple__train,wikidata_simple,5,3,3,3,Which company is a part of ENTITY?,Which company is a part of FC Barcelona?,3,3
+QAMPARI-train,main,153,17808__wikidata_simple__train,wikidata_simple,5,1,1,1,Which company is a part of ENTITY?,Which company is a part of Thessaloniki urban area?,3,3
+QAMPARI-train,main,154,19271__wikidata_simple__train,wikidata_simple,6,2,5,5,Which competition is a part of ENTITY?,Which competition is a part of 2000–01 ISU Grand Prix of Figure Skating?,5,5
+QAMPARI-train,main,154,17705__wikidata_simple__train,wikidata_simple,7,1,1,1,Which competition is a part of ENTITY?,Which competition is a part of 1970 Asian Games?,5,5
+QAMPARI-train,main,155,27331__wikidata_simple__train,wikidata_simple,6,4,5,5,Which album is part of the record label ENTITY?,Which album is part of the record label World Music Network?,5,5
+QAMPARI-train,main,155,27283__wikidata_simple__train,wikidata_simple,6,1,1,1,Which album is part of the record label ENTITY?,Which album is part of the record label Amarillo Records?,5,5
+QAMPARI-train,main,156,14059__wikidata_simple__train,wikidata_simple,5,2,3,3,Which spatial entity is located in ENTITY?,Which spatial entity is located in Legionowo County?,3,3
+QAMPARI-train,main,156,9881__wikidata_simple__train,wikidata_simple,5,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Gmina Szerzyny?,3,3
+QAMPARI-train,main,157,24902__wikidata_simple__train,wikidata_simple,14,3,3,3,Which historical event had ENTITY as a participant?,Which historical event had Empire of Japan as a participant?,3,3
+QAMPARI-train,main,157,24874__wikidata_simple__train,wikidata_simple,13,1,1,1,Which historical event had ENTITY as a participant?,Which historical event had French Third Republic as a participant?,3,3
+QAMPARI-train,main,158,11648__wikidata_simple__train,wikidata_simple,11,2,4,3,Which spatial entity is located in ENTITY?,Which spatial entity is located in Hòa Vang?,4,3
+QAMPARI-train,main,158,11260__wikidata_simple__train,wikidata_simple,11,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Adzitarovsky selsoviet?,4,3
+QAMPARI-train,main,159,19697__wikidata_simple__train,wikidata_simple,8,3,6,6,"Which software, art, etc. was developed by ENTITY?","Which software, art, etc. was developed by Turn 10 Studios?",6,6
+QAMPARI-train,main,159,19774__wikidata_simple__train,wikidata_simple,8,1,1,1,"Which software, art, etc. was developed by ENTITY?","Which software, art, etc. was developed by NinjaBee?",6,6
+QAMPARI-train,main,160,13575__wikidata_simple__train,wikidata_simple,8,2,4,3,Which spatial entity is located in ENTITY?,Which spatial entity is located in U Minh?,4,3
+QAMPARI-train,main,160,14700__wikidata_simple__train,wikidata_simple,8,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Staronadezhdinsky selsoviet?,4,3
+QAMPARI-train,main,161,18206__wikidata_simple__train,wikidata_simple,6,3,4,4,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of First Epistle to Timothy?",4,4
+QAMPARI-train,main,161,18234__wikidata_simple__train,wikidata_simple,6,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of A New World Record?",4,4
+QAMPARI-train,main,162,10611__wikidata_simple__train,wikidata_simple,33,2,2,2,Which spatial entity is located in ENTITY?,Which spatial entity is located in Phouvong District?,2,2
+QAMPARI-train,main,162,12409__wikidata_simple__train,wikidata_simple,33,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Gmina Borek Wielkopolski?,2,2
+QAMPARI-train,main,163,18099__wikidata_simple__train,wikidata_simple,13,3,4,4,Which nonprofit organization is a part of ENTITY?,Which nonprofit organization is a part of Florida Gators?,4,4
+QAMPARI-train,main,163,18616__wikidata_simple__train,wikidata_simple,14,1,1,1,Which nonprofit organization is a part of ENTITY?,Which nonprofit organization is a part of Republican Party?,4,4
+QAMPARI-train,main,164,18107__wikidata_simple__train,wikidata_simple,16,2,3,3,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Gospel of Mark?",3,3
+QAMPARI-train,main,164,17683__wikidata_simple__train,wikidata_simple,16,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Taiga drama?",3,3
+QAMPARI-train,main,165,9273__wikidata_simple__train,wikidata_simple,8,2,3,3,Which spatial entity is located in ENTITY?,Which spatial entity is located in Czarnków-Trzcianka County?,3,3
+QAMPARI-train,main,165,12600__wikidata_simple__train,wikidata_simple,8,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Mir Shams ol Din Rural District?,3,3
+QAMPARI-train,main,166,19790__wikidata_simple__train,wikidata_simple,7,2,4,4,"Which software, art, etc. was developed by ENTITY?","Which software, art, etc. was developed by Oddworld Inhabitants?",4,4
+QAMPARI-train,main,166,19682__wikidata_simple__train,wikidata_simple,7,1,1,1,"Which software, art, etc. was developed by ENTITY?","Which software, art, etc. was developed by Studio 33?",4,4
+QAMPARI-train,main,167,18203__wikidata_simple__train,wikidata_simple,16,3,4,4,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of First Epistle to the Corinthians?",4,4
+QAMPARI-train,main,167,19371__wikidata_simple__train,wikidata_simple,16,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of 1989?",4,4
+QAMPARI-train,main,168,10514__wikidata_simple__train,wikidata_simple,5,2,3,3,Which spatial entity is located in ENTITY?,Which spatial entity is located in Strzelce-Drezdenko County?,3,3
+QAMPARI-train,main,168,14121__wikidata_simple__train,wikidata_simple,5,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Tashlinsky selsoviet?,3,3
+QAMPARI-train,main,169,2906__wikidata_simple__train,wikidata_simple,5,3,5,4,"Which software, art, etc. has ENTITY as performer?","Which software, art, etc. has Alogia as performer?",5,4
+QAMPARI-train,main,169,5784__wikidata_simple__train,wikidata_simple,5,1,1,1,"Which software, art, etc. has ENTITY as performer?","Which software, art, etc. has Loick Essien as performer?",5,4
+QAMPARI-train,main,170,28167__wikidata_simple__train,wikidata_simple,7,3,4,4,What games were presented by ENTITY?,What games were presented by Sakis Rouvas?,4,4
+QAMPARI-train,main,170,28159__wikidata_simple__train,wikidata_simple,7,1,1,1,What games were presented by ENTITY?,What games were presented by Jane Lynch?,4,4
+QAMPARI-train,main,171,8220__wikidata_simple__train,wikidata_simple,5,2,5,5,Which books were written by ENTITY?,Which books were written by Joseph Ritson?,5,5
+QAMPARI-train,main,171,8205__wikidata_simple__train,wikidata_simple,5,1,1,1,Which books were written by ENTITY?,Which books were written by Robin Klein?,5,5
+QAMPARI-train,main,172,17766__wikidata_simple__train,wikidata_simple,6,4,6,6,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Live 8?",6,6
+QAMPARI-train,main,172,18930__wikidata_simple__train,wikidata_simple,6,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Madonna?",6,6
+QAMPARI-train,main,173,27079__wikidata_simple__train,wikidata_simple,5,2,3,3,Who works or worked as a ENTITY?,Who works or worked as a Shaolin Monk?,3,3
+QAMPARI-train,main,173,27066__wikidata_simple__train,wikidata_simple,5,1,1,1,Who works or worked as a ENTITY?,Who works or worked as a Houngan?,3,3
+QAMPARI-train,main,174,28057__wikidata_simple__train,wikidata_simple,21,2,3,3,What event was organized by ENTITY?,What event was organized by Dream?,3,3
+QAMPARI-train,main,174,28068__wikidata_simple__train,wikidata_simple,22,1,1,1,What event was organized by ENTITY?,What event was organized by NASCAR?,3,3
+QAMPARI-train,main,175,19256__wikidata_simple__train,wikidata_simple,5,3,3,3,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Windows Essentials?",3,3
+QAMPARI-train,main,175,17713__wikidata_simple__train,wikidata_simple,5,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Ramones?",3,3
+QAMPARI-train,main,176,15058__wikidata_simple__train,wikidata_simple,12,2,2,2,Which competition is located in ENTITY?,Which competition is located in University of the Philippines?,2,2
+QAMPARI-train,main,176,15443__wikidata_simple__train,wikidata_simple,12,1,1,1,Which competition is located in ENTITY?,Which competition is located in Leysin?,2,2
+QAMPARI-train,main,177,18245__wikidata_simple__train,wikidata_simple,33,2,3,3,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Gospel of Matthew?",3,3
+QAMPARI-train,main,177,17536__wikidata_simple__train,wikidata_simple,30,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Nag Hammadi library?",3,3
+QAMPARI-train,main,178,24221__wikidata_simple__train,wikidata_simple,5,4,4,4,What sports team played in the league ENTITY?,What sports team played in the league Florida Complex League?,4,4
+QAMPARI-train,main,178,24182__wikidata_simple__train,wikidata_simple,5,1,1,1,What sports team played in the league ENTITY?,What sports team played in the league Women's United Soccer Association?,4,4
+QAMPARI-train,main,179,12977__wikidata_simple__train,wikidata_simple,26,2,4,4,Which spatial entity is located in ENTITY?,Which spatial entity is located in Nasar Rural District?,4,4
+QAMPARI-train,main,179,9668__wikidata_simple__train,wikidata_simple,26,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Gmina Konarzyny?,4,4
+QAMPARI-train,main,180,11655__wikidata_simple__train,wikidata_simple,8,2,3,3,Which spatial entity is located in ENTITY?,Which spatial entity is located in Chư Pưh?,3,3
+QAMPARI-train,main,180,11474__wikidata_simple__train,wikidata_simple,8,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Liravi-ye Jonubi Rural District?,3,3
+QAMPARI-train,main,181,24197__wikidata_simple__train,wikidata_simple,19,4,5,5,What sports team played in the league ENTITY?,What sports team played in the league Dominican Summer League?,5,5
+QAMPARI-train,main,181,24135__wikidata_simple__train,wikidata_simple,20,1,1,1,What sports team played in the league ENTITY?,What sports team played in the league Ontario Hockey League?,5,5
+QAMPARI-train,main,182,22095__wikidata_simple__train,wikidata_simple,18,3,4,4,Which film has ENTITY as a member of its cast,Which film has Hattie Jacques as a member of its cast,4,4
+QAMPARI-train,main,182,22983__wikidata_simple__train,wikidata_simple,18,1,1,1,Which film has ENTITY as a member of its cast,Which film has Shilpa Shirodkar as a member of its cast,4,4
+QAMPARI-train,main,183,10957__wikidata_simple__train,wikidata_simple,5,2,3,3,Which spatial entity is located in ENTITY?,Which spatial entity is located in Zwoleń County?,3,3
+QAMPARI-train,main,183,14313__wikidata_simple__train,wikidata_simple,5,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in North Berwick?,3,3
+QAMPARI-train,main,184,10200__wikidata_simple__train,wikidata_simple,5,2,3,3,Which spatial entity is located in ENTITY?,Which spatial entity is located in Grodzisk Mazowiecki County?,3,3
+QAMPARI-train,main,184,14582__wikidata_simple__train,wikidata_simple,5,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Dipolog?,3,3
+QAMPARI-train,main,185,8706__wikidata_simple__train,wikidata_simple,8,2,2,2,"Which natural area, domicile or venue is located in ENTITY?","Which natural area, domicile or venue is located in Al-Shahaniya?",2,2
+QAMPARI-train,main,185,10022__wikidata_simple__train,wikidata_simple,8,1,1,1,"Which natural area, domicile or venue is located in ENTITY?","Which natural area, domicile or venue is located in Jangal Rural District?",2,2
+QAMPARI-train,main,186,11444__wikidata_simple__train,wikidata_simple,7,2,2,2,Which spatial entity is located in ENTITY?,Which spatial entity is located in Cam Lộ?,2,2
+QAMPARI-train,main,186,14025__wikidata_simple__train,wikidata_simple,7,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Natsinsky selsoviet?,2,2
+QAMPARI-train,main,187,7899__wikidata_simple__train,wikidata_simple,14,3,3,3,Which books were written by ENTITY?,Which books were written by Jay Williams?,3,3
+QAMPARI-train,main,187,7480__wikidata_simple__train,wikidata_simple,14,1,1,1,Which books were written by ENTITY?,Which books were written by Joseph Priestley?,3,3
+QAMPARI-train,main,188,17204__wikidata_simple__train,wikidata_simple,7,4,4,4,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Alpha and Omega?",4,4
+QAMPARI-train,main,188,18862__wikidata_simple__train,wikidata_simple,7,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Magna Carta Holy Grail?",4,4
+QAMPARI-train,main,189,14711__wikidata_simple__train,wikidata_simple,5,2,3,3,Which spatial entity is located in ENTITY?,Which spatial entity is located in Żyrardów County?,3,3
+QAMPARI-train,main,189,14659__wikidata_simple__train,wikidata_simple,5,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Rahimabad District?,3,3
+QAMPARI-train,main,190,28342__wikidata_simple__train,wikidata_simple,6,2,2,2,Who has or had the title ENTITY?,Who has or had the title Duke of Genoa?,2,2
+QAMPARI-train,main,190,28347__wikidata_simple__train,wikidata_simple,6,1,1,1,Who has or had the title ENTITY?,Who has or had the title Earl of Worcester?,2,2
+QAMPARI-train,main,191,14834__wikidata_simple__train,wikidata_simple,5,2,2,2,Which spatial entity is located in ENTITY?,Which spatial entity is located in Border Region?,2,2
+QAMPARI-train,main,191,14639__wikidata_simple__train,wikidata_simple,5,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Kajang?,2,2
+QAMPARI-train,main,192,24086__wikidata_simple__train,wikidata_simple,12,2,2,2,What sports organization played in the league ENTITY?,What sports organization played in the league Kazakhstan Premier League?,2,2
+QAMPARI-train,main,192,24105__wikidata_simple__train,wikidata_simple,12,1,1,1,What sports organization played in the league ENTITY?,What sports organization played in the league NIFL Premiership?,2,2
+QAMPARI-train,main,193,12898__wikidata_simple__train,wikidata_simple,5,2,3,3,Which spatial entity is located in ENTITY?,Which spatial entity is located in Zinder?,3,3
+QAMPARI-train,main,193,14798__wikidata_simple__train,wikidata_simple,5,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Enterprise?,3,3
+QAMPARI-train,main,194,18188__wikidata_simple__train,wikidata_simple,12,2,5,6,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Ecclesiastes?",5,6
+QAMPARI-train,main,194,18708__wikidata_simple__train,wikidata_simple,12,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of The Piper at the Gates of Dawn?",5,6
+QAMPARI-train,main,195,18214__wikidata_simple__train,wikidata_simple,8,4,5,5,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Song of Songs?",5,5
+QAMPARI-train,main,195,17748__wikidata_simple__train,wikidata_simple,8,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Tusk?",5,5
+QAMPARI-train,main,196,28105__wikidata_simple__train,wikidata_simple,5,2,3,3,"Which software, art, etc. is based on ENTITY?","Which software, art, etc. is based on Sonic the Hedgehog?",3,3
+QAMPARI-train,main,196,28080__wikidata_simple__train,wikidata_simple,5,1,1,1,"Which software, art, etc. is based on ENTITY?","Which software, art, etc. is based on Shulchan Aruch?",3,3
+QAMPARI-train,main,197,28075__wikidata_simple__train,wikidata_simple,5,4,5,5,What event was organized by ENTITY?,What event was organized by ESPN Inc.?,5,5
+QAMPARI-train,main,197,28052__wikidata_simple__train,wikidata_simple,5,1,1,1,What event was organized by ENTITY?,What event was organized by Scottish Rugby Union?,5,5
+QAMPARI-train,main,198,9223__wikidata_simple__train,wikidata_simple,10,2,3,3,Which spatial entity is located in ENTITY?,Which spatial entity is located in Tomaszów Mazowiecki County?,3,3
+QAMPARI-train,main,198,11694__wikidata_simple__train,wikidata_simple,10,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Delaware Township?,3,3
+QAMPARI-train,main,199,17061__wikidata_simple__train,wikidata_simple,11,2,3,3,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of RTÉ Radio?",3,3
+QAMPARI-train,main,199,18769__wikidata_simple__train,wikidata_simple,11,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Rubber Soul?",3,3
+QAMPARI-train,main,200,19763__wikidata_simple__train,wikidata_simple,5,2,3,3,"Which software, art, etc. was developed by ENTITY?","Which software, art, etc. was developed by BlackBerry?",3,3
+QAMPARI-train,main,200,19781__wikidata_simple__train,wikidata_simple,5,1,1,1,"Which software, art, etc. was developed by ENTITY?","Which software, art, etc. was developed by Tribute Games?",3,3
+QAMPARI-train,main,201,14621__wikidata_simple__train,wikidata_simple,11,2,4,4,Which spatial entity is located in ENTITY?,Which spatial entity is located in Mukim Kilanas?,4,4
+QAMPARI-train,main,201,12984__wikidata_simple__train,wikidata_simple,11,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Karimabad Rural District?,4,4
+QAMPARI-train,main,202,18588__wikidata_simple__train,wikidata_simple,13,2,5,5,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Book of Nehemiah?",5,5
+QAMPARI-train,main,202,17415__wikidata_simple__train,wikidata_simple,13,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Quadrophenia?",5,5
+QAMPARI-train,main,203,12525__wikidata_simple__train,wikidata_simple,15,2,4,3,Which spatial entity is located in ENTITY?,Which spatial entity is located in Triệu Phong?,4,3
+QAMPARI-train,main,203,11851__wikidata_simple__train,wikidata_simple,15,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Mokhotlong District?,4,3
+QAMPARI-train,main,204,18881__wikidata_simple__train,wikidata_simple,5,2,3,3,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Epistle of James?",3,3
+QAMPARI-train,main,204,19082__wikidata_simple__train,wikidata_simple,5,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of A Certain Trigger?",3,3
+QAMPARI-train,main,205,14962__wikidata_simple__train,wikidata_simple,11,4,4,4,Which competition is located in ENTITY?,Which competition is located in Aspen?,4,4
+QAMPARI-train,main,205,14968__wikidata_simple__train,wikidata_simple,11,1,1,1,Which competition is located in ENTITY?,Which competition is located in Mall of Asia Arena?,4,4
+QAMPARI-train,main,206,22457__wikidata_simple__train,wikidata_simple,23,3,4,4,Which film has ENTITY as a member of its cast,Which film has Kenneth Connor as a member of its cast,4,4
+QAMPARI-train,main,206,20892__wikidata_simple__train,wikidata_simple,23,1,1,1,Which film has ENTITY as a member of its cast,Which film has Louise Brooks as a member of its cast,4,4
+QAMPARI-train,main,207,6388__wikidata_simple__train,wikidata_simple,5,2,2,2,Which album has ENTITY as performer?,Which album has Tego Calderón as performer?,2,2
+QAMPARI-train,main,207,138__wikidata_simple__train,wikidata_simple,5,1,1,1,Which album has ENTITY as performer?,Which album has Hi-Five as performer?,2,2
+QAMPARI-train,main,208,17741__wikidata_simple__train,wikidata_simple,14,3,6,6,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Azerbaijanis?",6,6
+QAMPARI-train,main,208,16618__wikidata_simple__train,wikidata_simple,14,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Scorpion?",6,6
+QAMPARI-train,main,209,24881__wikidata_simple__train,wikidata_simple,29,3,3,3,Which historical event had ENTITY as a participant?,Which historical event had Kingdom of France as a participant?,3,3
+QAMPARI-train,main,209,24894__wikidata_simple__train,wikidata_simple,24,1,1,1,Which historical event had ENTITY as a participant?,Which historical event had Russian Empire as a participant?,3,3
+QAMPARI-train,main,210,14716__wikidata_simple__train,wikidata_simple,6,2,3,3,Which spatial entity is located in ENTITY?,Which spatial entity is located in Stalowa Wola County?,3,3
+QAMPARI-train,main,210,9633__wikidata_simple__train,wikidata_simple,6,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Tuy Province?,3,3
+QAMPARI-train,main,211,14915__wikidata_simple__train,wikidata_simple,26,2,4,4,Which competition is located in ENTITY?,Which competition is located in Mandalay Bay Events Center?,4,4
+QAMPARI-train,main,211,15023__wikidata_simple__train,wikidata_simple,27,1,1,1,Which competition is located in ENTITY?,Which competition is located in All England Lawn Tennis and Croquet Club?,4,4
+QAMPARI-train,main,212,28222__wikidata_simple__train,wikidata_simple,6,3,3,3,What games were presented by ENTITY?,What games were presented by Sofie Linde?,3,3
+QAMPARI-train,main,212,28220__wikidata_simple__train,wikidata_simple,6,1,1,1,What games were presented by ENTITY?,What games were presented by Shin Hyun-jun?,3,3
+QAMPARI-train,main,213,24054__wikidata_simple__train,wikidata_simple,13,2,2,2,What sports organization played in the league ENTITY?,What sports organization played in the league Belarusian Premier League?,2,2
+QAMPARI-train,main,213,24259__wikidata_simple__train,wikidata_simple,13,1,1,1,What sports organization played in the league ENTITY?,What sports organization played in the league Norwegian First Division?,2,2
+QAMPARI-train,main,214,13842__wikidata_simple__train,wikidata_simple,36,2,6,6,"Which natural area, domicile or venue is located in ENTITY?","Which natural area, domicile or venue is located in Qeshlaq-e Shomali Rural District?",6,6
+QAMPARI-train,main,214,10785__wikidata_simple__train,wikidata_simple,36,1,1,1,"Which natural area, domicile or venue is located in ENTITY?","Which natural area, domicile or venue is located in Kenevist Rural District?",6,6
+QAMPARI-train,main,215,10583__wikidata_simple__train,wikidata_simple,13,2,4,3,Which spatial entity is located in ENTITY?,Which spatial entity is located in Long Xuyên?,4,3
+QAMPARI-train,main,215,12847__wikidata_simple__train,wikidata_simple,13,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Gresham?,4,3
+QAMPARI-train,main,216,8639__wikidata_simple__train,wikidata_simple,14,2,2,2,Which spatial entity is located in ENTITY?,Which spatial entity is located in Wiltshire?,2,2
+QAMPARI-train,main,216,9652__wikidata_simple__train,wikidata_simple,14,1,1,1,Which spatial entity is located in ENTITY?,Which spatial entity is located in Idlib District?,2,2
+QAMPARI-train,main,217,18133__wikidata_simple__train,wikidata_simple,10,2,3,4,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Sequenza?",3,4
+QAMPARI-train,main,217,17316__wikidata_simple__train,wikidata_simple,10,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Graduation?",3,4
+QAMPARI-train,main,218,16809__wikidata_simple__train,wikidata_simple,5,3,6,5,Which nonprofit organization is a part of ENTITY?,Which nonprofit organization is a part of UMBC Retrievers?,6,5
+QAMPARI-train,main,218,18897__wikidata_simple__train,wikidata_simple,5,1,1,1,Which nonprofit organization is a part of ENTITY?,Which nonprofit organization is a part of Imperial War Museums?,6,5
+QAMPARI-train,main,219,7939__wikidata_simple__train,wikidata_simple,7,2,4,4,Which books were written by ENTITY?,Which books were written by Kate Tremayne?,4,4
+QAMPARI-train,main,219,7808__wikidata_simple__train,wikidata_simple,7,1,1,1,Which books were written by ENTITY?,Which books were written by Elizabeth Bowen?,4,4
+QAMPARI-train,main,220,18783__wikidata_simple__train,wikidata_simple,5,2,3,3,Which building is a part of ENTITY?,Which building is a part of Cuatro Torres Business Area?,3,3
+QAMPARI-train,main,220,19231__wikidata_simple__train,wikidata_simple,5,1,1,1,Which building is a part of ENTITY?,Which building is a part of City Creek Center?,3,3
+QAMPARI-train,main,221,28165__wikidata_simple__train,wikidata_simple,7,4,6,6,What games were presented by ENTITY?,What games were presented by Tony Robinson?,6,6
+QAMPARI-train,main,221,28158__wikidata_simple__train,wikidata_simple,7,1,1,1,What games were presented by ENTITY?,What games were presented by Conan O'Brien?,6,6
+QAMPARI-train,main,222,18207__wikidata_simple__train,wikidata_simple,13,3,4,4,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Second Epistle to the Corinthians?",4,4
+QAMPARI-train,main,222,18260__wikidata_simple__train,wikidata_simple,13,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Dead Sea scrolls?",4,4
+QAMPARI-train,main,223,18589__wikidata_simple__train,wikidata_simple,14,2,5,5,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Zechariah (Hebrew Prophet)?",5,5
+QAMPARI-train,main,223,17255__wikidata_simple__train,wikidata_simple,15,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Book of Mormon?",5,5
+QAMPARI-train,main,224,24134__wikidata_simple__train,wikidata_simple,5,2,2,2,What sports team played in the league ENTITY?,What sports team played in the league Lietuvos krepšinio lyga?,2,2
+QAMPARI-train,main,224,24288__wikidata_simple__train,wikidata_simple,5,1,1,1,What sports team played in the league ENTITY?,What sports team played in the league Women's Korean Basketball League?,2,2
+QAMPARI-train,main,225,19583__wikidata_simple__train,wikidata_simple,5,5,5,5,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Australian Open?",5,5
+QAMPARI-train,main,225,18236__wikidata_simple__train,wikidata_simple,5,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of World Machine?",5,5
+QAMPARI-train,main,226,7892__wikidata_simple__train,wikidata_simple,36,3,6,6,Which books were written by ENTITY?,Which books were written by Alexander Hamilton?,6,6
+QAMPARI-train,main,226,7643__wikidata_simple__train,wikidata_simple,37,1,1,1,Which books were written by ENTITY?,Which books were written by J. D. Salinger?,6,6
+QAMPARI-train,main,227,18166__wikidata_simple__train,wikidata_simple,50,4,6,6,Which nonprofit organization is a part of ENTITY?,Which nonprofit organization is a part of Libertarian Party?,6,6
+QAMPARI-train,main,227,17119__wikidata_simple__train,wikidata_simple,56,1,1,1,Which nonprofit organization is a part of ENTITY?,Which nonprofit organization is a part of Democratic Party?,6,6
+QAMPARI-train,main,228,20819__wikidata_simple__train,wikidata_simple,8,3,4,4,Which film has ENTITY as a member of its cast,Which film has Terry Scott as a member of its cast,4,4
+QAMPARI-train,main,228,22456__wikidata_simple__train,wikidata_simple,8,1,1,1,Which film has ENTITY as a member of its cast,Which film has Peter Masterson as a member of its cast,4,4
+QAMPARI-train,main,229,15169__wikidata_simple__train,wikidata_simple,7,2,3,3,Which competition is located in ENTITY?,Which competition is located in Hammarstrand?,3,3
+QAMPARI-train,main,229,15064__wikidata_simple__train,wikidata_simple,7,1,1,1,Which competition is located in ENTITY?,Which competition is located in Sarajevo Olympic Bobsleigh and Luge Track?,3,3
+QAMPARI-train,main,230,16678__wikidata_simple__train,wikidata_simple,12,2,3,3,Which infrastructure is a part of ENTITY?,Which infrastructure is a part of Mumbai Metro?,3,3
+QAMPARI-train,main,230,17588__wikidata_simple__train,wikidata_simple,12,1,1,1,Which infrastructure is a part of ENTITY?,Which infrastructure is a part of Amtrak?,3,3
+QAMPARI-train,main,231,5960__wikidata_simple__train,wikidata_simple,7,2,4,4,Which album has ENTITY as performer?,Which album has The Kingsmen as performer?,4,4
+QAMPARI-train,main,231,7001__wikidata_simple__train,wikidata_simple,7,1,1,1,Which album has ENTITY as performer?,Which album has Mates of State as performer?,4,4
+QAMPARI-train,main,232,5081__wikidata_simple__train,wikidata_simple,6,2,4,4,Which album has ENTITY as performer?,Which album has Neu! as performer?,4,4
+QAMPARI-train,main,232,6184__wikidata_simple__train,wikidata_simple,6,1,1,1,Which album has ENTITY as performer?,Which album has Graham Nash as performer?,4,4
+QAMPARI-train,main,233,17937__wikidata_simple__train,wikidata_simple,7,4,5,5,Which nonprofit organization is a part of ENTITY?,Which nonprofit organization is a part of Socialist Party USA?,5,5
+QAMPARI-train,main,233,19611__wikidata_simple__train,wikidata_simple,7,1,1,1,Which nonprofit organization is a part of ENTITY?,Which nonprofit organization is a part of Alliance of American Football?,5,5
+QAMPARI-train,main,234,16790__wikidata_simple__train,wikidata_simple,6,2,3,3,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Universal Serial Bus?",3,3
+QAMPARI-train,main,234,18128__wikidata_simple__train,wikidata_simple,6,1,1,1,"Which software, art, etc. is a part of ENTITY?","Which software, art, etc. is a part of Star of Love?",3,3
+QAMPARI-train,main,235,28146__wikidata_simple__train,wikidata_simple,6,2,2,2,What games were presented by ENTITY?,What games were presented by Michael Portillo?,2,2
+QAMPARI-train,main,235,28155__wikidata_simple__train,wikidata_simple,6,1,1,1,What games were presented by ENTITY?,What games were presented by Ellen DeGeneres?,2,2
+QAMPARI-train,main,236,28145__wikidata_simple__train,wikidata_simple,6,3,5,5,What games were presented by ENTITY?,What games were presented by Monty Don?,5,5
+QAMPARI-train,main,236,28176__wikidata_simple__train,wikidata_simple,6,1,1,1,What games were presented by ENTITY?,What games were presented by Regis Philbin?,5,5
+QAMPARI-train,main,237,19709__wikidata_simple__train,wikidata_simple,5,2,2,2,"Which software, art, etc. was developed by ENTITY?","Which software, art, etc. was developed by Open Geospatial Consortium?",2,2
+QAMPARI-train,main,237,19771__wikidata_simple__train,wikidata_simple,5,1,1,1,"Which software, art, etc. was developed by ENTITY?","Which software, art, etc. was developed by Isotope 244?",2,2
+QAMPARI-train,main,238,22097__wikidata_simple__train,wikidata_simple,9,3,4,4,Which film has ENTITY as a member of its cast,Which film has Patsy Rowlands as a member of its cast,4,4
+QAMPARI-train,main,238,22000__wikidata_simple__train,wikidata_simple,9,1,1,1,Which film has ENTITY as a member of its cast,Which film has Dinah Shore as a member of its cast,4,4
+QAMPARI-train,main,239,22459__wikidata_simple__train,wikidata_simple,6,3,4,4,Which film has ENTITY as a member of its cast,Which film has Jack Douglas as a member of its cast,4,4
+QAMPARI-train,main,239,21628__wikidata_simple__train,wikidata_simple,6,1,1,1,Which film has ENTITY as a member of its cast,Which film has Randy Stuart as a member of its cast,4,4
+QAMPARI-train,main,240,17944__wikidata_simple__train,wikidata_simple,6,3,6,6,Which infrastructure is a part of ENTITY?,Which infrastructure is a part of Heathrow Airport?,6,6
+QAMPARI-train,main,240,18051__wikidata_simple__train,wikidata_simple,6,1,1,1,Which infrastructure is a part of ENTITY?,Which infrastructure is a part of Chennai Suburban Railway?,6,6
+QAMPARI-train,main,241,28072__wikidata_simple__train,wikidata_simple,5,2,3,3,What event was organized by ENTITY?,What event was organized by National Hot Rod Association?,3,3
+QAMPARI-train,main,241,28077__wikidata_simple__train,wikidata_simple,5,1,1,1,What event was organized by ENTITY?,What event was organized by International Federation of Basque Pelota?,3,3
+QUEST-test,pilot,,quest_1712,animals,8,1,1,1,,Mammals of American Samoa or Mammals of Tonga or Fauna of Niue,,
+QUEST-test,pilot,,quest_1637,animals,20,1,1,1,,Birds of Wallacea that are also in Australia but not the Maluku Islands,,
+QUEST-test,pilot,,quest_1544,animals,14,1,1,1,,what are Paleozoic animals of Oceania,,
+QUEST-test,pilot,,quest_1573,animals,19,1,1,1,,Mammals of South Asia that are also both Fauna of the Pacific Ocean and China,,
+QUEST-test,pilot,,quest_1492,animals,14,1,1,1,,Endangered animals in the Greater Antilles.,,
+QUEST-test,pilot,,quest_1460,animals,7,1,1,1,,Paleogene animals of Europe that are Prehistoric birds of North America,,
+QUEST-test,pilot,,quest_1679,animals,19,1,1,1,,"Pliocene reptiles of North America, Atlantic auks or, animals in the United Kingdom.",,
+QUEST-test,pilot,,quest_1384,animals,19,1,1,1,,"Birds of the Falkland Islands, not found in Chile",,
+QUEST-test,pilot,,quest_1524,animals,7,1,1,1,,Birds from 1959.,,
+QUEST-test,pilot,,quest_1495,animals,9,1,1,1,,The Thar Desert fauna,,
+QUEST-test,main,,quest_1442,animals,7,1,1,1,,Freshwater fish of Argentina and Peru,,
+QUEST-test,main,,quest_1724,animals,19,1,1,1,,Animals of Syria,,
+QUEST-test,main,,quest_1715,animals,10,1,1,1,,Prehistoric birds of Africa or Cretaceous reptiles of Africa or Cenozoic birds of Africa,,
+QUEST-test,main,,quest_1393,animals,14,1,1,1,,Arctic land animals excluding Mammals of North America,,
+QUEST-test,main,,quest_1380,animals,19,1,1,1,,"Birds native to the Sierra Madre Oriental, but not the Trans-Mexican Volcanic Belt",,
+QUEST-test,main,,quest_1706,animals,20,1,1,1,,"Birds described in 1763, of Greenland, or Atlantic auks",,
+QUEST-test,main,,quest_1694,animals,20,1,1,1,,Mammals of Antigua and Barbuda or Fauna or Birds of Martinique,,
+QUEST-test,main,,quest_1675,animals,17,1,1,1,,Eocene reptiles and birds of South America or New World vultures.,,
+QUEST-test,main,,quest_1383,animals,16,1,1,1,,"Early Triassic reptiles of South America, not from the late Triassic",,
+QUEST-test,main,,quest_1576,animals,16,1,1,1,,Neotropical realm fauna that are both Fauna of the Southeastern United States and Fish of Mexico,,
+QUEST-test,main,,quest_1653,animals,20,1,1,1,,Endemic fauna and Cenozoic birds but no Birds of New Zealand.,,
+QUEST-test,main,,quest_1650,animals,19,1,1,1,,"Fauna lepidoptera that are both from Venezuela and, South America but aren't insects of Brazil.",,
+QUEST-test,main,,quest_1392,animals,19,1,1,1,,Marine fauna that are not fish from the Gulf of California.,,
+QUEST-test,main,,quest_1470,animals,5,1,1,1,,Falconiformes of the Caribbean,,
+QUEST-test,main,,quest_1325,animals,19,1,1,1,,Extinct animals of Mauritius or Extinct birds of Indian Ocean islands,,
+QUEST-test,main,,quest_1521,animals,10,1,1,1,,Papuan Peninsula birds,,
+QUEST-test,main,,quest_1535,animals,9,1,1,1,,Birds from 1955.,,
+QUEST-test,main,,quest_1379,animals,18,1,1,1,,"Amphibians native to Nicaragua, but not Panama",,
+QUEST-test,main,,quest_1688,animals,19,1,1,1,,"Endemic birds of Southern Mexico, or Birds described in 1973, or Birds of Saint Helena Island",,
+QUEST-test,main,,quest_1389,animals,19,1,1,1,,Reptiles of Nepal excluding Palearctic fauna,,
+QUEST-test,main,,quest_1323,animals,14,1,1,1,,Birds of Christmas Island or Fauna of the Cocos (Keeling) Islands,,
+QUEST-test,main,,quest_1510,animals,8,1,1,1,,Turtles of the Pleistocene,,
+QUEST-test,main,,quest_1348,animals,19,1,1,1,,Cave crustaceans of Virginia,,
+QUEST-test,main,,quest_1320,animals,6,1,1,1,,Mammals of Saint Kitts and Nevis or Mammals of Grenada,,
+QUEST-test,main,,quest_1610,animals,20,1,1,1,,Birds Central Asia and Africa have in common but not found in the Middle East,,
+QUEST-test,main,,quest_1394,animals,18,1,1,1,,Mammals of Sri Lanka excluding Mammals of India,,
+QUEST-test,main,,quest_1513,animals,17,1,1,1,,insects that critically endangered,,
+QUEST-test,main,,quest_1658,animals,18,1,1,1,,Moths of Asia that are also in Mauritius but not Comoros,,
+QUEST-test,main,,quest_1501,animals,13,1,1,1,,Fish from the Devonian period in Asia,,
+QUEST-test,main,,quest_1725,animals,16,1,1,1,,"Eocene, Cenozoic birds from Asia and, North America or, Struthioniformes.",,
+QUEST-test,main,,quest_1326,animals,7,1,1,1,,Quaternary birds of Australia or Dromornithidae,,
+QUEST-test,main,,quest_1328,animals,12,1,1,1,,Echinoderms found in North America from the Paleozoic period or animals found in North America from the Pennsylvanian period,,
+QUEST-test,main,,quest_1420,animals,16,1,1,1,,"Birds in 1872, but not in Eurasia.",,
+QUEST-test,main,,quest_1721,animals,18,1,1,1,,"Birds of Guadeloupe, Mammals of Saint Kitts and Nevis or Fauna of Montserrat",,
+QUEST-test,main,,quest_1623,animals,20,1,1,1,,"Afrotropical realm Vertebrates found in Rwanda, excluding mammals of Sub-Saharan Africa",,
+QUEST-test,main,,quest_1459,animals,18,1,1,1,,Extinct animals of North America including Oligocene mammals,,
+QUEST-test,main,,quest_1580,animals,8,1,1,1,,Holarctic Native birds of the Western United States and of Ecuador.,,
+QUEST-test,main,,quest_1480,animals,5,1,1,1,,Fauna of Southeast Asia and Birds of Russia,,
+QUEST-test,main,,quest_1552,animals,12,1,1,1,,Hippopotamuses that are extinct,,
+QUEST-test,main,,quest_1333,animals,17,1,1,1,,North American arthropods from the Devonian period or the Silurian period,,
+QUEST-test,main,,quest_1401,animals,19,1,1,1,,Non-freshwater crustaceans of Africa,,
+QUEST-test,main,,quest_1622,animals,18,1,1,1,,Insects of Asia that are Diptera of South America but are not Arthropods of Europe.,,
+QUEST-test,main,,quest_1666,animals,12,1,1,1,,Prehistoric or Cenozoic birds of Africa or Opisthocomiformes,,
+QUEST-test,main,,quest_1330,animals,18,1,1,1,,what are Endemic birds of Tasmania or Dromaius,,
+QUEST-test,main,,quest_1413,animals,19,1,1,1,,Reptiles from Taiwan that exclude reptiles from China.,,
+QUEST-test,main,,quest_1345,animals,7,1,1,1,,Mammals found in New Caledonia or American Samoa,,
+QUEST-test,main,,quest_1584,animals,6,1,1,1,,"Freshwater fish from Central America, Colombia,and Panama",,
+QUEST-test,main,,quest_1424,animals,17,1,1,1,,Non fresh water fish that are endangered,,
+QUEST-test,main,,quest_1317,animals,13,1,1,1,,Sulidae or Europe's Eocene birds,,
+QUEST-test,main,,quest_1672,animals,16,1,1,1,,"Endemic fauna of England, animals from St Kilda SCotland, or Animals from the UK",,
+QUEST-test,main,,quest_1657,animals,17,1,1,1,,"Mammals found in East Asia and Nepal, excluding Southeast Asia",,
+QUEST-test,main,,quest_1565,animals,13,1,1,1,,Fauna and birds Oceania described in 1895,,
+QUEST-test,main,,quest_1644,animals,19,1,1,1,,Indomalayan realm fauna that are also fish of the Pacific ocean but not of New Guinea,,
+QUEST-test,main,,quest_1435,animals,8,1,1,1,,Birds described in 1829 from the Yucatan peninsula.,,
+QUEST-test,main,,quest_1660,animals,19,1,1,1,,Songbirds from the US that aren't from Hawaii,,
+QUEST-test,main,,quest_1596,animals,6,1,1,1,,Mammals of Mexico that are both Aquatic animals and Aquatic mammals,,
+QUEST-test,main,,quest_1340,animals,16,1,1,1,,Birds only from Cape Verde or animals that are only from Antão Cape Verde,,
+QUEST-test,main,,quest_1598,animals,11,1,1,1,,Endemic fauna of Borneo that are both Arthropods of Asia and Australasian realm fauna,,
+QUEST-test,main,,quest_1395,animals,17,1,1,1,,Birds of the Sierra Madre Oriental that are not in the United States,,
+QUEST-test,main,,quest_1335,animals,13,1,1,1,,what are some Eocene birds of North America or Cathartidae,,
+QUEST-test,main,,quest_1678,animals,18,1,1,1,,Birds of the Azores or Birds described in 1954 or 2017,,
+QUEST-test,main,,quest_1339,animals,20,1,1,1,,Endemic birds of Argentina or described in 1979,,
+QUEST-test,main,,quest_1347,animals,19,1,1,1,,what are some Endemic birds of Tasmania or Birds described in 1954,,
+QUEST-test,main,,quest_1628,animals,19,1,1,1,,"Mammals and fauna of Asia that are endangered, but are not fauna of Southeast Asia.",,
+QUEST-test,main,,quest_1324,animals,16,1,1,1,,Birds of Yap or Birds of the Federated States of Micronesia,,
+QUEST-test,main,,quest_1669,animals,19,1,1,1,,European molluscs from the Cretaceous period or prehistoric North American cephalopods,,
+QUEST-test,main,,quest_1353,animals,15,1,1,1,,Birds discovered in 2006 or animals found in Camiguin,,
+QUEST-test,main,,quest_1364,animals,15,1,1,1,,invertebrates that are Ordovician or sponge families that are prehistoric,,
+QUEST-test,main,,quest_1441,animals,5,1,1,1,,Birds discovered in Sub-Saharan Africa in 1849,,
+QUEST-test,main,,quest_1525,animals,9,1,1,1,,Mammals from Hong Kong,,
+QUEST-test,main,,quest_1471,animals,11,1,1,1,,Galliformes of Ecuador,,
+QUEST-test,main,,quest_1723,animals,18,1,1,1,,"Invertebrates or African animals from the Ordovician period, or sponge families from the prehistoric times",,
+QUEST-test,main,,quest_1708,animals,18,1,1,1,,North American cephalopods from the Prehistoric period or Asian or European cephalopods from the Mesozoic period,,
+QUEST-test,main,,quest_1511,animals,19,1,1,1,,New Mexico's endemic fauna,,
+QUEST-test,main,,quest_1606,animals,20,1,1,1,,Crayfish that are Parastacidae but aren't Arthropods of Australia.,,
+QUEST-test,main,,quest_1556,animals,5,1,1,1,,Endemic fauna that are both Birds and Fauna of the Canary Islands,,
+QUEST-test,main,,quest_1538,animals,8,1,1,1,,Birds that were discovered in 2006,,
+QUEST-test,main,,quest_1607,animals,16,1,1,1,,"Brazilian amphibians,organisms that are not toads.",,
+QUEST-test,main,,quest_1367,animals,18,1,1,1,,Freshwater snails of Africa or Invertebrates of Cameroon,,
+QUEST-test,main,,quest_1381,animals,16,1,1,1,,Pliocene animals of South America excluding Mammals of South America,,
+QUEST-test,main,,quest_1531,animals,12,1,1,1,,Mindoro birds,,
+QUEST-test,main,,quest_1410,animals,19,1,1,1,,Even-toed ungulates that arent extinct,,
+QUEST-test,main,,quest_1671,animals,14,1,1,1,,"North American or European birds from the Eocene period, or vultures",,
+QUEST-test,main,,quest_1354,animals,17,1,1,1,,"what are some, Endemic fauna of England or Extinct beetles",,
+QUEST-test,main,,quest_1517,animals,14,1,1,1,,Animals only found in Trinidad and Tobago,,
+QUEST-test,main,,quest_1403,animals,17,1,1,1,,Insects of the Dominican Republic excluding Fauna of the Greater Antilles,,
+QUEST-test,main,,quest_1522,animals,14,1,1,1,,European reptiles from the Permian period,,
+QUEST-test,main,,quest_1378,animals,17,1,1,1,,Freshwater fish of Malaysia excluding Fish of Thailand,,
+QUEST-test,main,,quest_1614,animals,17,1,1,1,,Mammals of Nepal but not Southeast Asia,,
+QUEST-test,main,,quest_1428,animals,12,1,1,1,,Prehistoric toothed whales that aren't from the Neogene period,,
+QUEST-test,main,,quest_1355,animals,20,1,1,1,,Fauna from either Cebu or Romblon.,,
+QUEST-test,main,,quest_1402,animals,19,1,1,1,,"Fish found in Central Asia, but not in Western Asia.",,
+QUEST-test,main,,quest_1329,animals,20,1,1,1,,Extinct birds of Europe or Birds described in 1999,,
+QUEST-test,main,,quest_1547,animals,16,1,1,1,,Bolivian Endemic birds,,
+QUEST-test,main,,quest_1362,animals,12,1,1,1,,Arthropods that are from prehistoric Asia or that are permian from North America,,
+QUEST-test,main,,quest_1617,animals,18,1,1,1,,Afrotropical realm fauna are not insects but are Invertebrates of Europe,,
+QUEST-test,main,,quest_1423,animals,16,1,1,1,,Extinct birds that are not Cenozoic from South America.,,
+QUEST-test,main,,quest_1457,animals,6,1,1,1,,Birds that are found in East Asia and Australia,,
+QUEST-test,main,,quest_1641,animals,17,1,1,1,,Dinosaurs of North America that are also Wading birds excluding Birds of the Caribbean,,
+QUEST-test,main,,quest_1668,animals,15,1,1,1,,"Prehistoric cephalopods, Cretaceous cephalopods, and Late cretaceous cephalopods of North America",,
+QUEST-test,pilot,,quest_473,books,5,1,1,1,,Charlotte Lennox novels or books from 1752,,
+QUEST-test,pilot,,quest_853,books,12,1,1,1,,"Novels that are set in Jiangxi, the Ming dynasty, or Zhejiang",,
+QUEST-test,pilot,,quest_859,books,5,1,1,1,,German novels that are political or about alternate history or from 1974,,
+QUEST-test,pilot,,quest_650,books,5,1,1,1,,LGBT non-fiction novels,,
+QUEST-test,pilot,,quest_564,books,16,1,1,1,,Non Jews and Judaism Books by Isaac Asimov,,
+QUEST-test,pilot,,quest_465,books,17,1,1,1,,Books that are by Stephen Fry or about Adolf Hitler,,
+QUEST-test,pilot,,quest_674,books,5,1,1,1,,Telekinesis novels,,
+QUEST-test,pilot,,quest_531,books,14,1,1,1,,Georges Simenon novels that are not detective novels.,,
+QUEST-test,pilot,,quest_581,books,15,1,1,1,,nonfiction genocide books that don't involve the military,,
+QUEST-test,pilot,,quest_793,books,15,1,1,1,,"2010's non fiction social psychology books, that aren't about politics",,
+QUEST-test,main,,quest_679,books,6,1,1,1,,British novels from 1877,,
+QUEST-test,main,,quest_841,books,17,1,1,1,,"Japanese fantasy novels, 1984 Japanese novels, or Animated films based on novels",,
+QUEST-test,main,,quest_879,books,14,1,1,1,,"what are some Novels set in Shandong, Chinese political novels, or Books by Feng Menglong?",,
+QUEST-test,main,,quest_468,books,5,1,1,1,,1947 French novels also novels by Jean-Paul Sartre.,,
+QUEST-test,main,,quest_895,books,11,1,1,1,,"what are some Novels set in the Zhou dynasty, Shenmo novels, or Novels set in the Northern Song",,
+QUEST-test,main,,quest_516,books,18,1,1,1,,1969 fantasy novels or Novels by Kingsley Amis,,
+QUEST-test,main,,quest_499,books,12,1,1,1,,"Books about Friedrich Nietzsche, or SUNY Press books",,
+QUEST-test,main,,quest_491,books,18,1,1,1,,Novels that are 1928 debut novels or by Leslie Charteris,,
+QUEST-test,main,,quest_798,books,11,1,1,1,,"Contemporary fantasy romance novels, that aren't Urban fantasy",,
+QUEST-test,main,,quest_815,books,11,1,1,1,,Political novels set in Russia but are not Science Fiction,,
+QUEST-test,main,,quest_826,books,8,1,1,1,,2006 English  fiction books not about the United Kingdom,,
+QUEST-test,main,,quest_893,books,15,1,1,1,,"what are some Novels by Tong Hua (writer), Chinese alternate history, or Interracial romance novels?",,
+QUEST-test,main,,quest_533,books,11,1,1,1,,Non social psychology Books about apartheid,,
+QUEST-test,main,,quest_818,books,14,1,1,1,,Popular culture and company books that exclude computers.,,
+QUEST-test,main,,quest_871,books,15,1,1,1,,Novels by Tobias Smollett or books from the 1750s,,
+QUEST-test,main,,quest_678,books,16,1,1,1,,"Novels written by A,J. Cronin.",,
+QUEST-test,main,,quest_538,books,5,1,1,1,,Non-American sci-fi novels by David Weber,,
+QUEST-test,main,,quest_821,books,10,1,1,1,,Non-fantasy parody comedy books.,,
+QUEST-test,main,,quest_560,books,5,1,1,1,,1998 non-fiction children's books,,
+QUEST-test,main,,quest_898,books,12,1,1,1,,"Novels from Marathi, about misogyny, or that are Swedish mystery novels",,
+QUEST-test,main,,quest_595,books,5,1,1,1,,2018 american LGBT fiction novels,,
+QUEST-test,main,,quest_517,books,9,1,1,1,,Novels that are set in Belgian Congo or in the Democratic Republic of Congo,,
+QUEST-test,main,,quest_586,books,5,1,1,1,,1922 military novels and books,,
+QUEST-test,main,,quest_813,books,8,1,1,1,,English-language novels that are 1985 speculative fiction but not American 1985 novels,,
+QUEST-test,main,,quest_496,books,11,1,1,1,,"2009 Indian, or by Chetan Bhagat, novels",,
+QUEST-test,main,,quest_876,books,13,1,1,1,,1860 novels or 1860 American novels or Ivan Turgenev novellas,,
+QUEST-test,main,,quest_801,books,15,1,1,1,,American novels for young adults set in school but not high school or secondary school,,
+QUEST-test,main,,quest_580,books,10,1,1,1,,non historical novels set in the Soviet Union,,
+QUEST-test,main,,quest_463,books,15,1,1,1,,French novels about mystery or from 1909,,
+QUEST-test,main,,quest_883,books,5,1,1,1,,"Novels set in Kaifeng, Sichuan, or Hubei",,
+QUEST-test,main,,quest_546,books,12,1,1,1,,Books about Islam and society but not Political,,
+QUEST-test,main,,quest_507,books,14,1,1,1,,Fantasy novels in Welsh or Susan Cooper novels,,
+QUEST-test,main,,quest_484,books,10,1,1,1,,1742 or French satirical novels,,
+QUEST-test,main,,quest_882,books,19,1,1,1,,Novels published in the 1750s or set in Paraguay,,
+QUEST-test,main,,quest_829,books,11,1,1,1,,"2000s history books about politics, excluding ideologies",,
+QUEST-test,main,,quest_545,books,5,1,1,1,,David Weber novels that are not American speculative fiction,,
+QUEST-test,main,,quest_542,books,16,1,1,1,,Books about cultural geography but not about cities,,
+QUEST-test,main,,quest_478,books,5,1,1,1,,Novels that are by Henry Handel Richardson or that are 1930's Australian novels,,
+QUEST-test,main,,quest_886,books,18,1,1,1,,"what are some 2006 Japanese novels, Japanese fantasy novels, or Novels by Nahoko Uehashi?",,
+QUEST-test,main,,quest_672,books,9,1,1,1,,Joseph Campbell books,,
+QUEST-test,main,,quest_653,books,5,1,1,1,,1997 American Collaborative books,,
+QUEST-test,main,,quest_754,books,13,1,1,1,,1990s Satirical and Parody speculative fiction novels,,
+QUEST-test,main,,quest_492,books,19,1,1,1,,what are some  1877 British novels or Novels by R. D. Blackmore,,
+QUEST-test,main,,quest_891,books,10,1,1,1,,"Australian novels made into tv shows, or 1911 debut novels, or novels by Joan Lindsay.",,
+QUEST-test,main,,quest_845,books,17,1,1,1,,"Austrian historical novels, Novels by Hermann Hesse, or 1932 German-language novels.",,
+QUEST-test,main,,quest_493,books,18,1,1,1,,non-fiction books from 1798 or 1879,,
+QUEST-test,main,,quest_707,books,11,1,1,1,,what are Novels by E. E. Smith,,
+QUEST-test,main,,quest_537,books,17,1,1,1,,Islam and society books that don't include Islamic fundamentalism.,,
+QUEST-test,main,,quest_489,books,11,1,1,1,,Chinese novels from 2009 or 2008,,
+QUEST-test,main,,quest_824,books,9,1,1,1,,Contemporary fantasy novels set in the United States that are not about legendary creatures,,
+QUEST-test,main,,quest_848,books,8,1,1,1,,"French novels from 1952 or 1963, or that are by Alain Robbe-Grillet",,
+QUEST-test,main,,quest_555,books,9,1,1,1,,Georges Simenon novels that are not about crime,,
+QUEST-test,main,,quest_673,books,6,1,1,1,,name some 2002 Irish novels,,
+QUEST-test,main,,quest_464,books,9,1,1,1,,1534 books or 1553 books,,
+QUEST-test,main,,quest_854,books,17,1,1,1,,2004 Italian novels or about secret societies or books by Umberto Eco,,
+QUEST-test,main,,quest_515,books,15,1,1,1,,2009 Japanese novels or ones by Kenzaburō Ōe,,
+QUEST-test,main,,quest_512,books,15,1,1,1,,what are some 1924 childrens books or fantasy novels?,,
+QUEST-test,main,,quest_486,books,5,1,1,1,,Novels that are set in both the Zhou dynasty and in Henan,,
+QUEST-test,main,,quest_487,books,7,1,1,1,,Chinese novels adapted into plays or Yu Hua novels,,
+QUEST-test,main,,quest_470,books,6,1,1,1,,Fantasy novels from 1909 or gothic novels published in France,,
+QUEST-test,main,,quest_569,books,12,1,1,1,,"1991 speculative, but not 1990s sci-fi, novels",,
+QUEST-test,main,,quest_692,books,12,1,1,1,,Robert Conroy novels,,
+QUEST-test,main,,quest_828,books,14,1,1,1,,Popular culture company books but not about Technology,,
+QUEST-test,main,,quest_764,books,7,1,1,1,,War novels about the philippines during the interwar period.,,
+QUEST-test,main,,quest_709,books,6,1,1,1,,what are some 1940 fantasy novels,,
+QUEST-test,main,,quest_823,books,15,1,1,1,,Books about creativity and computers but not about games,,
+QUEST-test,main,,quest_868,books,11,1,1,1,,"Books by George G Harrap and Co, that are 1929 Australian novels, or Australian sports novels",,
+QUEST-test,main,,quest_708,books,6,1,1,1,,Mao Zedong books,,
+QUEST-test,main,,quest_500,books,6,1,1,1,,Novels by Jerome K. Jerome or books from J.W. Arrowsmith,,
+QUEST-test,main,,quest_698,books,10,1,1,1,,Novels written by René Barjavel,,
+QUEST-test,main,,quest_574,books,14,1,1,1,,Books that are only about pop music,,
+QUEST-test,main,,quest_534,books,18,1,1,1,,Communism books that are not about Asia,,
+QUEST-test,main,,quest_604,books,9,1,1,1,,2006 HarperCollins books are children's books,,
+QUEST-test,main,,quest_810,books,6,1,1,1,,1960s African novels but not set in Africa,,
+QUEST-test,main,,quest_466,books,11,1,1,1,,1555 or 1558 books,,
+QUEST-test,main,,quest_862,books,15,1,1,1,,"Nigerian novels from 2011 or 2022, or by Nnedi Okorafor",,
+QUEST-test,main,,quest_811,books,9,1,1,1,,2000s books that are also Books about social history excluding Books about ideologies,,
+QUEST-test,main,,quest_561,books,10,1,1,1,,Non History Books about communism,,
+QUEST-test,main,,quest_712,books,5,1,1,1,,what are some Books by Galileo Galilei,,
+QUEST-test,main,,quest_469,books,6,1,1,1,,books about the Bermuda Triangle or by James Randi,,
+QUEST-test,main,,quest_763,books,6,1,1,1,,English-language biographical novels about diseases and disorders,,
+QUEST-test,main,,quest_554,books,15,1,1,1,,apartheid books that aren't about the military,,
+QUEST-test,main,,quest_477,books,7,1,1,1,,what are 1897 French novels or by Pierre Loti,,
+QUEST-test,main,,quest_897,books,15,1,1,1,,Books about the Haitian Revolution or 1826 novels or books,,
+QUEST-test,main,,quest_875,books,14,1,1,1,,"French novels from 1913 or 1922, or that are mysteries",,
+QUEST-test,main,,quest_521,books,19,1,1,1,,Sahara or 1817 non-fictional books,,
+QUEST-test,main,,quest_503,books,10,1,1,1,,2008 German novels or German autobiographical novels,,
+QUEST-test,main,,quest_543,books,19,1,1,1,,Non-fiction and non-psychological books about genocide,,
+QUEST-test,main,,quest_490,books,16,1,1,1,,Novels about British prostitution or from 1722,,
+QUEST-test,main,,quest_541,books,13,1,1,1,,Georges Simenon novels not set in Paris,,
+QUEST-test,main,,quest_483,books,11,1,1,1,,Novels about spirit possession or Chinese alternate history,,
+QUEST-test,main,,quest_776,books,13,1,1,1,,2003 Non-fiction books and novels set in New York City.,,
+QUEST-test,main,,quest_751,books,14,1,1,1,,Autobiographical novels based on actual events in New York (state),,
+QUEST-test,main,,quest_784,books,8,1,1,1,,Non- Erotic French novels about sexuality.,,
+QUEST-test,main,,quest_497,books,11,1,1,1,,Novels set in the Yuan dynasty or Mongolia,,
+QUEST-test,main,,quest_881,books,19,1,1,1,,1819 or 1821 books or 1810s fantasy novels,,
+QUEST-test,main,,quest_888,books,7,1,1,1,,"Novels set in Henan, Hubei, or books by Feng Menglong",,
+QUEST-test,main,,quest_819,books,10,1,1,1,,"Christianity, but not cultural history, books",,
+QUEST-test,main,,quest_520,books,14,1,1,1,,1906 fantasy novels or ones by Selma Lagerlöf,,
+QUEST-test,main,,quest_471,books,5,1,1,1,,Books about Franklin D. Roosevelt or Dwight D. Eisenhower.,,
+QUEST-test,pilot,,quest_73,films,9,1,1,1,,Non-science-fiction non-comedy animated science fantasy films made in America,,
+QUEST-test,pilot,,quest_361,films,15,1,1,1,,"Documentary films about energy and nuclear technology, but not war and weapons",,
+QUEST-test,pilot,,quest_351,films,11,1,1,1,,Film franchises that are also Films about murderers excluding Slasher films,,
+QUEST-test,pilot,,quest_118,films,19,1,1,1,,Nigerian romance films that are not dramas,,
+QUEST-test,pilot,,quest_373,films,9,1,1,1,,The Asylum films shot in North America but not shot in Los Angeles County California,,
+QUEST-test,pilot,,quest_123,films,13,1,1,1,,1990s non-American sports comedy films,,
+QUEST-test,pilot,,quest_208,films,6,1,1,1,,John D MacDonald works adapted into films,,
+QUEST-test,pilot,,quest_180,films,8,1,1,1,,2010s supernatural children's animated films,,
+QUEST-test,pilot,,quest_150,films,11,1,1,1,,2000's American narrative comedy films that are nonlinear,,
+QUEST-test,pilot,,quest_245,films,11,1,1,1,,Short films about the Pakistani.,,
+QUEST-test,main,,quest_395,films,5,1,1,1,,"Films about games and the film industry, but not filmmaking",,
+QUEST-test,main,,quest_412,films,7,1,1,1,,Films shot in Gauteng or New Zealand action thrillers or Western films from South Africa,,
+QUEST-test,main,,quest_97,films,12,1,1,1,,Adventure horror films not based on folklore,,
+QUEST-test,main,,quest_333,films,11,1,1,1,,Vietnamese films based on literature but not about the Cold War,,
+QUEST-test,main,,quest_92,films,16,1,1,1,,Beatles in film that are not biographical films.,,
+QUEST-test,main,,quest_445,films,13,1,1,1,,"Films shot in Liaoning or Shandong, or 2023 sci-fi fiction action films",,
+QUEST-test,main,,quest_212,films,9,1,1,1,,Accountant films.,,
+QUEST-test,main,,quest_391,films,10,1,1,1,,German historical films based on music but not operetta films,,
+QUEST-test,main,,quest_260,films,16,1,1,1,,supernatural thriller films that are British,,
+QUEST-test,main,,quest_376,films,8,1,1,1,,"Crime comedy films about finance, but not banking",,
+QUEST-test,main,,quest_434,films,13,1,1,1,,1930s war adventure films or French or Soviet war adventure films,,
+QUEST-test,main,,quest_347,films,16,1,1,1,,American crime comedy films based on actual events that aren't about the American Mafia,,
+QUEST-test,main,,quest_48,films,17,1,1,1,,Films shot in Ubatuba or Brazilian historical films,,
+QUEST-test,main,,quest_392,films,12,1,1,1,,2011 films about education but not set in schools,,
+QUEST-test,main,,quest_90,films,7,1,1,1,,Non-Canadian documentary films about Indigenous peoples in Canada,,
+QUEST-test,main,,quest_378,films,7,1,1,1,,2010s documentary films set in New York City that are not about cities in the United States,,
+QUEST-test,main,,quest_6,films,16,1,1,1,,2022 crime action or crime thriller films,,
+QUEST-test,main,,quest_27,films,10,1,1,1,,Prison films from South Korea or films set in Daejeon,,
+QUEST-test,main,,quest_339,films,15,1,1,1,,Japanese science fiction films that are also Superhero films excluding Kaiju films,,
+QUEST-test,main,,quest_387,films,10,1,1,1,,Non-animated films based on DC Comics and Bill Finger's works but not about orphans,,
+QUEST-test,main,,quest_338,films,11,1,1,1,,Literature transport films that are not about the media.,,
+QUEST-test,main,,quest_46,films,7,1,1,1,,Finnish television and animated films,,
+QUEST-test,main,,quest_423,films,10,1,1,1,,Bulgarian biographical drama films or Films set in the 7th century or Bulgarian biographical films,,
+QUEST-test,main,,quest_107,films,15,1,1,1,,Hong Kong supernatural films based on folklore,,
+QUEST-test,main,,quest_42,films,11,1,1,1,,1450s set films or Turkish films about history and adventure,,
+QUEST-test,main,,quest_203,films,5,1,1,1,,Buddy film shots in Detroit.,,
+QUEST-test,main,,quest_55,films,10,1,1,1,,Chinese adventure films that include comedy or drama.,,
+QUEST-test,main,,quest_183,films,8,1,1,1,,2010's erotic romantic thriller films,,
+QUEST-test,main,,quest_398,films,12,1,1,1,,"Canadian science fiction, adventure, comedy films or, South Korean fantasy comedy films.",,
+QUEST-test,main,,quest_242,films,7,1,1,1,,Thriller films from 1938,,
+QUEST-test,main,,quest_14,films,7,1,1,1,,Russian films about pregnancy or ice hockey,,
+QUEST-test,main,,quest_23,films,12,1,1,1,,Chinese sci-fi action films or that were shot in Shandong,,
+QUEST-test,main,,quest_51,films,8,1,1,1,,Films shot in Leeds or Films set in Derbyshire,,
+QUEST-test,main,,quest_263,films,11,1,1,1,,What are some films set in 18th-century Qing dynasty?,,
+QUEST-test,main,,quest_236,films,7,1,1,1,,Corpus Christi Texas shot films,,
+QUEST-test,main,,quest_132,films,11,1,1,1,,what are  Films based on works by Arthur Conan Doyle that are not set in England,,
+QUEST-test,main,,quest_429,films,5,1,1,1,,"films shot in Hesse, set in Jersey City, or German Christmas drama",,
+QUEST-test,main,,quest_86,films,10,1,1,1,,"Czech WWII films, not about totalitarianism",,
+QUEST-test,main,,quest_17,films,7,1,1,1,,"Spy films from Italy, or historical thriller films from France.",,
+QUEST-test,main,,quest_346,films,14,1,1,1,,Hindi-language action films filled with crime but not Indian vigilante,,
+QUEST-test,main,,quest_377,films,12,1,1,1,,2000's dark fantasy films that aren't horror,,
+QUEST-test,main,,quest_125,films,12,1,1,1,,"Films that are about mobile phones, but not the internet",,
+QUEST-test,main,,quest_432,films,17,1,1,1,,"what are some Portuguese horror films,fantasy films or Zombie short films?",,
+QUEST-test,main,,quest_2,films,11,1,1,1,,films that are South Korean adventure comedies or Canadian fantasy comedies,,
+QUEST-test,main,,quest_251,films,5,1,1,1,,Japanese films about Christmas,,
+QUEST-test,main,,quest_127,films,19,1,1,1,,Belgian comedy-drama films,,
+QUEST-test,main,,quest_224,films,5,1,1,1,,Hong Kong horror/thriller films,,
+QUEST-test,main,,quest_40,films,16,1,1,1,,Vietnamese or South Korean supernatural horror films,,
+QUEST-test,main,,quest_141,films,10,1,1,1,,1966 epic films,,
+QUEST-test,main,,quest_404,films,8,1,1,1,,Political satire films from Australia or science fiction films from Finland or films set in Hesse,,
+QUEST-test,main,,quest_295,films,7,1,1,1,,"Buddy comedy films about the media that were shot in LA, California",,
+QUEST-test,main,,quest_408,films,11,1,1,1,,"Hungarian WWII or Biographical drama films, or Romanian historical drama films",,
+QUEST-test,main,,quest_356,films,9,1,1,1,,"3D films about revenge, excluding American vigilante films.",,
+QUEST-test,main,,quest_65,films,9,1,1,1,,Polish erotic drama films or avant-garde and experimental Switzerland films,,
+QUEST-test,main,,quest_25,films,8,1,1,1,,Ukrainian films about historical drama or World War II,,
+QUEST-test,main,,quest_58,films,10,1,1,1,,Films about the Canadian Armed Forces or that are 1960's action war films,,
+QUEST-test,main,,quest_386,films,12,1,1,1,,Canadian speculative fiction films that are also medical themed but are not shot in canada.,,
+QUEST-test,main,,quest_57,films,11,1,1,1,,Science fiction films or historical comedy films from Turkey,,
+QUEST-test,main,,quest_101,films,10,1,1,1,,Animated non-children films set in New York (state),,
+QUEST-test,main,,quest_344,films,18,1,1,1,,Documentary films about law enforcement and the penal system in any country besides the US,,
+QUEST-test,main,,quest_286,films,5,1,1,1,,Short films based of comics by bob kane,,
+QUEST-test,main,,quest_93,films,20,1,1,1,,"1960s sex comedy, but not American, films",,
+QUEST-test,main,,quest_114,films,9,1,1,1,,2000s non-action vigilante films.,,
+QUEST-test,main,,quest_374,films,17,1,1,1,,2010s historical war films but that are not dramas,,
+QUEST-test,main,,quest_87,films,10,1,1,1,,"Films that are featuring pets, but not Canis",,
+QUEST-test,main,,quest_261,films,12,1,1,1,,teen drama films from canada,,
+QUEST-test,main,,quest_372,films,15,1,1,1,,"American science-fiction horror films based on science-fiction novels, excluding mad scientist films.",,
+QUEST-test,main,,quest_32,films,14,1,1,1,,Films based on work by Osamu Tezuka or Chinese animated science fiction films,,
+QUEST-test,main,,quest_121,films,19,1,1,1,,Supernatural films from Hong Kong that are not about legendary creatures,,
+QUEST-test,main,,quest_405,films,12,1,1,1,,Films about the Serer people or the Haitian Revolution or Senegalese drama films,,
+QUEST-test,main,,quest_215,films,17,1,1,1,,2021 films about action and comedy.,,
+QUEST-test,main,,quest_94,films,6,1,1,1,,Non American teen superhero films,,
+QUEST-test,main,,quest_320,films,14,1,1,1,,North American post-apocalyptic disaster films,,
+QUEST-test,main,,quest_18,films,17,1,1,1,,"1985 animes, or 1980's French animated films",,
+QUEST-test,main,,quest_39,films,7,1,1,1,,1900s 3D or horror films,,
+QUEST-test,main,,quest_112,films,14,1,1,1,,Non Science fiction Films based on novellas,,
+QUEST-test,main,,quest_451,films,10,1,1,1,,Bulgarian animated films or Polish or Belgian animated fantasy films,,
+QUEST-test,main,,quest_306,films,6,1,1,1,,Survival films about fictional presidents of the United States,,
+QUEST-test,main,,quest_70,films,7,1,1,1,,Kathmandu films that aren't Nepalese,,
+QUEST-test,main,,quest_357,films,16,1,1,1,,American sequel films set in jungles but are not about orphans,,
+QUEST-test,main,,quest_421,films,16,1,1,1,,Films set in Mindanao or shot in Valencia or that are Catalan films,,
+QUEST-test,main,,quest_364,films,16,1,1,1,,1930s musical films that are also 1938 musical films excluding 1938 comedy films,,
+QUEST-test,main,,quest_380,films,14,1,1,1,,Biographical films set in 1970's about entertainers who are not musicians,,
+QUEST-test,main,,quest_218,films,9,1,1,1,,Films about the mass media in the UK,,
+QUEST-test,main,,quest_189,films,5,1,1,1,,Films about sisters shot in Paris.,,
+QUEST-test,main,,quest_78,films,17,1,1,1,,Hungarian non-Austrian silent films,,
+QUEST-test,main,,quest_247,films,5,1,1,1,,Robert Nathan films,,
+QUEST-test,main,,quest_9,films,16,1,1,1,,"Films that are either 2021 romantic comedy-drama, or Norwegian romantic drama films",,
+QUEST-test,main,,quest_47,films,18,1,1,1,,Hong Kong adventure films or Chinese historical action films,,
+QUEST-test,main,,quest_60,films,6,1,1,1,,"what are  some Bulgarian animated, or Polish children's films",,
+QUEST-test,main,,quest_401,films,10,1,1,1,,"Films based on works by Alan Moore or Wildstorm titles, or that are Czech superhero films",,
+QUEST-test,main,,quest_136,films,10,1,1,1,,Prison films set in Israel,,
+QUEST-test,main,,quest_59,films,13,1,1,1,,Andrew Jackson films or films about the War or 1812,,
+QUEST-test,main,,quest_117,films,16,1,1,1,,"Documentaries about Afghanistan, but are not about historical events",,
+QUEST-test,main,,quest_456,films,13,1,1,1,,Australian teen comedy or teen drama films or Australian sports comedy-drama films,,
+QUEST-test,main,,quest_84,films,12,1,1,1,,Non-dance gymnastics films,,
+QUEST-test,main,,quest_33,films,14,1,1,1,,what are some Hungarian Revolution of 1956 or Austrian war films,,
+QUEST-test,main,,quest_249,films,10,1,1,1,,Romantic comedy Danish films,,
+QUEST-test,main,,quest_225,films,16,1,1,1,,Documentary films about Rwanda,,
+QUEST-test,main,,quest_1,films,10,1,1,1,,"German spy comedy films, or 2000s comedy-drama mystery films.",,
+QUEST-test,pilot,,quest_902,plants,16,1,1,1,,Monotypic Zingiberales genera or Endemic flora of Myanmar,,
+QUEST-test,pilot,,quest_1241,plants,15,1,1,1,,"Epiphytes of Australia, excluding orchids",,
+QUEST-test,pilot,,quest_934,plants,16,1,1,1,,Trees of South Korea and Endemic flora of Korea,,
+QUEST-test,pilot,,quest_1252,plants,19,1,1,1,,Monotypic asterid genera that aren't Monotypic Asterales genera that are from the Southwestern US,,
+QUEST-test,pilot,,quest_1265,plants,16,1,1,1,,"Crops that originated from Chile, New Zealand, or Uruguay",,
+QUEST-test,pilot,,quest_980,plants,14,1,1,1,,Orchids of Myanmar that arent palearctic,,
+QUEST-test,pilot,,quest_1285,plants,13,1,1,1,,Native crops of Bolivia or Uruguay or solanum tuberosum,,
+QUEST-test,pilot,,quest_1037,plants,7,1,1,1,,Drought-tolerant Flora of the Pacific,,
+QUEST-test,pilot,,quest_1014,plants,6,1,1,1,,plants that are from Australia and Mozambique,,
+QUEST-test,pilot,,quest_972,plants,18,1,1,1,,Flora of the Central African Republic that is not in Nigeria,,
+QUEST-test,main,,quest_941,plants,18,1,1,1,,Plant species of Morelos or trees of Tabasco,,
+QUEST-test,main,,quest_1117,plants,5,1,1,1,,Guanajuato trees,,
+QUEST-test,main,,quest_1237,plants,18,1,1,1,,Angiosperms of the Western United States but not Asterid genera,,
+QUEST-test,main,,quest_1308,plants,17,1,1,1,,"Flora of Martinique, or trees of the Windward Islands or Dominica",,
+QUEST-test,main,,quest_1085,plants,6,1,1,1,,Flora only found in Bulgaria.,,
+QUEST-test,main,,quest_1116,plants,6,1,1,1,,angiosperms of the Cretaceous period,,
+QUEST-test,main,,quest_1215,plants,19,1,1,1,,Afrotropical realm flora are Carnivorous plants of Africa but are not Lentibulariaceae,,
+QUEST-test,main,,quest_953,plants,15,1,1,1,,what are some orchids of sichuan or some plats of north korea,,
+QUEST-test,main,,quest_1198,plants,20,1,1,1,,Orchids of Indonesia that are also in Malaysia but not Thailand,,
+QUEST-test,main,,quest_1291,plants,10,1,1,1,,Bryophyta of Australasia or Australia or New Zealand,,
+QUEST-test,main,,quest_1127,plants,13,1,1,1,,Orchids found in the Caribbean.,,
+QUEST-test,main,,quest_1217,plants,19,1,1,1,,"Plants from Southeast Asia and Polynesia, but not Melanesia",,
+QUEST-test,main,,quest_985,plants,18,1,1,1,,Flora of Sinaloa not found in Sonora,,
+QUEST-test,main,,quest_940,plants,11,1,1,1,,Crops originating from Uruguay or Chile,,
+QUEST-test,main,,quest_1273,plants,20,1,1,1,,Varieties of corn or native Canadian crops or native United States crops,,
+QUEST-test,main,,quest_933,plants,8,1,1,1,,Flora of Saint Vincent and the Grenadines or Cayman Island Trees,,
+QUEST-test,main,,quest_1026,plants,9,1,1,1,,Proteaceae plants from the Oceanian realm,,
+QUEST-test,main,,quest_1266,plants,19,1,1,1,,Trees of Quintana Roo or the Windward Islands or Flora of the Netherlands Antilles,,
+QUEST-test,main,,quest_905,plants,15,1,1,1,,Plants from Mississippi or Horsetails.,,
+QUEST-test,main,,quest_1286,plants,17,1,1,1,,Crops originating from Canada or Monotypic Cucurbitaceae or Monotypic Cucurbitales genera,,
+QUEST-test,main,,quest_1203,plants,20,1,1,1,,"what is flora of Arizona and the western United States, but not Flora of Oregon?",,
+QUEST-test,main,,quest_1183,plants,5,1,1,1,,Night blooming plants that are from the Caribbean and Neotropical realm flora,,
+QUEST-test,main,,quest_1049,plants,11,1,1,1,,Trees that are found in South America and South-Central US,,
+QUEST-test,main,,quest_1066,plants,9,1,1,1,,Cucurbits that contain only one species,,
+QUEST-test,main,,quest_1245,plants,20,1,1,1,,"flora of south east asia and polynesia, but not papuasia",,
+QUEST-test,main,,quest_1306,plants,20,1,1,1,,"Flora of the Savage Islands, Western Sahara, or Trees of the Arabian Peninsula",,
+QUEST-test,main,,quest_1122,plants,5,1,1,1,,Flora found in South Sudan,,
+QUEST-test,main,,quest_957,plants,14,1,1,1,,Plants from Gough Island or the Prince Edwards Islands,,
+QUEST-test,main,,quest_1301,plants,18,1,1,1,,"Flora and Endemic Flora of the Cayman Islands, or Flora of the Netherlands Antilles.",,
+QUEST-test,main,,quest_978,plants,18,1,1,1,,"Plants that are native to Romania, but not Eastern Europe",,
+QUEST-test,main,,quest_1216,plants,18,1,1,1,,Trees from both southeastern and north-central United states but not from Eastern Canada.,,
+QUEST-test,main,,quest_1121,plants,15,1,1,1,,Endemic flora from England.,,
+QUEST-test,main,,quest_961,plants,14,1,1,1,,Moss or Monotypic plant orders,,
+QUEST-test,main,,quest_1105,plants,13,1,1,1,,Plants from the Poales family,,
+QUEST-test,main,,quest_969,plants,18,1,1,1,,Trees of New Guinea not found in Southeast Asia,,
+QUEST-test,main,,quest_904,plants,14,1,1,1,,what are some plants in Hinduism or Plant common names?,,
+QUEST-test,main,,quest_1191,plants,7,1,1,1,,Trees found in the United States,,
+QUEST-test,main,,quest_1052,plants,5,1,1,1,,Flora of Sierra Leone,,
+QUEST-test,main,,quest_1261,plants,19,1,1,1,,"Trees of Guanajuato, Sinaloa, and State of Mexico",,
+QUEST-test,main,,quest_1124,plants,7,1,1,1,,Guam plant,,
+QUEST-test,main,,quest_1188,plants,15,1,1,1,,Flora of southern South America that are both Flora of Australasia and Neotropical realm flora,,
+QUEST-test,main,,quest_1204,plants,19,1,1,1,,Flora of Indo-China that are also Trees of Peninsular Malaysia excluding Flora of Borneo,,
+QUEST-test,main,,quest_950,plants,18,1,1,1,,Plants from the Mississippian period or the Late Cretaceous period,,
+QUEST-test,main,,quest_1234,plants,18,1,1,1,,Drought tolerant plants that are not Flora of Mexico are used in Native American cuisine,,
+QUEST-test,main,,quest_1038,plants,7,1,1,1,,Monotypic Poaceae plants of Indomalesia,,
+QUEST-test,main,,quest_1208,plants,17,1,1,1,,Garden plants that are also Flora of Italy excluding Garden plants of Europe,,
+QUEST-test,main,,quest_1181,plants,7,1,1,1,,Flora of western South America that are also Flora of the Leeward Islands and the Dominican Republic,,
+QUEST-test,main,,quest_1249,plants,20,1,1,1,,"what are some Flora of India that are also of the Australasian, but not orchids of Malaya?",,
+QUEST-test,main,,quest_1042,plants,5,1,1,1,,Trees found in both Texas and Canada,,
+QUEST-test,main,,quest_915,plants,19,1,1,1,,Trees of Guanajuato or San Luis Potosí,,
+QUEST-test,main,,quest_1299,plants,19,1,1,1,,Plant families endemic to Australia or Boryaceae or Poales families,,
+QUEST-test,main,,quest_942,plants,20,1,1,1,,Plants from the Late Devonian period or Horsetails,,
+QUEST-test,main,,quest_1253,plants,18,1,1,1,,"Ornamental plants that are found in Caucasus, excluding the Transcaucasus.",,
+QUEST-test,main,,quest_1058,plants,5,1,1,1,,Orchids of Cambodia that are also in Australia,,
+QUEST-test,main,,quest_1255,plants,16,1,1,1,,"Endemic flora of Morocco or Algeria, or Monotypic Amaryllidaceae genera",,
+QUEST-test,main,,quest_1090,plants,16,1,1,1,,plants that are low light,,
+QUEST-test,main,,quest_963,plants,18,1,1,1,,Plants from Mississippi or from the Late Cretaceous period,,
+QUEST-test,main,,quest_1264,plants,19,1,1,1,,Maize varieties or Plum cultigens or cultivars that are food plants,,
+QUEST-test,main,,quest_929,plants,11,1,1,1,,What are Trees of Dominica or Campeche,,
+QUEST-test,main,,quest_1251,plants,18,1,1,1,,Flora from both Zimbabwe and Malawi but not flora from Mozambique.,,
+QUEST-test,main,,quest_1224,plants,18,1,1,1,,Non Canada flora and Trees of the Northwestern United States,,
+QUEST-test,main,,quest_917,plants,14,1,1,1,,Trees of Quintana Roo or Dominica,,
+QUEST-test,main,,quest_944,plants,18,1,1,1,,what are some Monotypic Liliales genera or Corsiaceae,,
+QUEST-test,main,,quest_1109,plants,19,1,1,1,,Korea's orchids,,
+QUEST-test,main,,quest_1298,plants,16,1,1,1,,"Crops originating from Bolivia, Uruguay or Argentina",,
+QUEST-test,main,,quest_1054,plants,9,1,1,1,,what are Monotypic rosid genera that are also Flora of Madagascar,,
+QUEST-test,main,,quest_1207,plants,20,1,1,1,,Flora of Japan that are also Flora of Northeast Asia excluding Flora of Korea,,
+QUEST-test,main,,quest_1102,plants,10,1,1,1,,Plants in the Brassicales family,,
+QUEST-test,main,,quest_966,plants,16,1,1,1,,"Plants that exist in Switzerland, but not in Southwestern Europe",,
+QUEST-test,main,,quest_938,plants,12,1,1,1,,Orchids of France or Lebanon,,
+QUEST-test,main,,quest_1227,plants,17,1,1,1,,Holarctic plants from the Cenozoic era but not the Paleogene period,,
+QUEST-test,main,,quest_1210,plants,18,1,1,1,,"Flora in India and Malesia, that exclude flora in Malaysia.",,
+QUEST-test,main,,quest_1293,plants,18,1,1,1,,"Plants from Guam or the Northern Mariana Islands, or Carnivorous plants of the Pacific",,
+QUEST-test,main,,quest_921,plants,11,1,1,1,,Asparagales families,,
+QUEST-test,main,,quest_1007,plants,10,1,1,1,,Orchids found in Oceania,,
+QUEST-test,main,,quest_999,plants,9,1,1,1,,what are some Epiphytic orchids of the Southeastern United States.,,
+QUEST-test,main,,quest_1129,plants,11,1,1,1,,Arecaceae are monotypic and afrotropical plants.,,
+QUEST-test,main,,quest_1220,plants,20,1,1,1,,"Garden plants from North America and the Eastern US, but not from Canada",,
+QUEST-test,main,,quest_1128,plants,8,1,1,1,,Flora of Greenland that is also in Europe and Korea,,
+QUEST-test,main,,quest_968,plants,12,1,1,1,,"Trees of Western Canada, but not Flora of the Western United States",,
+QUEST-test,main,,quest_948,plants,19,1,1,1,,list trees from jamaica or tabasco,,
+QUEST-test,main,,quest_1045,plants,14,1,1,1,,Flora of Ecuador that is also in Jamaica,,
+QUEST-test,main,,quest_1213,plants,18,1,1,1,,"Ornamental plants found in the Cascade Range, excluding the Klamath Mountains.",,
+QUEST-test,main,,quest_1297,plants,19,1,1,1,,"what are some Orchids of Honduras, French Guiana, of Suriname?",,
+QUEST-test,main,,quest_908,plants,19,1,1,1,,Orchids of Honduras or Costa Rica,,
+QUEST-test,main,,quest_1050,plants,19,1,1,1,,Tree North-Central United States and Mexico have in common,,
+QUEST-test,main,,quest_993,plants,19,1,1,1,,Orchids of Peru that are not in Ecuador,,
+QUEST-test,main,,quest_967,plants,18,1,1,1,,Trees of New Guinea excluding Trees of Malesia,,
+QUEST-test,main,,quest_1172,plants,5,1,1,1,,Bolivian trees that are also flora of western south america and the andes,,
+QUEST-test,main,,quest_1290,plants,20,1,1,1,,"what are some Crops originating from New Zealand, Bolivia, or from Argentina",,
+QUEST-test,main,,quest_976,plants,20,1,1,1,,"Endemic flora of Peninsular Malaysia, excluding trees",,
+QUEST-test,main,,quest_927,plants,20,1,1,1,,Trees found in Manitoba or Alberta,,
+QUEST-test,main,,quest_956,plants,18,1,1,1,,Trees of Quintana Roo or Guadeloupe,,
+QUEST-test,main,,quest_1236,plants,20,1,1,1,,"Orchids of Indonesia and Malaysia, excluding the Philippines.",,
+QUEST-test,main,,quest_1078,plants,9,1,1,1,,plants from Hinduism,,
+QUEST-test,main,,quest_1292,plants,20,1,1,1,,"Plants from the Line Islands, Kuwait, or Djibouti",,
+QUEST-test,main,,quest_1260,plants,19,1,1,1,,Sacred trees in Hinduism or Plants in religion or common names,,
+QUEST-test,main,,quest_1033,plants,10,1,1,1,,Orchids of Belize that are also in Western South America,,
+QUEST-test,main,,quest_986,plants,13,1,1,1,,"Plant life found in Finland, but not Russia",,
+QUEST-test,main,,quest_914,plants,19,1,1,1,,what are some Flora of the State of Mexico or Trees of the State of Mexico?,,

@@ -1,6 +1,6 @@
 """Modal job: Self-Repulsion (paper recipe) on Det and on the prefix17 schedule, with Det/prefix17/TLC10/EGI in the same job.
 
-PREREG_SR.md. One seed per call, 50 CoverageQA questions (30 DEV + 20 val_unseen). Run with profile modal-account-2.
+PREREG_SR.md. One seed per call, 50 CoverageQA questions (30 DEV + 20 val_unseen). Run with profile bien14112005.
 """
 import hashlib, json, os, sys
 from pathlib import Path

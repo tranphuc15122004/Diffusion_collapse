@@ -5,12 +5,12 @@ cd "$(dirname "$0")/.."
 modal_cli="${MODAL_CLI:-$HOME/bienkieu_env/bin/modal}"
 base=results/modal_pcd101
 version=v1
-jobs="modal-account-1:partner modal-account-3:four modal-account-2:replay"
+jobs="bien7a14112005:partner bienkieugiang:four bien14112005:replay"
 case "${1:-all}" in
     reference|nonstop|wait|paired)
         base=results/modal_pcd101_v2
         version=v2
-        jobs="modal-account-1:reference modal-account-3:wait modal-account-2:nonstop"
+        jobs="bien7a14112005:reference bienkieugiang:wait bien14112005:nonstop"
         ;;
 esac
 mkdir -p "$base"

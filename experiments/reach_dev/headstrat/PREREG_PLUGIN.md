@@ -5,7 +5,7 @@ Kỳ vọng từ cơ chế (RESULTS.md): tác dụng lớn hơn khi vị trí 0 
 
 Nhánh (cùng nhiễu ghép cặp, chỉ khác số ngẫu nhiên của vị trí 0): `egi_iid`, `egi_strat`, `tlc10_iid`, `tlc10_strat`.
 Dữ liệu: 50 câu (30 DEV + 20 val_unseen), seed 808, 909 trước; thêm 1212, 1313 nếu còn thời gian. test_unseen không mở.
-Máy: NVIDIA A30 (GPU2), LLaDA-8B-Instruct BF16, cùng revision và tham số sinh.
+Máy: NVIDIA A30 (GPU2, aiotlab), LLaDA-8B-Instruct BF16, cùng revision và tham số sinh.
 
 Giả thuyết (gộp seed trong câu, bootstrap 5.000 lần theo câu):
 - P1: egi_strat − egi_iid: ΔEH > 0 và Recall@8 > 0; Acc ≈ 0.

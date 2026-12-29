@@ -32,3 +32,14 @@ data.zip
 env_b200.sh
 
 overleaf_paper
+test/
+acl2027_paper/
+headlog/
+sr_cells/
+
+# OS / notebook artifacts and oversized uncompressed result dumps (compressed archives tracked)
+.DS_Store
+.ipynb_checkpoints/
+experiments/reach_dev/pool/scout_run/ket_qua_1card_2026-12-29/cells.jsonl
+experiments/reach_dev/pool/confirm/ket_qua_b200_2026-12-28/cells.jsonl
+

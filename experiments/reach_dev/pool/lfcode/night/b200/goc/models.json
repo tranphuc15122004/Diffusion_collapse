@@ -1,0 +1,11 @@
+{
+ "llada": "/workspace/storage-shared/nlp/users/phuctd8/models/LLaDA-8B-Instruct",
+ "dream": "/workspace/storage-shared/nlp/users/phuctd8/models/Dream-v0-Instruct-7B",
+ "scorer": "/workspace/storage-shared/nlp/users/phuctd8/models/bge-m3",
+ "dream_base": "/workspace/storage-shared/nlp/users/phuctd8/models/Dream-v0-Base-7B",
+ "qwen_base": "/workspace/storage-shared/models/Qwen2.5-7B",
+ "qwen": "/workspace/storage-shared/models/Qwen2.5-7B-Instruct",
+ "llada_base": "/workspace/storage-shared/nlp/users/phuctd8/models/LLaDA-8B-Base",
+ "llama_base": "/workspace/storage-shared/nlp/users/phuctd8/models/Llama-3.1-8B",
+ "llama": "/workspace/storage-shared/models/Llama-3.1-8B-Instruct"
+}

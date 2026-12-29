@@ -18,7 +18,7 @@ for check in {1..150}; do
         fi
     done
     if [ "$ready" = yes ]; then
-        "$modal_cli" run --profile modal-account-1 --name pcd101-v2-audit --write-result "$dir/report.partial" scripts/audit_modal_pcd_wait.py::report
+        "$modal_cli" run --profile bien7a14112005 --name pcd101-v2-audit --write-result "$dir/report.partial" scripts/audit_modal_pcd_wait.py::report
         grep -q '^## wait' "$dir/report.partial"
         grep -q '^## nonstop' "$dir/report.partial"
         mv "$dir/report.partial" "$dest"

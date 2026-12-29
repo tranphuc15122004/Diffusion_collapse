@@ -8,7 +8,7 @@
 
 Ba job Modal hoàn tất, mỗi job 30 câu CoverageQA DEV × 8 lượt × 32 bước. LLaDA-8B-Instruct revision `08b83a6feb34df1a6011b80c3c00c7563e963b07`, 64 vị trí, 2 vị trí mỗi bước, BF16, nhiệt độ 0,6, nucleus 0,95, xếp hạng trước nucleus. Hai job sinh dùng cùng model, NVIDIA L4, Torch 2.6.0+cu124, seed theo câu, prompt và tham số. Bản partner dùng `conditional_qz` theo commit `d04754c`, bản bốn nhóm dùng `four_group` trên cùng mã tích hợp. Cả hai dùng β = 4, δ = 0,02, sàn η = 0,05 từ bước t = 2, cửa sổ 5–8 bước. Job replay ép token và lịch LFstart2 gốc rồi tính lại logits trên L4.
 
-- [Partner](https://modal.com/apps/modal-account-1/main/ap-418ZlFWAvS8kzQiB5LGZOb) · [Bốn nhóm](https://modal.com/apps/modal-account-3/main/ap-c8y7sW14tJ5k2MQc3EsdO0) · [Replay](https://modal.com/apps/modal-account-2/main/ap-3ABGuQ45HZPG5FJ4sAhdGq)
+- [Partner](https://modal.com/apps/bien7a14112005/main/ap-418ZlFWAvS8kzQiB5LGZOb) · [Bốn nhóm](https://modal.com/apps/bienkieugiang/main/ap-c8y7sW14tJ5k2MQc3EsdO0) · [Replay](https://modal.com/apps/bien14112005/main/ap-3ABGuQ45HZPG5FJ4sAhdGq)
 - [Dữ liệu đã tải](../../../results/modal_pcd101/) · [Mã sinh](../../../scripts/modal_pcd_dev.py) · [Mã kiểm tra CPU](../../../scripts/audit_modal_pcd101.py) · [Kết quả chi tiết](../../../results/modal_pcd101/paired_audit.json)
 - [Bảng so sánh](../../../results/modal_pcd101/comparison.csv) · [Từng câu](../../../results/modal_pcd101/prompt_pairs.csv) · [Mọi bước có w dương](../../../results/modal_pcd101/positive_events.csv) · [Replay theo lượt](../../../results/modal_pcd101/replay/draws.csv)
 
@@ -103,9 +103,9 @@ $$
 
 | Job | Điểm w₀ cho 01 → 00 | Vai trò |
 |---|---|---|
-| [reference](https://modal.com/apps/modal-account-1/main/ap-DjpmYDB6mpGDPvaDArJH0B) | 0 | Luật partner, chạy lại với cùng cách ghép ngẫu nhiên |
-| [wait](https://modal.com/apps/modal-account-3/main/ap-PkW2rKOxlOwFGFaLlkgVnE) | ½ ℓ_L g_H | Ưu tiên chờ khi L có thể ghi token LEX trước R |
-| [nonstop](https://modal.com/apps/modal-account-2/main/ap-jBHzDR8VsChdRR4jJcmACl) | ½ ℓ_L g_H (1−e_R) | Giảm cường độ nếu R có xác suất STOP cao |
+| [reference](https://modal.com/apps/bien7a14112005/main/ap-DjpmYDB6mpGDPvaDArJH0B) | 0 | Luật partner, chạy lại với cùng cách ghép ngẫu nhiên |
+| [wait](https://modal.com/apps/bienkieugiang/main/ap-PkW2rKOxlOwFGFaLlkgVnE) | ½ ℓ_L g_H | Ưu tiên chờ khi L có thể ghi token LEX trước R |
+| [nonstop](https://modal.com/apps/bien14112005/main/ap-jBHzDR8VsChdRR4jJcmACl) | ½ ℓ_L g_H (1−e_R) | Giảm cường độ nếu R có xác suất STOP cao |
 
 Hệ số ½ giữ miền điểm [0, 0,5] như estimator cũ. ℓ_L và e_R lấy sau nucleus. Cả hai biến thể dùng θ₀ = 4w₀, z₀ = sigmoid(logit ρ₀ − θ₀) khi D₀₀ ≤ D₀₁ và dấu đủ tin cậy. Nếu bị chặn thì z₀ = ρ₀. Bài toán KL từng tầng giữ nguyên vì θ₀ cố định khi tối ưu ở một lịch sử. Nhánh mới không cần chờ đủ năm bước lịch sử. [Công thức trong mã](../../../src/pcd_wait.py) và [bộ chọn](../../../src/pcd_sampler.py).
 

@@ -1,0 +1,49 @@
+% Method section of OpenFirst, short version. Code: openfirst.py. Needs amsmath, graphicx, algorithm, algpseudocode.
+\section{OpenFirst}
+\label{sec:method}
+
+In a short answer, the first token largely settles which answer a draft gives. A confidence-ordered decoder writes this token almost last (step 31.6 of 32 on LLaDA, 31.9 on Dream), and eight drafts open with only 2.4 and 2.1 different tokens on average. OpenFirst writes the first token first, and has the model check the possible openings before any draft starts (Figure~\ref{fig:method}).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=.86\textwidth]{fig_method_short.pdf}
+\caption{One development question through the three steps (LLaDA). Left: the model's confidence in each first token, labeled with the answer it is completed to. Middle: the model's own check of that answer. Right: the chance that a draft opens with it. Tesla is a correct answer that the check rejects.}
+\label{fig:method}
+\end{figure*}
+
+\paragraph{List.} One pass over the empty canvas gives the distribution of the first token. We keep the content tokens inside top-$p$ $0.95$, at most 16, and call them the openings $V$.
+
+\paragraph{Check.} Two greedy passes complete each opening $v$ into a short answer $a_v$. The model then answers one question about it:
+\begin{quote}\small
+Question: \{$x$\}\\
+Proposed answer: \{$a_v$\}\\
+Check every condition in the question. Does the proposed answer meet all of them? Answer Yes or No.
+\end{quote}
+The score of the opening is $s(v)=\log P(\text{Yes})-\log P(\text{No})$.
+
+\paragraph{Open.} Each draft draws its first token from
+\begin{equation}
+  q(v)\propto\exp\bigl(\beta\,s(v)\bigr),\qquad v\in V,\quad \beta=4,
+  \label{eq:open}
+\end{equation}
+independently of the other drafts, and the decoder writes the rest as usual. % which decoder: chosen on the development set
+
+Confidence decides which openings are listed and plays no further part in the first token. In Figure~\ref{fig:method}, the model puts more than half of its probability on Toyota and Honda but answers No to both, so drafts practically never open with them. Chrysler has a probability of 1\% and opens about one draft in five.
+
+\paragraph{Open-ended requests.} A request for a poem has no answer to check. If fewer than half of the completions end within 12 tokens, we skip the check and set $s(v)=0$, which makes all openings equally likely.
+
+\paragraph{Cost.} With 16 openings, listing and checking take $1+2\cdot16+16=49$ sequences. We subtract them from the decoding budget of 256, so the eight drafts are written in 25 steps instead of 32. All settings are the same for both models.
+
+% Appendix
+\begin{algorithm}[t]
+\caption{OpenFirst}
+\label{alg:openfirst}
+\begin{algorithmic}[1]
+\Require question $x$, number of drafts $K$
+\State $V \gets$ likely first tokens on the empty canvas
+\State for each $v\in V$: $a_v \gets$ greedy completion of $v$, \; $s_v \gets \log P(\text{Yes}\mid x,a_v)-\log P(\text{No}\mid x,a_v)$
+\State $q \gets \operatorname{softmax}(\beta s)$
+\State for $k=1,\dots,K$: draw $v_k\sim q$, \; $y_k \gets \textsc{Decode}(x;\ \text{first token } v_k)$
+\State \Return $y_1,\dots,y_K$
+\end{algorithmic}
+\end{algorithm}

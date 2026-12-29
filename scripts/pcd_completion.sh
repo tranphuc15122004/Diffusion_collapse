@@ -17,9 +17,9 @@ stage=$1
 arm=${2:?select one arm}
 seed=${3:-101}
 case "$arm" in
-  safe|bound|boost) profile=modal-account-1 ;;
-  collision) profile=modal-account-3 ;;
-  joint|frontier) profile=modal-account-2 ;;
+  safe|bound|boost) profile=bien7a14112005 ;;
+  collision) profile=bienkieugiang ;;
+  joint|frontier) profile=bien14112005 ;;
   *) echo "Unknown arm" >&2; exit 2 ;;
 esac
 case "$stage:$seed" in
@@ -28,8 +28,8 @@ case "$stage:$seed" in
 esac
 # Keep follow-up seeds off the workspace closest to its monthly allowance.
 case "$seed" in
-  202) profile=modal-account-2 ;;
-  404) profile=modal-account-1 ;;
+  202) profile=bien14112005 ;;
+  404) profile=bien7a14112005 ;;
 esac
 dest="$base/$seed/$arm"
 mkdir -p "$base/logs" "$base/audits"

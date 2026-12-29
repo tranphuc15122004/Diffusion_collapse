@@ -155,8 +155,8 @@ Lúc 03:06 ngày 22/12/2026 (UTC+7), không còn app Modal đang chạy trên ba
 
 | Tài khoản | Compute tháng này (USD) | Tổng đo trước miễn giảm (USD) | Phải trả sau điều chỉnh (USD) |
 |---|---:|---:|---:|
-| modal-account-3 | 29,69 | 33,33 | 0 |
-| modal-account-1 | 5,23 | 8,30 | 0 |
-| modal-account-2 | 5,11 | 9,77 | 0 |
+| bienkieugiang | 29,69 | 33,33 | 0 |
+| bien7a14112005 | 5,23 | 8,30 | 0 |
+| bien14112005 | 5,11 | 9,77 | 0 |
 
 Mốc 30 USD được theo dõi theo chi phí vòng thí nghiệm và compute từng tài khoản. Tổng compute tháng của ba tài khoản đã vượt 30 USD từ trước vòng này. Tổng đo trước miễn giảm ở tài khoản chính bao gồm lưu trữ và lưu lượng mạng. Không nên mở thêm GPU trên tài khoản này trước khi hạn mức được làm mới.

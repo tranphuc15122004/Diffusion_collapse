@@ -1,0 +1,11 @@
+﻿id,priority,data,questions,models,seeds_or_repeats,conditions,jobs,K8_equivalents
+P-A,pilot,QAMPARI train 40 pairs,80,LLaDA-8B-Instruct|Dream-v0-Instruct-7B,1103,lead|hot_first|hot_j|hot_j_plus_1,640,640
+P-Q,pilot,QUEST test 4 x 10,40,LLaDA-8B-Instruct|Dream-v0-Instruct-7B,1103,det_post|egi_paper|tlc_off32|openfirst,320,320
+R,core,QAMPARI dev+test old shared b>1,83,LLaDA-8B-Instruct|Dream-v0-Instruct-7B,1201|1301,lead|hot_b|hot_b_plus_1,996,996
+T,core,CoverageQA eval,95,LLaDA-8B-Instruct|Dream-v0-Instruct-7B,1201|1301|1409,donor|early_visible|early_hidden|late_visible|late_hidden,2850,2850
+A,core,QAMPARI train 201 pairs,402,LLaDA-8B-Instruct|Dream-v0-Instruct-7B,1201|1301|1409,lead|hot_first|hot_j|hot_j_plus_1,9648,9648
+B,core,QAMPARI train 201 pairs,402,LLaDA-8B-Instruct|Dream-v0-Instruct-7B,1201|1301|1409,first_nontrivial,2412,2412
+F,controls,CoverageQA eval,95,LLaDA-8B-Instruct|Dream-v0-Instruct-7B,1201|1301|1409,first_beta0|first_beta2.5|entropy_beta0|entropy_beta2.5,2280,2280
+C,isolated_timing,CoverageQA eval fixed subset,40,LLaDA-8B-Instruct|Dream-v0-Instruct-7B,1201|1301|1409,listonly|openfirst|egi_paper|egi_paper_16|tlc_off32|tlc_off32_16,1440,1920
+Q,transfer,QUEST test 4 x 100,400,LLaDA-8B-Instruct|Dream-v0-Instruct-7B,1201|1301,det_post|egi_paper|tlc_off32|openfirst,6400,6400
+E,context,QAMPARI train later only,201,LLaDA-8B-Instruct|Dream-v0-Instruct-7B,1201|1301,lead|hot_first|hot_j|hot_j_plus_1,3216,3216
