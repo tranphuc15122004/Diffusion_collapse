@@ -95,3 +95,27 @@ Script kích hoạt venv và tự chuyển vào repo khi kiểm tra thành công
   - Đã vá lỗi `log_sel_entropy` khi gọi `generate_dream_semi_ar_batch` trong `scripts/run_benchmark.py`.
   - Đã pass **15/15** smoke infer (`Qwen2.5`, `Llama-3.1`, `Dream-v0`, `LLaDA-8B` qua `ar`, `entropy`, `maskgit_plus`, `semi_ar_b32`, `daedal`, `tlc`, `egi`, `strict_tpp`, `rac`, `peak_vram ~14.25–15.74 GB` trên B200 đang chia sẻ với `VLLM::EngineCore`).
   - Đã pass `scripts/evaluate_run.py` (`bge-m3` + `Mistral-7B-v0.3` PPL `bf16`).
+
+---
+
+## 8. Chạy gói bổ sung Block-Diffusion (`block_scout`)
+
+Gói đóng băng `experiments/reach_dev/pool/block_scout/scout_block_b200.tar.gz` (1.170 ô mới: `SDAR-8B-Chat-b32` trên CoverageQA + Infinity-Chat và `LLaDA2.0-mini` trên Infinity-Chat) được triển khai qua wrapper [run_block_scout_b200.sh](../scripts/run_block_scout_b200.sh). Không sửa trực tiếp các file bên trong `experiments/reach_dev/pool/block_scout/`.
+
+1. **Preflight trước khi chạy GPU** (kiểm checksum `SHA256SUMS`, kế hoạch 1.170 ô, 3 model local `SDAR-8B-Chat-b32` / `LLaDA2.0-mini` / `bge-m3`, `0` file `*.incomplete`, SHA-256 mã remote, CUDA BF16 và CPU selftest):
+   ```bash
+   bash scripts/run_block_scout_b200.sh preflight
+   ```
+2. **Chạy toàn bộ trong `tmux`** (hoặc chạy từng chặng `sdar`, `mini`, `report`, `pack`):
+   ```bash
+   tmux new -s block_scout
+   GPU=0 bash scripts/run_block_scout_b200.sh all
+   ```
+   - Có thể đặt `WORKERS=1` nếu VRAM trống hạn chế hoặc gặp OOM.
+   - Gọi lại cùng lệnh để tiếp tục (resume) vì từng ô được lưu nguyên tử trong `ket_qua_block/rows/`.
+3. **Cách ly runtime & proxy:**
+   - `run_all.sh` tự cài `transformers==4.52.4` vào `scout_block_b200/.runtime/sdar` và `transformers==4.57.6` vào `scout_block_b200/.runtime/mini`, giữ nguyên `diffu_venv` và PyTorch hệ thống.
+   - Wrapper dùng `B200_PROXY=http://10.30.154.118:80` cho bước `pip install --target` lần đầu, đồng thời giữ `NO_DOWNLOAD=1` (và worker offline) cho model Hugging Face.
+   - Đặt `B200_PROXY=""` nếu không cần proxy.
+4. **Kết quả đầu ra:**
+   - `/workspace/storage-shared/nlp/users/phuctd8/temp/scout_block_b200/ket_qua_block/ket_qua_block.tar.gz`

@@ -41,7 +41,6 @@ Từ thư mục temp, [kích hoạt môi trường và vào repo](B200_SERVER_RU
 | :--- | :--- | :--- |
 | `Qwen/Qwen2.5-7B` | `/workspace/storage-shared/models/Qwen2.5-7B` | AR Twin Base (Pair 1) |
 | `Qwen/Qwen2.5-7B-Instruct` | `/workspace/storage-shared/models/Qwen2.5-7B-Instruct` | AR Twin Instruct (Pair 1) |
-| `meta-llama/Meta-Llama-3.1-8B` | `/workspace/storage-shared/models/Llama-3.1-8B` | AR Twin Base (Pair 2) |
 | `meta-llama/Meta-Llama-3.1-8B-Instruct` | `/workspace/storage-shared/models/Llama-3.1-8B-Instruct` | AR Twin Instruct (Pair 2) |
 
 *(Ngoài ra `/workspace/storage-shared/models/` còn có `Ministral-3-*`, hiện không dùng trong protocol mặc định.)*
@@ -56,5 +55,6 @@ Từ thư mục temp, [kích hoạt môi trường và vào repo](B200_SERVER_RU
 | `GSAI-ML/LLaDA-8B-Instruct` | `/workspace/storage-shared/nlp/users/phuctd8/models/LLaDA-8B-Instruct` | dLLM Instruct (Pair 2) |
 | `BAAI/bge-m3` | `/workspace/storage-shared/nlp/users/phuctd8/models/bge-m3` | Evaluator Embedder |
 | `mistralai/Mistral-7B-v0.3` | `/workspace/storage-shared/nlp/users/phuctd8/models/Mistral-7B-v0.3` | Evaluator External PPL |
-| `inclusionAI/LLaDA2.0-mini` *(tùy chọn)* | `/workspace/storage-shared/nlp/users/phuctd8/models/LLaDA2.0-mini` | Block-Diffusion (Phase B/2D) |
-| `JetLM/SDAR-8B-Chat-b32` *(tùy chọn)* | `/workspace/storage-shared/nlp/users/phuctd8/models/SDAR-8B-Chat-b32` | Block-Diffusion (Phase B/2D, cần `transformers==4.52.4`) |
+| `meta-llama/Meta-Llama-3.1-8B` | `/workspace/storage-shared/nlp/users/phuctd8/models/Llama-3.1-8B` | AR Twin Base (Pair 2, đã tải sẵn) |
+| `inclusionAI/LLaDA2.0-mini` | `/workspace/storage-shared/nlp/users/phuctd8/models/LLaDA2.0-mini` | Block-Diffusion (`block_scout` B200 supplement qua `scripts/run_block_scout_b200.sh`, `.runtime/mini` dùng `transformers==4.57.6`) |
+| `JetLM/SDAR-8B-Chat-b32` | `/workspace/storage-shared/nlp/users/phuctd8/models/SDAR-8B-Chat-b32` | Block-Diffusion (`block_scout` B200 supplement qua `scripts/run_block_scout_b200.sh`, `.runtime/sdar` dùng `transformers==4.52.4`) |
