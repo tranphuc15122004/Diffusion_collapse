@@ -1,0 +1,9 @@
+# Local launcher state
+/run/halt-*
+/run/won-*
+/gpu/session
+/gpu/ready
+/gpu/out/
+
+# Rebuilt by go.sh from probe.py and items.jsonl
+/run/probe.tar.gz

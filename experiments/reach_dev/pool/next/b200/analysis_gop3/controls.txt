@@ -1,0 +1,46 @@
+llada: 301 questions, short by SCOUT's test 278, S16 277, R16 255, T16 285, T32 285, X16 298 with two answers | SCOUT 5.69 0.179 1.62 in real drafts, 5.87 0.150 1.37 in its table
+dream: 301 questions, short by SCOUT's test 291, S16 291, R16 284, T16 301, T32 301, X16 301 with two answers | SCOUT 9.68 0.236 2.68 in real drafts, 9.01 0.201 2.18 in its table
+== llada, 301 questions
+   SCOUT, real drafts                                                           5.69  0.179  1.62
+   SCOUT, its own table                                                         5.87  0.150  1.37
+   light: tree, check, formula                                                  7.08  0.203  2.04
+   without the check: tree, p^(1/4), the power law of published work            3.95  0.203  2.17
+   without the check: tree, p                                                   6.94  0.197  2.21
+   without the model's own chances: e^(2.5 s)                                   6.48  0.199  1.98
+   the favourite alone                                                          7.64  0.076  0.72
+   even shares among the answers marked Yes                                     5.09  0.194  1.89
+   even shares among all answers of the tree                                    2.77  0.168  1.75
+   without the tree: SCOUT's sixteen quick answers, written as they are         5.98  0.150  1.37
+   without the tree and the check: even shares among SCOUT's openings           2.09  0.119  1.16
+   for reference, drafts that are not independent: the eight best answers once   4.59  0.352  3.72
+   for reference, drafts that are not independent: the eight likeliest answers once, as in leaf enumeration   4.42  0.342  3.73
+== dream, 301 questions
+   SCOUT, real drafts                                                           9.68  0.236  2.68
+   SCOUT, its own table                                                         9.01  0.201  2.18
+   light: tree, check, formula                                                 10.50  0.242  2.50
+   without the check: tree, p^(1/4), the power law of published work            5.01  0.245  2.60
+   without the check: tree, p                                                   9.02  0.229  2.46
+   without the model's own chances: e^(2.5 s)                                   9.49  0.247  2.54
+   the favourite alone                                                         12.42  0.133  1.45
+   even shares among the answers marked Yes                                     6.52  0.271  2.84
+   even shares among all answers of the tree                                    3.44  0.204  2.13
+   without the tree: SCOUT's sixteen quick answers, written as they are         8.94  0.206  2.24
+   without the tree and the check: even shares among SCOUT's openings           2.58  0.161  1.76
+   for reference, drafts that are not independent: the eight best answers once   5.54  0.389  4.00
+   for reference, drafts that are not independent: the eight likeliest answers once, as in leaf enumeration   4.75  0.352  3.91
+== llada: some answers part behind token 1 in 91% of 285 questions; 53% of all answers are hidden from token 1; in 14% of the questions a right and a wrong answer share it
+   token 1 is certain in 3 of 301 questions: there SCOUT decides nothing, and the tree finds two answers in 1
+   answers part behind token 1: 243 questions, light minus SCOUT +1.77 (s.e. 1.00) accuracy, +0.033 (0.019) answers, +0.55 (0.26) recall
+   all answers part at token 1: 23 questions, light minus SCOUT -0.53 (s.e. 0.54) accuracy, -0.044 (0.043) answers, -0.25 (0.24) recall
+== dream: some answers part behind token 1 in 95% of 301 questions; 60% of all answers are hidden from token 1; in 18% of the questions a right and a wrong answer share it
+   token 1 is certain in 0 of 301 questions: there SCOUT decides nothing, and the tree finds two answers in 0
+   answers part behind token 1: 278 questions, light minus SCOUT +0.90 (s.e. 0.91) accuracy, +0.007 (0.021) answers, -0.19 (0.28) recall
+   all answers part at token 1: 13 questions, light minus SCOUT +0.00 (s.e. 0.00) accuracy, +0.000 (0.000) answers, +0.00 (0.00) recall
+== llada: real drafts, 301 questions, one seed
+   SCOUT   5.69  0.179  1.62 | seconds, median 4.78, mean 5.02 | 256 rows
+   light   6.81  0.199  2.02 | seconds, median 0.73, mean 1.23 | rows 91, calls 9 where the tree answers (266 questions) | minus SCOUT +1.12 (s.e. 0.86), +0.020 (0.020), +0.40 (0.25)
+   fast    7.06  0.166  1.78 | seconds, median 0.57, mean 1.09 | rows 73, calls 7 where the tree answers (266 questions) | minus SCOUT +1.37 (s.e. 0.94), -0.013 (0.020), +0.16 (0.22)
+== dream: real drafts, 301 questions, one seed
+   SCOUT   9.68  0.236  2.68 | seconds, median 4.38, mean 4.62 | 256 rows
+   light   10.47  0.256  2.66 | seconds, median 0.64, mean 0.77 | rows 95, calls 9 where the tree answers (291 questions) | minus SCOUT +0.79 (s.e. 0.88), +0.020 (0.023), -0.02 (0.25)
+   fast    10.88  0.216  2.20 | seconds, median 0.50, mean 0.65 | rows 73, calls 7 where the tree answers (291 questions) | minus SCOUT +1.20 (s.e. 0.94), -0.020 (0.023), -0.48 (0.29)

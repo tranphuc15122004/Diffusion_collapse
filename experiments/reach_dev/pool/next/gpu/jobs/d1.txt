@@ -1,0 +1,19 @@
+"""Light check of the chosen version (rule.json) on questions of half A that took no part in the choice: real drafts, one seed, the locked SCOUT and the new version. Prompts only."""
+import hashlib, json, time
+from pathlib import Path
+from experiments.reach_dev.pool.next import method as M, write as W
+from experiments.reach_dev.pool.qampari.plan import ASK
+SEED, DATA, PART = 1403, 'dev50', (150, 250)
+
+def main(kit, name):
+    rule = json.load(open('rule.json')); path = Path(f'out/d1_{name}.jsonl'); start = time.time()
+    rows = [r for r in map(json.loads, open('questions_dev.jsonl')) if r['half'] == 'A']; rows = sorted(rows, key=lambda r: hashlib.sha256(r['id'].encode()).hexdigest())[slice(*PART)]
+    done = {(json.loads(l)['id'], json.loads(l)['arm']) for l in open(path)} if path.exists() else set()
+    with open(path, 'a') as f:
+        for k, r in enumerate(rows):
+            item = dict(id=r['id'], split='dev', dataset='coverageqa', question=f"{r['question']} {ASK}")
+            for arm in ('scout', 'branch'):
+                if (r['id'], arm) in done: continue
+                t = time.time(); row = W.draft(kit, item, SEED, DATA, None) if arm == 'scout' else M.drafts(kit, item, SEED, DATA, rule)
+                f.write(json.dumps(dict(id=r['id'], arm=arm, seed=SEED, texts=row['texts'], kind=row['kind'], look_rows=row['look_rows'], nfe=row.get('nfe'), seconds=round(time.time() - t, 2), pick=row.get('pick'), table=row.get('table')), ensure_ascii=False) + '\n'); f.flush()
+            if k % 10 == 0: print(name, 'd1', k, '/', len(rows), round(time.time() - start), 's', flush=True)

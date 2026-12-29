@@ -1,0 +1,17 @@
+llada: 301 questions, short by SCOUT's test 278, S16 277, R16 255, T16 285, T32 285, X16 298 with two answers | SCOUT 5.69 0.179 1.62 in real drafts, 5.87 0.150 1.37 in its table
+dream: 301 questions, short by SCOUT's test 291, S16 291, R16 284, T16 301, T32 301, X16 301 with two answers | SCOUT 9.68 0.236 2.68 in real drafts, 9.01 0.201 2.18 in its table
+32 versions with SCOUT's formula on complete answers, 3 of them raise accuracy and recall on both models
+  X16 G1 conditions~+dialog~+list:2 p^(1/4) e^(2.5 s)   159 rows 13 calls | llada 5.94 0.201 1.98 (+0.07 +0.022 +0.36) | dream 10.06 0.286 3.06 (+0.39 +0.050 +0.38) | weakest gain +0.11 s.e.
+  X16 G1 conditions+dialog+list:2   p^(1/4) e^(2.5 s)   159 rows 20 calls | llada 5.92 0.204 2.02 (+0.06 +0.025 +0.40) | dream 10.09 0.287 3.07 (+0.42 +0.051 +0.39) | weakest gain +0.08 s.e.
+  X16 G1 conditions~+list:4         p^(1/4) e^(2.5 s)   146 rows 12 calls | llada 5.88 0.199 1.99 (+0.02 +0.020 +0.37) | dream 10.39 0.270 2.87 (+0.71 +0.034 +0.19) | weakest gain +0.03 s.e.
+  X16 G1 conditions~+list:8         p^(1/4) e^(2.5 s)   150 rows 12 calls | llada 5.80 0.197 1.96 (-0.06 +0.018 +0.33) | dream 9.83 0.270 2.86 (+0.16 +0.034 +0.18) | weakest gain -0.09 s.e.
+  X16 G1 list:2                     p^(1/4) e^(2.5 s)   128 rows 11 calls | llada 6.33 0.155 1.61 (+0.47 -0.024 -0.02) | dream 11.82 0.243 2.63 (+2.14 +0.007 -0.05) | weakest gain -0.19 s.e.
+  X16 G1 list:8                     p^(1/4) e^(2.5 s)   134 rows 11 calls | llada 5.71 0.164 1.72 (-0.16 -0.016 +0.10) | dream 11.11 0.244 2.59 (+1.43 +0.008 -0.09) | weakest gain -0.32 s.e.
+  X16 G1 list:16                    p^(1/4) e^(2.5 s)   142 rows 12 calls | llada 5.90 0.169 1.79 (+0.04 -0.010 +0.17) | dream 10.70 0.247 2.59 (+1.02 +0.011 -0.09) | weakest gain -0.32 s.e.
+  X16 G1 list:4                     p^(1/4) e^(2.5 s)   130 rows 11 calls | llada 5.82 0.162 1.68 (-0.05 -0.017 +0.06) | dream 11.64 0.241 2.58 (+1.96 +0.005 -0.10) | weakest gain -0.39 s.e.
+  light: T16 G1 conditions~+dialog~+list:2 p^(1/4) e^(2.5 s)    94 rows  9 calls | llada 7.08 0.203 2.04 (+1.22 +0.024 +0.42) | dream 10.50 0.242 2.50 (+0.83 +0.006 -0.18) | weakest gain -0.68 s.e.
+  fast: T16 G1 list:8                     p^(1/4) e^(2.5 s)    73 rows  7 calls | llada 7.30 0.168 1.79 (+1.43 -0.012 +0.16) | dream 11.23 0.217 2.29 (+1.55 -0.019 -0.39) | weakest gain -1.50 s.e.
+  light, if the tree alone decided (G2): T16 G2 conditions~+dialog~+list:2 p^(1/4) e^(2.5 s)    94 rows  9 calls | llada 7.49 0.216 2.22 (+1.62 +0.037 +0.59) | dream 10.61 0.245 2.52 (+0.94 +0.009 -0.16) | weakest gain -0.59 s.e.
+  only to show, best bar: X16 G1 conditions+dialog+list:2   gamma 1.2           159 rows 20 calls | llada 5.69 0.157 1.60 (-0.18 -0.023 -0.02) | dream 9.70 0.253 2.73 (+0.02 +0.017 +0.05) | weakest gain -0.22 s.e.
+  only to show, best cover: X16 G1 list:2                     K 8 lam 0.8         128 rows 11 calls | llada 5.77 0.177 1.82 (-0.10 -0.002 +0.19) | dream 10.18 0.272 2.91 (+0.50 +0.036 +0.23) | weakest gain -0.12 s.e.
+THE RULE TAKES X16 G1 conditions~+list:4         p^(1/4) e^(2.5 s)   146 rows 12 calls | llada 5.88 0.199 1.99 (+0.02 +0.020 +0.37) | dream 10.39 0.270 2.87 (+0.71 +0.034 +0.19) | weakest gain +0.03 s.e.

@@ -1,0 +1,10 @@
+rows: {'A decode llada': 150, 'A decode dream': 150, 'A lists dream': 301, 'A lists llada': 301, 'open tree dream': 30, 'open tree llada': 30, 'B lists dream': 325, 'B lists llada': 325}
+llada: open-ended prompts that the test leaves to SCOUT: 21 of 30
+llada: open-ended prompts with two finished answers in 48 rows: 18 of 30
+llada: open-ended prompts with two finished answers in 112 rows: 22 of 30
+   130 questions, decoded behind the branch point 9.13 0.269 2.78 in 1.73 s | written straight 7.79 0.238 2.64 in 0.72 s | decoding adds +1.35 (s.e. 0.93) +0.031 (0.033) +0.14 (0.30)
+dream: open-ended prompts that the test leaves to SCOUT: 25 of 30
+dream: open-ended prompts with two finished answers in 48 rows: 14 of 30
+dream: open-ended prompts with two finished answers in 112 rows: 20 of 30
+   145 questions, decoded behind the branch point 10.60 0.228 2.28 in 3.13 s | written straight 10.60 0.269 2.75 in 0.65 s | decoding adds +0.00 (s.e. 0.70) -0.041 (0.026) -0.47 (0.31)
+now: choose.py judges | controls | choose experiments/reach_dev/pool/next/b200/gop

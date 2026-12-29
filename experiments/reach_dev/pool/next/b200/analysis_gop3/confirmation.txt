@@ -1,0 +1,25 @@
+== llada: 325 questions, 304 answered from the tree
+   SCOUT        5.08  0.142  1.54 in real drafts, 5.07  0.110  1.11 in its table
+   new version  6.70  0.190  2.04
+   new minus SCOUT, accuracy: +1.628 [+0.117, +3.248]
+   new minus SCOUT, different right answers: +0.048 [+0.007, +0.095]
+   new minus SCOUT, recall at 8: +0.506 [+0.094, +0.940]
+   different right answers at equal numbers of right drafts: +0.008 [-0.009, +0.025]
+   this model: PASSES | accuracy is higher beyond doubt
+== dream: 325 questions, 314 answered from the tree
+   SCOUT        8.58  0.209  2.32 in real drafts, 8.39  0.197  2.16 in its table
+   new version  10.50  0.279  2.98
+   new minus SCOUT, accuracy: +1.919 [+0.093, +3.813]
+   new minus SCOUT, different right answers: +0.070 [+0.018, +0.125]
+   new minus SCOUT, recall at 8: +0.661 [+0.062, +1.324]
+   different right answers at equal numbers of right drafts: +0.018 [-0.001, +0.043]
+   this model: PASSES | accuracy is higher beyond doubt
+== llada: real drafts, 325 questions, one seed
+   SCOUT   5.08  0.142  1.54 | seconds, median 4.73, mean 4.76 | 256 rows
+   light   6.92  0.163  1.81 | seconds, median 0.72, mean 1.04 | rows 90, calls 9 where the tree answers (300 questions) | minus SCOUT +1.85 (s.e. 0.89), +0.022 (0.025), +0.28 (0.23)
+   fast    7.50  0.145  1.62 | seconds, median 0.56, mean 0.91 | rows 73, calls 7 where the tree answers (300 questions) | minus SCOUT +2.42 (s.e. 0.99), +0.003 (0.024), +0.08 (0.23)
+== dream: real drafts, 325 questions, one seed
+   SCOUT   8.58  0.209  2.32 | seconds, median 4.46, mean 4.50 | 256 rows
+   light   10.77  0.228  2.57 | seconds, median 0.62, mean 0.83 | rows 95, calls 9 where the tree answers (314 questions) | minus SCOUT +2.19 (s.e. 0.96), +0.018 (0.021), +0.26 (0.25)
+   fast    11.38  0.209  2.40 | seconds, median 0.50, mean 0.67 | rows 73, calls 7 where the tree answers (314 questions) | minus SCOUT +2.81 (s.e. 1.07), +0.000 (0.023), +0.08 (0.29)
+ACCEPTED

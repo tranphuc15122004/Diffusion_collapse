@@ -1,0 +1,12 @@
+{
+ "passed": true,
+ "rule": {
+  "gate": "G1",
+  "rows": 112,
+  "most": 16,
+  "judge": "conditions~+list:4",
+  "T": 4.0,
+  "beta": 2.5,
+  "write": "straight"
+ }
+}
