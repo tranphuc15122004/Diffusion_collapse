@@ -1,7 +1,11 @@
-# Tài liệu nghiên cứu hiện hành · Kế hoạch Nâng cấp ACL Main `4.5/5` (`2026-12-28`)
+# Tài liệu nghiên cứu hiện hành · Kế hoạch Đã Khóa ACL Main `4.0–4.5/5` (`2026-12-29`)
 
-> **★ Điểm bắt đầu mới nhất (Active Plan):** **[`acl_45_upgrade_plan_2026-12-28/README.md`](acl_45_upgrade_plan_2026-12-28/README.md)** — Bộ kế hoạch đầy đủ, thống nhất (`01 → 05`) từ **Paper Story / Core Insight (`REFT+EGI+FFS`)**, **Thuật toán `v2` (`UPGRADE-PROBE`)**, **Thực nghiệm `#0–#6` + Ma trận Dataset/Model (`2× B200`)**, **Lịch chạy 3 Batch** cho tới **Blueprint 8 trang ACL & Verification Gate** để viết lại và nộp bài.
-> - **Hồ sơ phản biện & biểu quyết 3 bên gốc:** [`acl2027_final_execution_plan_2026-12-28/README.md`](acl2027_final_execution_plan_2026-12-28/README.md)
+> **★ Điểm bắt đầu mới nhất (Active Locked Plan):** **[`locked_research_plan_2026-12-29/README.md`](locked_research_plan_2026-12-29/README.md)** — Nguồn chân lý duy nhất hợp nhất kết quả thẩm định song song **Gemini Neon × Astra 6.3 (`gpt-6.3-astra`)** (`2–0` đồng thuận) dựa trên bản thảo Overleaf 29/12, kế hoạch 28/12 và kiểm toán log Codex CLI 29/12:
+> - **Câu chuyện Insight & Khung 8 trang ACL Main:** [`locked_research_plan_2026-12-29/01_CORE_INSIGHT_AND_PAPER_STORY.md`](locked_research_plan_2026-12-29/01_CORE_INSIGHT_AND_PAPER_STORY.md)
+> - **Đặc tả Thuật toán `v2` (`OPB-0` / `OPB+Gate` / `Deep-2-Fixed`) & Rung-1 Shoot-out:** [`locked_research_plan_2026-12-29/02_ALGORITHM_V2_AND_SHOOTOUT_SPEC.md`](locked_research_plan_2026-12-29/02_ALGORITHM_V2_AND_SHOOTOUT_SPEC.md)
+> - **Vá lỗi nền `#0`, Ma trận Thực nghiệm (`E1–E4`), Cổng `PASS/PIVOT/ABORT` & Runbook `2× B200`:** [`locked_research_plan_2026-12-29/03_FORENSIC_FIXES_EXPERIMENTS_AND_RUNBOOK.md`](locked_research_plan_2026-12-29/03_FORENSIC_FIXES_EXPERIMENTS_AND_RUNBOOK.md)
+> - **Gói phản biện & kiểm toán log Codex CLI 29/12:** [`acl2027_theme_review_2026-12-29/REVIEW_VI.md`](acl2027_theme_review_2026-12-29/REVIEW_VI.md) · [`acl2027_theme_review_2026-12-29/METHOD_VI.md`](acl2027_theme_review_2026-12-29/METHOD_VI.md) · [`ACL_BLIND_REVIEW_2026-12-29_VI.md`](ACL_BLIND_REVIEW_2026-12-29_VI.md)
+> - **Kế hoạch 28/12 (Superseded by `2026-12-29`):** [`acl_45_upgrade_plan_2026-12-28/README.md`](acl_45_upgrade_plan_2026-12-28/README.md) · [`acl2027_final_execution_plan_2026-12-28/README.md`](acl2027_final_execution_plan_2026-12-28/README.md)
 > - **Phản biện mù Vòng 1 / Vòng 2:** [`peer_review_2026-12-28/00_AREA_CHAIR_META_REVIEW.md`](peer_review_2026-12-28/00_AREA_CHAIR_META_REVIEW.md) · [`peer_review_round2_2026-12-28/00_AREA_CHAIR_META_REVIEW_ROUND2.md`](peer_review_round2_2026-12-28/00_AREA_CHAIR_META_REVIEW_ROUND2.md)
 > - **Hạ tầng server `2× B200`:** [`B200_SERVER_PATHS.md`](B200_SERVER_PATHS.md) · [`B200_SERVER_RUNBOOK.md`](B200_SERVER_RUNBOOK.md)
 
