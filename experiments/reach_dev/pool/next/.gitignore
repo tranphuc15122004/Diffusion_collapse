@@ -7,3 +7,8 @@
 
 # Rebuilt by go.sh from probe.py and items.jsonl
 /run/probe.tar.gz
+
+# Run archives and rows of single questions stay on the computers of the authors
+b200_*.tar.gz
+/b200/gop/*.jsonl
+/b200/gop_B/*.jsonl
