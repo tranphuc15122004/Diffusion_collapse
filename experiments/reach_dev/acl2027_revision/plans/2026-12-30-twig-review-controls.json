@@ -1,0 +1,140 @@
+{
+  "study": "twig-review-controls",
+  "version": 1,
+  "status": "proposed_before_new_inference",
+  "source_commit": "a5439cb",
+  "unit": "question",
+  "models": {
+    "llada": [
+      "GSAI-ML/LLaDA-8B-Instruct",
+      "08b83a6feb34df1a6011b80c3c00c7563e963b07"
+    ],
+    "dream": [
+      "Dream-org/Dream-v0-Instruct-7B",
+      "05334cb9faaf763692dcf9d8737c642be2b2a6ae"
+    ]
+  },
+  "datasets": {
+    "q": {
+      "questions": 496,
+      "seeds": [
+        909,
+        1010
+      ],
+      "batches_per_generator": 1984
+    },
+    "covtest": {
+      "questions": 95,
+      "seeds": [
+        404,
+        505,
+        606,
+        707,
+        808
+      ],
+      "batches_per_generator": 950
+    }
+  },
+  "K": 8,
+  "short_canvas": 64,
+  "steps": 32,
+  "precision": "bf16",
+  "prompt_mode": "chat_template",
+  "new_generator": {
+    "id": "prefix_t1",
+    "parent": "lead",
+    "prefix_priority_positions": 16,
+    "draw_positions": "all",
+    "draw_temperature": 1,
+    "top_p": 0.95,
+    "top_k": null,
+    "rank_temperature": 0.6,
+    "rank_apply_top_p": false,
+    "role_signal_temperature": 0.6,
+    "role_signal_top_p": 0.95
+  },
+  "frozen_comparators": [
+    "lead",
+    "twig",
+    "no_tree",
+    "det_post",
+    "egi_paper",
+    "egi_check",
+    "openfirst",
+    "tlc_off32"
+  ],
+  "verifier": {
+    "source_priority": [
+      "prefix_t1",
+      "egi_paper",
+      "lead"
+    ],
+    "prompt": "conditions~",
+    "log_odds_decimals": 3,
+    "clip": [
+      -6.9,
+      6.9
+    ],
+    "invalid_score": -6.9,
+    "proposal_mass": "empirical_frequency",
+    "resampling": "iid_with_replacement_conditional_on_pool",
+    "pool_size": 8,
+    "derived_pool_sizes": [
+      4,
+      16
+    ],
+    "laws": [
+      "neutral",
+      "checked"
+    ],
+    "report": "exact_conditional_expectations"
+  },
+  "primary_contrast": {
+    "left": "twig",
+    "right": "prefix_t1",
+    "estimands": {
+      "q": "raw_distinct_correct_at_8",
+      "covtest": "matched_distinct_correct_at_8"
+    },
+    "family_alpha": 0.05,
+    "adjustment": "bonferroni",
+    "two_sided_interval": 0.975
+  },
+  "inference": {
+    "random_generator": "numpy.default_rng",
+    "seed": 0,
+    "bootstrap_replicates": 10000,
+    "replay_replicates": 20000,
+    "interval": "paired_percentile",
+    "descriptive_interval": 0.95,
+    "average": "seed_or_seed_pairs_then_models_within_question",
+    "decoder_matching": "all_seed_pairs",
+    "intervention_matching": "same_seed_same_passages",
+    "keep_uninformative_ties": true
+  },
+  "archived_timing": {
+    "pairs": 201,
+    "members": 2,
+    "seeds": [
+      1201,
+      1301
+    ],
+    "arms": [
+      "t1_early",
+      "t1_hidden",
+      "t1_late",
+      "b_early",
+      "b_hidden",
+      "b_late"
+    ],
+    "expected_records": 9648
+  },
+  "benchmark": {
+    "questions": "clock",
+    "count": 24,
+    "warmups": 2,
+    "repetitions": 3,
+    "workers_per_card": 1
+  },
+  "progress_every_batches": 50
+}

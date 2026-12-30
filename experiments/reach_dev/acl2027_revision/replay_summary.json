@@ -1,0 +1,180 @@
+{
+  "arm_order": [
+    "early_visible",
+    "late_visible",
+    "early_hidden",
+    "late_hidden"
+  ],
+  "batches_per_model": 190,
+  "intervals": "mean, lower, upper. 20000 paired question bootstraps, RNG 0",
+  "llada": {
+    "accuracy_pct": [
+      61.05263,
+      62.23684,
+      55.46053,
+      57.10526
+    ],
+    "distinct": [
+      1.49474,
+      1.16842,
+      1.10526,
+      1.03158
+    ],
+    "draw_early_visible": {
+      "eligible": 122,
+      "matched": [
+        0.18987,
+        0.08115,
+        0.31062
+      ]
+    },
+    "show_early_draw": {
+      "eligible": 114,
+      "matched": [
+        0.10931,
+        0.04657,
+        0.17985
+      ]
+    },
+    "show_late_draw": {
+      "eligible": 115,
+      "matched": [
+        0.03559,
+        0.0005,
+        0.06877
+      ]
+    },
+    "draw_early_hidden": {
+      "eligible": 114,
+      "matched": [
+        0.08205,
+        0.00244,
+        0.16692
+      ]
+    },
+    "common_four": {
+      "eligible": 108,
+      "distinct": [
+        1.13573,
+        0.95996,
+        1.03125,
+        0.95041
+      ],
+      "draw_early_visible": [
+        0.17577,
+        0.07729,
+        0.28361
+      ],
+      "draw_early_hidden": [
+        0.08085,
+        0.00165,
+        0.16571
+      ],
+      "show_early_draw": [
+        0.10448,
+        0.04325,
+        0.17328
+      ],
+      "matched_interaction": [
+        0.09492,
+        0.03404,
+        0.16335
+      ],
+      "raw_interaction": [
+        0.25263,
+        0.12632,
+        0.38947
+      ],
+      "accuracy_pp_interaction": [
+        0.46053,
+        -5.19737,
+        6.25
+      ]
+    }
+  },
+  "dream": {
+    "accuracy_pct": [
+      59.86842,
+      63.55263,
+      38.15789,
+      48.61842
+    ],
+    "distinct": [
+      1.53684,
+      1.30526,
+      0.88947,
+      0.96842
+    ],
+    "draw_early_visible": {
+      "eligible": 132,
+      "matched": [
+        0.17787,
+        0.05247,
+        0.30823
+      ]
+    },
+    "show_early_draw": {
+      "eligible": 98,
+      "matched": [
+        0.13995,
+        0.06907,
+        0.21696
+      ]
+    },
+    "show_late_draw": {
+      "eligible": 106,
+      "matched": [
+        0.06699,
+        0.01357,
+        0.12582
+      ]
+    },
+    "draw_early_hidden": {
+      "eligible": 98,
+      "matched": [
+        0.01464,
+        -0.04709,
+        0.07654
+      ]
+    },
+    "common_four": {
+      "eligible": 97,
+      "distinct": [
+        0.99464,
+        0.88725,
+        0.86767,
+        0.85303
+      ],
+      "draw_early_visible": [
+        0.10739,
+        0.03575,
+        0.18236
+      ],
+      "draw_early_hidden": [
+        0.01464,
+        -0.04709,
+        0.07654
+      ],
+      "show_early_draw": [
+        0.12697,
+        0.0645,
+        0.19426
+      ],
+      "matched_interaction": [
+        0.09274,
+        0.03276,
+        0.15583
+      ],
+      "raw_interaction": [
+        0.31053,
+        0.17882,
+        0.45263
+      ],
+      "accuracy_pp_interaction": [
+        6.77632,
+        2.30263,
+        11.25
+      ]
+    }
+  }
+}
