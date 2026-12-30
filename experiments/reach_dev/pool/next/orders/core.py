@@ -22,8 +22,8 @@ def row(state):
     return out
 
 
-def grow(net, prompt, rule, limit, wide=B.WIDE):
-    """[dict(ids, logp, used, ended)], in the order found. used: the number of the row that led to the answer, so that the tree cut at n rows is the tree that n rows grow"""
+def grow(net, prompt, rule, limit, wide=B.WIDE, rest=None):
+    """[dict(ids, logp, used, ended)], in the order found. used: the number of the row that led to the answer, so that the tree cut at n rows is the tree that n rows grow. rest: a list that gets the unfinished canvases (state, logp)"""
     pick, left, found, used, stops = RULES[rule], {}, [], 0, list(opening.STOPS)
 
     def chances(z):
@@ -63,4 +63,5 @@ def grow(net, prompt, rule, limit, wide=B.WIDE):
         take = sorted(left, key=lambda s: -left[s])[:min(wide, limit - used)]; z = net([prompt + row(s) for s in take])[:, len(prompt):len(prompt) + B.SHOWN]
         for r, (s, c) in enumerate(zip(take, chances(z))): read(s, left.pop(s), used + 1 + r, *c)
         used += len(take)
+    if rest is not None: rest += left.items()
     return found

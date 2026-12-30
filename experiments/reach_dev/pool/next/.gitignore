@@ -12,3 +12,16 @@
 b200_*.tar.gz
 /b200/gop/*.jsonl
 /b200/gop_B/*.jsonl
+/open/out/
+/open/next.tar.gz
+/open/*.sh
+/open/checks_dev.jsonl
+/open/open_val.jsonl
+/unified/questions.jsonl
+/unified/gold.json
+/unified/have.jsonl.gz
+/unified/stored.jsonl.gz
+/unified/stored_long.json
+/unified/clock.json
+/rate/texts.jsonl
+/rate/key.json.gz

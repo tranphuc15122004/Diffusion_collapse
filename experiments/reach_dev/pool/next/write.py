@@ -73,6 +73,6 @@ def draft(kit, item, seed, data, table, used=0):
         with patch.object(openfirst, 'Table', lambda *a, **k: table), patch.object(openfirst, 'OpenFirst', new):
             row = go()
     for x, j in zip(row['ids'], writers[0].pick):
-        if j >= 0 and x[:len(table.paths[j])] != table.paths[j]:
+        if j >= 0 and any(p not in (-1, t) for t, p in zip(x, table.paths[j])):  # -1: a cell that this leaf leaves open
             raise RuntimeError('a draft did not write the answer it drew')
     return dict(row, pick=writers[0].pick)
