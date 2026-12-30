@@ -1,6 +1,10 @@
-# Tài liệu nghiên cứu hiện hành · Kế hoạch Đã Khóa ACL Main `4.0–4.5/5` (`2026-12-29`)
+# Tài liệu nghiên cứu · ACL 2027
 
-> **★ Điểm bắt đầu mới nhất (Active Locked Plan):** **[`locked_research_plan_2026-12-29/README.md`](locked_research_plan_2026-12-29/README.md)** — Nguồn chân lý duy nhất hợp nhất kết quả thẩm định song song **Gemini Neon × Astra 6.3 (`gpt-6.3-astra`)** (`2–0` đồng thuận) dựa trên bản thảo Overleaf 29/12, kế hoạch 28/12 và kiểm toán log Codex CLI 29/12:
+**Thí nghiệm bổ sung cho TWIG · 30/12/2026** — Bắt đầu từ [kế hoạch dành cho đồng tác giả](twig_experiments_2026-12-30/README.md). Xem [đặc tả triển khai](twig_experiments_2026-12-30/01_implementation.md), [phân tích và kiểm tra độ vững](twig_experiments_2026-12-30/02_analysis.md), [hướng dẫn chạy](twig_experiments_2026-12-30/03_runbook.md) và [cấu hình thí nghiệm](twig_experiments_2026-12-30/protocol.json). Có thể kiểm tra dữ liệu ngay trên CPU. Cần triển khai chương trình chạy trước khi thực hiện các thí nghiệm mới.
+
+## Kế hoạch ngày 29/12/2026
+
+> [`locked_research_plan_2026-12-29/README.md`](locked_research_plan_2026-12-29/README.md) tổng hợp kết quả thẩm định bản thảo Overleaf 29/12, kế hoạch 28/12 và kiểm toán log Codex CLI 29/12.
 > - **Câu chuyện Insight & Khung 8 trang ACL Main:** [`locked_research_plan_2026-12-29/01_CORE_INSIGHT_AND_PAPER_STORY.md`](locked_research_plan_2026-12-29/01_CORE_INSIGHT_AND_PAPER_STORY.md)
 > - **Đặc tả Thuật toán `v2` (`OPB-0` / `OPB+Gate` / `Deep-2-Fixed`) & Rung-1 Shoot-out:** [`locked_research_plan_2026-12-29/02_ALGORITHM_V2_AND_SHOOTOUT_SPEC.md`](locked_research_plan_2026-12-29/02_ALGORITHM_V2_AND_SHOOTOUT_SPEC.md)
 > - **Vá lỗi nền `#0`, Ma trận Thực nghiệm (`E1–E4`), Cổng `PASS/PIVOT/ABORT` & Runbook `2× B200`:** [`locked_research_plan_2026-12-29/03_FORENSIC_FIXES_EXPERIMENTS_AND_RUNBOOK.md`](locked_research_plan_2026-12-29/03_FORENSIC_FIXES_EXPERIMENTS_AND_RUNBOOK.md)
