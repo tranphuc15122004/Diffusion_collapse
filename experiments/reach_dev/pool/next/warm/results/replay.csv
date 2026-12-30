@@ -1,0 +1,22 @@
+model,contrast,questions,estimate,lo,hi
+llada,"tương tác, cùng số câu đúng",95,0.09492,0.03404,0.16335
+dream,"tương tác, cùng số câu đúng",95,0.09274,0.03276,0.15583
+pooled,"tương tác, cùng số câu đúng",95,0.09383,0.05212,0.13855
+llada,"tương tác, luôn hai câu đúng",95,0.04569,0.01435,0.08178
+dream,"tương tác, luôn hai câu đúng",95,0.03187,0.00207,0.06322
+pooled,"tương tác, luôn hai câu đúng",95,0.03878,0.01659,0.0626
+llada,"tương tác, bỏ câu về quốc gia",47,0.14384,0.04122,0.26436
+dream,"tương tác, bỏ câu về quốc gia",47,0.02964,-0.03977,0.1017
+pooled,"tương tác, bỏ câu về quốc gia",47,0.08674,0.02077,0.15897
+llada,"rút sớm trừ rút muộn, cùng seed",95,0.18987,0.08115,0.31062
+dream,"rút sớm trừ rút muộn, cùng seed",95,0.17787,0.05247,0.30823
+pooled,"rút sớm trừ rút muộn, cùng seed",95,0.18387,0.09579,0.27988
+llada,"rút sớm trừ rút muộn, chéo seed",95,0.1805,0.07276,0.2989
+dream,"rút sớm trừ rút muộn, chéo seed",95,0.1705,0.04954,0.29696
+pooled,"rút sớm trừ rút muộn, chéo seed",95,0.1755,0.08948,0.27019
+llada,"cho thấy trừ giấu, cùng seed",95,0.10931,0.04657,0.17985
+dream,"cho thấy trừ giấu, cùng seed",95,0.13995,0.06907,0.21696
+pooled,"cho thấy trừ giấu, cùng seed",95,0.12463,0.07464,0.18013
+llada,"cho thấy trừ giấu, chéo seed",95,0.11883,0.05737,0.18914
+dream,"cho thấy trừ giấu, chéo seed",95,0.12977,0.06007,0.20405
+pooled,"cho thấy trừ giấu, chéo seed",95,0.1243,0.07685,0.17668

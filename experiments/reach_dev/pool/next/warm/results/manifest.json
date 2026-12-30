@@ -1,0 +1,461 @@
+{
+ "protocol": "479a17807bc959be7ec666963b48a17d64891ea00f2f4e790dc5185cb4ce9d58",
+ "files": {
+  "ket_qua_twig/cells.jsonl": "5ff4dc41ff6a1e4d52fc88871d774d2b9380957fa08d27524fdb0abb4fafacbc",
+  "ket_qua_doi_chung/cells.jsonl": "ad326be48c79927a72cd35bb12fff966ad7a6a82b4add1e00988c0f53a914e7b",
+  "experiments/reach_dev/pool/lfcode/night/b200/gop/cells_slim.jsonl.gz": "64a330c2913c0e739daf866bc26ad366942528159bd143e4bfeb562b9ccd4cb6",
+  "experiments/reach_dev/pool/lfcode/night/b200/goc/failed.json": "d0aba2c75675a7b08e8486f7424a130b3ec6f5a7f90604329d17a672363d831c",
+  "experiments/reach_dev/pool/scout_run/ket_qua_1card_2026-12-29/ket_qua_1card.tar.gz": "c22d18796e055cedfd8a032e3e9ee3746677a58e53b8b2fd5e3267c868d592e1",
+  "experiments/reach_dev/pool/next/unified/gold.json": "979e24f928d7d5fc2e55e06c476d836cceb5a6c0c0eca68ab45ebfed530ad5ad",
+  "experiments/reach_dev/pool/next/warm/score.py": "3f2783e83c0b58c0c0d003f73824f40de915518fd7f65b117e57f207239d52ba",
+  "experiments/reach_dev/pool/next/warm/arms.py": "2ea027c2b45603ee262a45f3dd4e65dc7160c9cfa5e183c534de9b4f951c1d21",
+  "ket_qua_prefix_t1/cells.jsonl": "b77689b2e33f00a8e6c49a39d70f521840c0a310eab5e8b09c1fffd2e8397b47",
+  "ket_qua_prefix_t1/timing.jsonl": "16f4f98af2da324c5c419655923fff813d37b7802cd0be33e6963530da2c7e23",
+  "ket_qua_prefix_t1/trial.jsonl": "dec551a39286cd48bd9f215341e28c75cced78bfd3e8847d717af1c052389f61",
+  "ket_qua_prefix_t1/status.json": "87371b08c9261f36fb4c1bbf98ffb77ea4fd22362c1865d0124e05dc8f74e3f0",
+  "ket_qua_kiem_egi/cells.jsonl": "d5cc158a7c8ef304ce5161167ab316b6a6ab17d02afd492ab8fa7e4fa3054eaf"
+ },
+ "blocks": {
+  "q llada twig": {
+   "have": 992,
+   "need": 992
+  },
+  "q dream twig": {
+   "have": 992,
+   "need": 992
+  },
+  "q llada lead": {
+   "have": 992,
+   "need": 992
+  },
+  "q dream lead": {
+   "have": 992,
+   "need": 992
+  },
+  "q llada det_post": {
+   "have": 992,
+   "need": 992
+  },
+  "q dream det_post": {
+   "have": 992,
+   "need": 992
+  },
+  "q llada egi_paper": {
+   "have": 992,
+   "need": 992
+  },
+  "q dream egi_paper": {
+   "have": 992,
+   "need": 992
+  },
+  "q llada egi_check": {
+   "have": 992,
+   "need": 992
+  },
+  "q dream egi_check": {
+   "have": 992,
+   "need": 992
+  },
+  "q llada tlc_off32": {
+   "have": 992,
+   "need": 992
+  },
+  "q dream tlc_off32": {
+   "have": 992,
+   "need": 992
+  },
+  "q llada no_tree": {
+   "have": 992,
+   "need": 992
+  },
+  "q dream no_tree": {
+   "have": 992,
+   "need": 992
+  },
+  "q llada tree_sure": {
+   "have": 992,
+   "need": 992
+  },
+  "q dream tree_sure": {
+   "have": 992,
+   "need": 992
+  },
+  "q llada only_p": {
+   "have": 992,
+   "need": 992
+  },
+  "q dream only_p": {
+   "have": 992,
+   "need": 992
+  },
+  "q llada prefix_t1": {
+   "have": 992,
+   "need": 992
+  },
+  "q dream prefix_t1": {
+   "have": 992,
+   "need": 992
+  },
+  "covtest llada twig": {
+   "have": 475,
+   "need": 475
+  },
+  "covtest dream twig": {
+   "have": 475,
+   "need": 475
+  },
+  "covtest llada lead": {
+   "have": 475,
+   "need": 475
+  },
+  "covtest dream lead": {
+   "have": 475,
+   "need": 475
+  },
+  "covtest llada det_post": {
+   "have": 475,
+   "need": 475
+  },
+  "covtest dream det_post": {
+   "have": 475,
+   "need": 475
+  },
+  "covtest llada egi_paper": {
+   "have": 475,
+   "need": 475
+  },
+  "covtest dream egi_paper": {
+   "have": 475,
+   "need": 475
+  },
+  "covtest llada egi_check": {
+   "have": 475,
+   "need": 475
+  },
+  "covtest dream egi_check": {
+   "have": 475,
+   "need": 475
+  },
+  "covtest llada tlc_off32": {
+   "have": 475,
+   "need": 475
+  },
+  "covtest dream tlc_off32": {
+   "have": 475,
+   "need": 475
+  },
+  "covtest llada no_tree": {
+   "have": 475,
+   "need": 475
+  },
+  "covtest dream no_tree": {
+   "have": 475,
+   "need": 475
+  },
+  "covtest llada tree_sure": {
+   "have": 475,
+   "need": 475
+  },
+  "covtest dream tree_sure": {
+   "have": 475,
+   "need": 475
+  },
+  "covtest llada only_p": {
+   "have": 475,
+   "need": 475
+  },
+  "covtest dream only_p": {
+   "have": 475,
+   "need": 475
+  },
+  "covtest llada prefix_t1": {
+   "have": 475,
+   "need": 475
+  },
+  "covtest dream prefix_t1": {
+   "have": 475,
+   "need": 475
+  },
+  "covtest llada nocheck": {
+   "have": 475,
+   "need": 475
+  },
+  "covtest dream nocheck": {
+   "have": 475,
+   "need": 475
+  },
+  "covtest llada when1": {
+   "have": 190,
+   "need": 190
+  },
+  "covtest dream when1": {
+   "have": 190,
+   "need": 190
+  }
+ },
+ "later_runs": {
+  "ket_qua_cham_3012.tar.gz": {
+   "q dream eoser seed 1010": 496,
+   "q dream taps seed 1010": 496,
+   "q dream tct seed 1010": 496,
+   "q llada eoser seed 1010": 496,
+   "q llada taps seed 1010": 496,
+   "q llada tct seed 1010": 496
+  },
+  "ket_qua_cuoi_day_du_3012.tar.gz": {
+   "covtest dream controls seed 0": 95,
+   "covtest dream lists seed 404": 95,
+   "covtest dream sample seed 0": 95,
+   "covtest dream tree seed 0": 95,
+   "covtest dream_base tree seed 0": 95,
+   "covtest llada controls seed 0": 95,
+   "covtest llada lists seed 404": 95,
+   "covtest llada sample seed 0": 95,
+   "covtest llada tree seed 0": 95,
+   "covtest llada_base tree seed 0": 95,
+   "covtest llama tree seed 0": 95,
+   "covtest mini tree seed 0": 95,
+   "covtest qwen tree seed 0": 95,
+   "covtest sdar tree seed 0": 95,
+   "popqa dream tree seed 0": 200,
+   "popqa llada tree seed 0": 200,
+   "q dream controls seed 0": 496,
+   "q dream daedal seed 1010": 496,
+   "q dream daedal seed 909": 496,
+   "q dream det_post seed 1010": 496,
+   "q dream det_post seed 909": 496,
+   "q dream egi_check seed 1010": 496,
+   "q dream egi_check seed 909": 496,
+   "q dream egi_paper seed 1010": 496,
+   "q dream egi_paper seed 909": 496,
+   "q dream eoser seed 909": 496,
+   "q dream lists seed 909": 496,
+   "q dream openfirst seed 1010": 496,
+   "q dream openfirst seed 909": 496,
+   "q dream sample seed 0": 496,
+   "q dream taps seed 909": 496,
+   "q dream tct seed 909": 496,
+   "q dream tlc_off32 seed 1010": 496,
+   "q dream tlc_off32 seed 909": 496,
+   "q dream tree seed 0": 496,
+   "q llada controls seed 0": 496,
+   "q llada daedal seed 1010": 496,
+   "q llada daedal seed 909": 496,
+   "q llada det_post seed 1010": 496,
+   "q llada det_post seed 909": 496,
+   "q llada egi_check seed 1010": 496,
+   "q llada egi_check seed 909": 496,
+   "q llada egi_paper seed 1010": 496,
+   "q llada egi_paper seed 909": 496,
+   "q llada eoser seed 909": 496,
+   "q llada lists seed 909": 496,
+   "q llada openfirst seed 1010": 496,
+   "q llada openfirst seed 909": 496,
+   "q llada sample seed 0": 496,
+   "q llada taps seed 909": 496,
+   "q llada tct seed 909": 496,
+   "q llada tlc_off32 seed 1010": 496,
+   "q llada tlc_off32 seed 909": 496,
+   "q llada tree seed 0": 496,
+   "q llama ar06 seed 1010": 496,
+   "q llama ar06 seed 909": 496,
+   "q llama tree seed 0": 496,
+   "q qwen ar06 seed 1010": 496,
+   "q qwen ar06 seed 909": 496,
+   "q qwen tree seed 0": 496,
+   "q sdar det_post seed 909": 496,
+   "q sdar openfirst seed 909": 496,
+   "q sdar tree seed 0": 496
+  },
+  "ket_qua_o_trong_3012.tar.gz": {
+   "q dream srd seed 909": 496,
+   "q llada srd seed 909": 496
+  },
+  "ket_qua_twig9_day_du_3012.tar.gz": {
+   "covtest dream lists seed 404": 95,
+   "covtest dream no_tree seed 0": 95,
+   "covtest dream only_odds seed 0": 95,
+   "covtest dream only_p seed 0": 95,
+   "covtest dream rows32 seed 0": 95,
+   "covtest dream rows64 seed 0": 95,
+   "covtest dream tree_n90 seed 0": 95,
+   "covtest dream tree_n99 seed 0": 95,
+   "covtest dream tree_step seed 0": 95,
+   "covtest dream tree_sure seed 0": 95,
+   "covtest dream twig seed 0": 95,
+   "covtest dream_base twig seed 0": 95,
+   "covtest llada lists seed 404": 95,
+   "covtest llada no_tree seed 0": 95,
+   "covtest llada only_odds seed 0": 95,
+   "covtest llada only_p seed 0": 95,
+   "covtest llada rows32 seed 0": 95,
+   "covtest llada rows64 seed 0": 95,
+   "covtest llada tree_n90 seed 0": 95,
+   "covtest llada tree_n99 seed 0": 95,
+   "covtest llada tree_step seed 0": 95,
+   "covtest llada tree_sure seed 0": 95,
+   "covtest llada twig seed 0": 95,
+   "covtest llada_base twig seed 0": 95,
+   "covtest llama twig seed 0": 95,
+   "covtest mini twig seed 0": 95,
+   "covtest qwen twig seed 0": 95,
+   "covtest sdar twig seed 0": 95,
+   "popqa dream twig seed 0": 200,
+   "popqa llada twig seed 0": 200,
+   "q dream daedal seed 1010": 496,
+   "q dream daedal seed 909": 496,
+   "q dream det_post seed 1010": 496,
+   "q dream det_post seed 909": 496,
+   "q dream egi_check seed 1010": 496,
+   "q dream egi_check seed 909": 496,
+   "q dream egi_paper seed 1010": 496,
+   "q dream egi_paper seed 909": 496,
+   "q dream eoser seed 909": 496,
+   "q dream lists seed 909": 496,
+   "q dream no_tree seed 0": 496,
+   "q dream only_odds seed 0": 496,
+   "q dream only_p seed 0": 496,
+   "q dream openfirst seed 1010": 496,
+   "q dream openfirst seed 909": 496,
+   "q dream rows32 seed 0": 496,
+   "q dream rows64 seed 0": 496,
+   "q dream taps seed 909": 496,
+   "q dream tct seed 909": 496,
+   "q dream tlc_off32 seed 1010": 496,
+   "q dream tlc_off32 seed 909": 496,
+   "q dream tree_n90 seed 0": 496,
+   "q dream tree_n99 seed 0": 496,
+   "q dream tree_step seed 0": 496,
+   "q dream tree_sure seed 0": 496,
+   "q dream twig seed 0": 496,
+   "q llada daedal seed 1010": 496,
+   "q llada daedal seed 909": 496,
+   "q llada det_post seed 1010": 496,
+   "q llada det_post seed 909": 496,
+   "q llada egi_check seed 1010": 496,
+   "q llada egi_check seed 909": 496,
+   "q llada egi_paper seed 1010": 496,
+   "q llada egi_paper seed 909": 496,
+   "q llada eoser seed 909": 496,
+   "q llada lists seed 909": 496,
+   "q llada no_tree seed 0": 496,
+   "q llada only_odds seed 0": 496,
+   "q llada only_p seed 0": 496,
+   "q llada openfirst seed 1010": 496,
+   "q llada openfirst seed 909": 496,
+   "q llada rows32 seed 0": 496,
+   "q llada rows64 seed 0": 496,
+   "q llada taps seed 909": 496,
+   "q llada tct seed 909": 496,
+   "q llada tlc_off32 seed 1010": 496,
+   "q llada tlc_off32 seed 909": 496,
+   "q llada tree_n90 seed 0": 496,
+   "q llada tree_n99 seed 0": 496,
+   "q llada tree_step seed 0": 496,
+   "q llada tree_sure seed 0": 496,
+   "q llada twig seed 0": 496,
+   "q llama ar06 seed 1010": 496,
+   "q llama ar06 seed 909": 496,
+   "q llama twig seed 0": 496,
+   "q qwen ar06 seed 1010": 496,
+   "q qwen ar06 seed 909": 496,
+   "q qwen twig seed 0": 496,
+   "q sdar det_post seed 909": 496,
+   "q sdar openfirst seed 909": 496,
+   "q sdar twig seed 0": 496
+  },
+  "ket_qua_twig9_mot_phan_3012.tar.gz": {
+   "covtest dream lists seed 404": 95,
+   "covtest dream no_tree seed 0": 1,
+   "covtest dream only_odds seed 0": 2,
+   "covtest dream only_p seed 0": 2,
+   "covtest dream rows32 seed 0": 2,
+   "covtest dream rows64 seed 0": 2,
+   "covtest dream tree_n90 seed 0": 1,
+   "covtest dream tree_n99 seed 0": 1,
+   "covtest dream tree_step seed 0": 1,
+   "covtest dream tree_sure seed 0": 1,
+   "covtest dream twig seed 0": 95,
+   "covtest dream_base twig seed 0": 1,
+   "covtest llada lists seed 404": 95,
+   "covtest llada no_tree seed 0": 1,
+   "covtest llada only_odds seed 0": 4,
+   "covtest llada only_p seed 0": 4,
+   "covtest llada rows32 seed 0": 9,
+   "covtest llada rows64 seed 0": 9,
+   "covtest llada tree_n90 seed 0": 1,
+   "covtest llada tree_n99 seed 0": 1,
+   "covtest llada tree_step seed 0": 1,
+   "covtest llada tree_sure seed 0": 1,
+   "covtest llada twig seed 0": 95,
+   "covtest llada_base twig seed 0": 1,
+   "covtest llama twig seed 0": 1,
+   "covtest mini twig seed 0": 1,
+   "covtest qwen twig seed 0": 1,
+   "covtest sdar twig seed 0": 1,
+   "popqa dream twig seed 0": 200,
+   "popqa llada twig seed 0": 200,
+   "q dream daedal seed 1010": 496,
+   "q dream daedal seed 909": 496,
+   "q dream det_post seed 1010": 496,
+   "q dream det_post seed 909": 496,
+   "q dream egi_check seed 1010": 496,
+   "q dream egi_check seed 909": 496,
+   "q dream egi_paper seed 1010": 496,
+   "q dream egi_paper seed 909": 496,
+   "q dream eoser seed 909": 496,
+   "q dream lists seed 909": 496,
+   "q dream no_tree seed 0": 1,
+   "q dream only_odds seed 0": 1,
+   "q dream only_p seed 0": 1,
+   "q dream openfirst seed 1010": 496,
+   "q dream openfirst seed 909": 496,
+   "q dream rows32 seed 0": 1,
+   "q dream rows64 seed 0": 1,
+   "q dream taps seed 909": 496,
+   "q dream tct seed 909": 496,
+   "q dream tlc_off32 seed 1010": 496,
+   "q dream tlc_off32 seed 909": 496,
+   "q dream tree_n90 seed 0": 1,
+   "q dream tree_n99 seed 0": 1,
+   "q dream tree_step seed 0": 1,
+   "q dream tree_sure seed 0": 1,
+   "q dream twig seed 0": 496,
+   "q llada daedal seed 1010": 496,
+   "q llada daedal seed 909": 496,
+   "q llada det_post seed 1010": 496,
+   "q llada det_post seed 909": 496,
+   "q llada egi_check seed 1010": 496,
+   "q llada egi_check seed 909": 496,
+   "q llada egi_paper seed 1010": 496,
+   "q llada egi_paper seed 909": 496,
+   "q llada eoser seed 909": 496,
+   "q llada lists seed 909": 496,
+   "q llada no_tree seed 0": 1,
+   "q llada only_odds seed 0": 1,
+   "q llada only_p seed 0": 1,
+   "q llada openfirst seed 1010": 496,
+   "q llada openfirst seed 909": 496,
+   "q llada rows32 seed 0": 1,
+   "q llada rows64 seed 0": 1,
+   "q llada taps seed 909": 496,
+   "q llada tct seed 909": 496,
+   "q llada tlc_off32 seed 1010": 496,
+   "q llada tlc_off32 seed 909": 496,
+   "q llada tree_n90 seed 0": 1,
+   "q llada tree_n99 seed 0": 1,
+   "q llada tree_step seed 0": 1,
+   "q llada tree_sure seed 0": 1,
+   "q llada twig seed 0": 496,
+   "q llama ar06 seed 1010": 496,
+   "q llama ar06 seed 909": 496,
+   "q llama twig seed 0": 1,
+   "q qwen ar06 seed 1010": 496,
+   "q qwen ar06 seed 909": 496,
+   "q qwen twig seed 0": 1,
+   "q sdar det_post seed 909": 496,
+   "q sdar openfirst seed 909": 496,
+   "q sdar twig seed 0": 1
+  }
+ }
+}

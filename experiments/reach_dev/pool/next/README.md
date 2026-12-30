@@ -31,5 +31,6 @@ Từ thư mục chứa README này, chạy `shasum -a 256 -c SHA256SUMS` để k
 
 - [Bảng số đầy đủ](unified/results/KET_QUA.md): mọi tập câu hỏi, mọi mô hình, bỏ từng phần, chi phí. Quy tắc chấm ở [unified/PREREG.md](unified/PREREG.md), gồm cả ba tiêu chí không đạt.
 - [Hai lượt đối chứng](control/results/KET_QUA.md): Prefix trên 496 câu QAMPARI, và câu trả lời dài khi không có cây. Quy tắc đọc ở [control/PREREG.md](control/PREREG.md).
+- [Kế hoạch thực nghiệm 30/12](warm/results/KET_QUA.md): Prefix ở nhiệt độ 1, phép kiểm trên bản nháp của Prefix và EGI, đo giờ, các phần chấm lại. TWIG hơn Prefix T=1 ở #Ans trên QAMPARI; Prefix T=1 hơn TWIG trên CoverageQA khi cùng số câu đúng. Quy tắc đọc ở [warm/PREREG.md](warm/PREREG.md) và [warm_egi/PREREG.md](warm_egi/PREREG.md); [mục thiếu](warm/results/missing.csv), [báo cáo lượt chạy](warm/results/run_report.md).
 
 Repo chỉ giữ số gộp. Bản nháp và điểm của từng câu hỏi ở trên máy của nhóm tác giả.

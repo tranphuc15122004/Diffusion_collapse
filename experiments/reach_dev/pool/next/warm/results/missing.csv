@@ -1,0 +1,5 @@
+block,missing,reason,disposition
+"mọi so sánh với SCOUT (openfirst, beta0, opendet)",,tác giả bỏ ngày 31/12,không chạy
+201 cặp câu mới,,"kế hoạch hoãn, chỉ chạy nếu cần khẳng định rộng hơn",không chạy
+"SRD trên CoverageQA, 64/95 và 62/95",,hai lượt chạy khác nhau; bài dùng lượt B200; chưa đối chiếu từng câu với lượt kia,không chạy
+"câu không có lá nào xong (QAMPARI, LLaDA)",1,không so được trên lá đã xong,"bỏ khỏi riêng phép so đó, giữ ở mọi phép so khác"

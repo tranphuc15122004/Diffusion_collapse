@@ -1,0 +1,23 @@
+model,measure,mean,lo,hi
+llada,ô 2 đã viết,0.77039,0.68617,0.84803
+dream,ô 2 đã viết,0.43158,0.33684,0.52632
+llada,ô 2 là dấu dừng,0.45921,0.36053,0.55658
+dream,ô 2 là dấu dừng,0.31579,0.22105,0.41053
+llada,số dấu dừng đã viết,61.26316,61.06906,61.45
+dream,số dấu dừng đã viết,60.72368,60.58684,60.85
+llada,số token khác đã viết,0.73684,0.55,0.93094
+dream,số token khác đã viết,0.27632,0.15,0.41316
+llada,dấu dừng sớm nhất ở ô,3.10066,2.86974,3.33816
+dream,dấu dừng sớm nhất ở ô,3.01316,2.84211,3.18684
+llada,không có dấu dừng,0.0,0.0,0.0
+dream,không có dấu dừng,0.0,0.0,0.0
+llada,entropy của ô 1 ở bước 1,1.52226,1.32053,1.72324
+dream,entropy của ô 1 ở bước 1,1.54336,1.36781,1.72176
+llada,entropy của ô 1 ở bước 32,0.58785,0.48187,0.69867
+dream,entropy của ô 1 ở bước 32,0.97673,0.8375,1.12376
+llada,xác suất các token đầu đúng ở bước 32,0.62721,0.54007,0.71153
+dream,xác suất các token đầu đúng ở bước 32,0.67452,0.58998,0.75598
+llada,tương quan hạng: ô 2 là dấu dừng với entropy của ô 1 ở bước 32,0.1332,-0.06485,0.3232
+dream,tương quan hạng: ô 2 là dấu dừng với entropy của ô 1 ở bước 32,-0.29481,-0.45734,-0.12799
+llada,tương quan hạng: ô 2 là dấu dừng với xác suất các token đầu đúng ở bước 32,0.37264,0.18419,0.55338
+dream,tương quan hạng: ô 2 là dấu dừng với xác suất các token đầu đúng ở bước 32,0.55122,0.37635,0.70314
