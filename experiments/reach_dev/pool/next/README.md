@@ -26,3 +26,10 @@ python -m experiments.reach_dev.pool.next.b200.audit_x16
 ## Kiểm tra gói chạy
 
 Từ thư mục chứa README này, chạy `shasum -a 256 -c SHA256SUMS` để kiểm tra các gói trước khi giải nén. Chỉ chuyển gói cần chạy sang máy GPU. Các tệp nhãn ở thư mục này phục vụ chấm điểm cục bộ. Khi tự đóng gói lại X16 hoặc RIFT, cần có dữ liệu nguồn trong `data/` theo cấu hình dự án.
+
+## Kết quả TWIG
+
+- [Bảng số đầy đủ](unified/results/KET_QUA.md): mọi tập câu hỏi, mọi mô hình, bỏ từng phần, chi phí. Quy tắc chấm ở [unified/PREREG.md](unified/PREREG.md), gồm cả ba tiêu chí không đạt.
+- [Hai lượt đối chứng](control/results/KET_QUA.md): Prefix trên 496 câu QAMPARI, và câu trả lời dài khi không có cây. Quy tắc đọc ở [control/PREREG.md](control/PREREG.md).
+
+Repo chỉ giữ số gộp. Bản nháp và điểm của từng câu hỏi ở trên máy của nhóm tác giả.
