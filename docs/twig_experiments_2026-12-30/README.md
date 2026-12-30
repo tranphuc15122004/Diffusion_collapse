@@ -1,10 +1,10 @@
 # Too Late to Branch · TWIG experiment handoff
 
-**30 December 2026 · Design for implementation · Reference code `a5439cb`**
+**Protocol v3 · 30 December 2026 · Reference implementation `a5439cb` · Revises handoff `2186c9e`**
 
-The central question from the reviews is how much of TWIG’s gain survives a warmer, simpler sampler with access to the same verifier. A separate question is whether extra correct answers reflect fewer repeats or more first hits. Keep TWIG frozen. This round covers experiments only.
+**Start with the practical question.** For eight drafts, does full TWIG deliver more distinct correct answers than ordinary Prefix with warmer token sampling? Then use separate comparisons to measure the contributions of verification, resampling and search. Keep both primary comparisons unchanged even if a simpler sampler wins.
 
-**Status.** The protocol and tasks are specified. The new runner, tests and results are pending. The [preflight](03_runbook.md#preflight-available-now) works in a checkout without GPU access. Final per-question TWIG and QAMPARI packages still need recovery or verified reconstruction.
+**Ready now.** Run the [CPU preflight and replay audit](03_runbook.md#preflight-available-now). The inference adapter and offline comparison suite still need implementation. Recover or reconstruct the final TWIG and QAMPARI inputs before claiming complete paired results.
 
 ## Where to start
 
@@ -19,16 +19,15 @@ Use this directory as the reference for the TWIG follow-up. The earlier algorith
 
 ## Campaign
 
-**Run one new generator.** Save its eight outputs per question and seed, then check those exact outputs. Reuse existing EGI and original Prefix texts for the same verification experiment where available. This answers the most frequent review request without three independent generation sweeps.
+**One new generator on the test sets.** Reuse the existing B200 workers and check each saved proposal pool once. Run the 12-position variant on development prompts only. The budget below excludes missing comparator replications.
 
-| Order | Study | What it resolves | Additional model work |
-|---|---|---|---|
-| 0 | Reconcile source runs and eligibility | Which comparisons can be paired and reproduced? | None |
-| 1 | Prefix at *T* = 1 vs original Prefix and TWIG | Does warmer token sampling close the gap? | 2,934 eight-draft batches |
-| 2 | Same final-answer check on warm Prefix, EGI and original Prefix | How much do verification and resampling each change the outcome? | Check saved strings only if available |
-| 3 | First hits, matched counts, timing and finished leaves | Does coverage reflect more alternatives? Does timing follow the branch? | CPU analysis of saved rows, in parallel with 1–2 |
-| 4 | Cost and final comparison | What does each result cost at eight outputs? | Small development timing run |
-| 5 | Topic, seed and whole-answer checks | How sensitive are the conclusions to the sample and scoring rule? | CPU only |
+| Stage | Work | Compute |
+|---|---|---|
+| 1 | Check package hashes, reconcile seeds and score the archived replay | CPU |
+| 2 | Verify Prefix sampling, including the first 12 positions on each checkpoint | Development GPU smoke test |
+| 3 | Time TWIG, Prefix, warm Prefix and checked warm Prefix | 392 batches including warmups |
+| 4 | Generate warm Prefix and verify its outputs, then check available EGI and original Prefix texts | 2,934 generation batches plus up to 70,416 verifier rows |
+| 5 | Score paired contrasts, larger pools, finished leaves, stop positions, alternative decoders, failures and robustness | CPU on saved records |
 
 **Minimum useful study.** Complete the original-vs-warm Prefix and TWIG comparisons on both sets, including warm Prefix with the final-answer check and its neutral resampling control. Prioritize EGI next, then checking original Prefix. Do all three checks when texts are available. Decide availability before reading any new test metrics. Report missing comparisons.
 
@@ -60,6 +59,16 @@ For each, report paired 95% intervals and Bonferroni-adjusted **97.5% two-sided 
 - If TWIG also beats checked baselines, qualify by candidate budget, model and metric. The strongest evidence about enumeration comes from triangulating these results with A13. A pure tree effect remains unidentified because candidate weighting and generation differ.
 - A claim of efficiency requires measured costs at a comparable outcome. No new tests or per-dataset choice of the default decoder after inspecting results.
 
+## What the controls can explain
+
+| Question | Evidence to show alongside the primary results |
+|---|---|
+| What happens without a verifier? | Compare likelihood over completed TWIG leaves (`q_F`) and archived `nocheck` separately against warm Prefix. These use different candidate supports. |
+| What happens with the same check? | Compare full TWIG against checked warm Prefix, EGI and original Prefix. Include `no_tree` at the same search-row budget. |
+| Does the check itself concentrate answers? | Hold finished leaves fixed and compare likelihood, full odds and a one-sided penalty. On sampled pools compare checked with neutral resampling. |
+| Is the result driven by sampling a small pool repeatedly? | Compare uniform, weighted and top-eight selection without replacement from sixteen occurrences. Charge for all sixteen proposals. |
+
+These are secondary comparisons. [The analysis plan](02_analysis.md) defines their limits and pairing rules. A matched correct count controls the number of correct drafts. It cannot equalize candidate support, completion filtering or compute.
 
 ## When to stop
 

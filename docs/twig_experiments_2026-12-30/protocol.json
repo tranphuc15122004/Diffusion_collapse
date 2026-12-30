@@ -1,6 +1,6 @@
 {
   "study": "twig-review-controls",
-  "version": 2,
+  "version": 3,
   "status": "planned_before_new_inference",
   "source_commit": "a5439cb",
   "unit": "question",
@@ -51,7 +51,9 @@
     "rank_temperature": 0.6,
     "rank_apply_top_p": false,
     "role_signal_temperature": 0.6,
-    "role_signal_top_p": 0.95
+    "role_signal_top_p": 0.95,
+    "draft_chunk_size": 2,
+    "rank_chunk_size": 1
   },
   "frozen_comparators": [
     "lead",
@@ -62,7 +64,11 @@
     "egi_check",
     "openfirst",
     "tlc_off32",
-    "tree_sure"
+    "tree_sure",
+    "nocheck",
+    "beta0",
+    "when1",
+    "opendet"
   ],
   "verifier": {
     "source_priority": [
@@ -88,7 +94,32 @@
       "neutral",
       "checked"
     ],
-    "report": "exact_conditional_expectations"
+    "report": "exact_conditional_expectations",
+    "without_replacement": {
+      "sets": [
+        "covtest"
+      ],
+      "pool_size": 16,
+      "unit": "occurrence",
+      "seed_pairs": "all_unordered",
+      "disjoint_sensitivity": [
+        [
+          404,
+          505
+        ],
+        [
+          606,
+          707
+        ]
+      ],
+      "laws": [
+        "uniform",
+        "sequential_exp_score",
+        "top8_by_score"
+      ],
+      "monte_carlo_replicates": 2048,
+      "seed": 0
+    }
   },
   "primary_contrast": {
     "left": "twig",
@@ -133,20 +164,19 @@
   "benchmark": {
     "questions": "clock",
     "count": 24,
-    "warmups": 2,
-    "repetitions": 3,
+    "warmups": 1,
+    "warmup_unit": "per_model_arm",
+    "repetitions": 2,
     "workers_per_card": 1,
+    "mps": false,
     "seed": 909,
     "arms": [
       "twig",
-      "no_tree",
       "lead",
       "prefix_t1",
-      "egi_paper",
-      "lead_checked",
-      "prefix_t1_checked",
-      "egi_paper_checked"
-    ]
+      "prefix_t1_checked"
+    ],
+    "expected_batches": 392
   },
   "progress_every_batches": 50,
   "sensitivity": {
@@ -190,7 +220,86 @@
       "late_hidden"
     ],
     "questions": 95,
-    "expected_records": 380
+    "expected_records": 380,
+    "donor": {
+      "before_step": 32,
+      "steps_included": 31,
+      "stop_ids": {
+        "llada": [
+          126081,
+          126348
+        ],
+        "dream": [
+          151643,
+          151645
+        ]
+      },
+      "committed_suffix_cells": {
+        "llada": 62,
+        "dream": 61
+      }
+    }
   },
-  "outputs_root": "experiments/reach_dev/acl2027_revision/outputs/review_controls"
+  "outputs_root": "experiments/reach_dev/acl2027_revision/outputs/review_controls",
+  "previous_handoff": "2186c9e",
+  "development_check": {
+    "arm": "prefix_t1_first12",
+    "sets": [
+      "clock"
+    ],
+    "prompt_selection": "first_two_in_frozen_order",
+    "seed": 909,
+    "position_numbers": [
+      1,
+      12
+    ],
+    "within_temperature": 1,
+    "elsewhere_temperature": 0.6,
+    "test_grid": false
+  },
+  "execution": {
+    "backend": "pool.next.control",
+    "max_workers_per_gpu": 7,
+    "mps_for_full_grid": true,
+    "stall_seconds": 900,
+    "worker_fallback": 1
+  },
+  "secondary_attribution": {
+    "unchecked": [
+      "q_F_minus_prefix_t1",
+      "nocheck_minus_prefix_t1"
+    ],
+    "checked": [
+      "twig_minus_prefix_t1_checked",
+      "twig_minus_egi_paper_checked",
+      "twig_minus_lead_checked",
+      "twig_minus_no_tree"
+    ],
+    "finished_laws": [
+      "p",
+      "p * exp(s)",
+      "p * exp(min(s, 0))"
+    ]
+  },
+  "archived_checks": {
+    "covtest_full_seeds": [
+      "nocheck",
+      "beta0",
+      "opendet",
+      "openfirst"
+    ],
+    "covtest_two_seeds": {
+      "when1": [
+        404,
+        505
+      ]
+    },
+    "dream_failed_batches": {
+      "det_post~t12": 3,
+      "det_post~t15": 6,
+      "egi_i30": 4,
+      "tlc_off32~t15": 2
+    },
+    "failure_sensitivity": "eight_incorrect_drafts"
+  }
 }
